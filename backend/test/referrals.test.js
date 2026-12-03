@@ -133,7 +133,8 @@ before(async () => {
   const app = createApp(new PatientStore([activePatient, inactivePatient]), {
     verifyIdToken,
     userStore,
-    referralStore
+    referralStore,
+    corsAllowedOrigins: ['http://localhost:4200']
   });
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
