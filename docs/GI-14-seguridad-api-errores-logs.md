@@ -128,6 +128,7 @@ Este documento detalla la arquitectura de seguridad, control de límites y obser
 - **Auditoría**:
   - `npm audit --omit=dev` y `npm audit` se ejecutaron sobre el lockfile actualizado: ambas auditorías reportaron **0 vulnerabilidades**.
   - Se fijan versiones corregidas de dependencias transitivas compatibles mediante `overrides` cuando los paquetes ascendentes todavía permiten versiones vulnerables. La compatibilidad se valida con lint, pruebas unitarias, emuladores de integración, E2E, build y smoke.
+  - El job obligatorio también audita el frontend. Se actualizaron sus dependencias transitivas vulnerables sin cambiar de versión mayor Angular; `npm audit` reportó **0 vulnerabilidades** y las 45 pruebas, lint, build y smoke continuaron en verde.
   - Firebase CLI todavía emite una advertencia deprecada de `url.parse()` desde `@apidevtools/json-schema-ref-parser`; no corresponde a una vulnerabilidad informada por `npm audit` y queda visible en la salida de las pruebas.
 - **Pruebas Automatizadas**:
   - Toda la funcionalidad de GI-14 se encuentra respaldada por la suite automatizada en `backend/test/security-hardening.test.js` y pasa el 100% de los tests unitarios e integrados.
