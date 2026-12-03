@@ -29,6 +29,18 @@ import { createLogger, requestLogger } from './middleware/logger.js';
 
 export function createApp(store = new PatientStore(), options = {}) {
   const app = express();
+  const configuredProxyHops = options.trustProxyHops ?? process.env.TRUST_PROXY_HOPS;
+  const parsedProxyHops = Number(configuredProxyHops);
+  const trustProxyHops =
+    Number.isSafeInteger(parsedProxyHops) && parsedProxyHops > 0
+      ? parsedProxyHops
+      : process.env.RENDER === 'true' && configuredProxyHops === undefined
+        ? 1
+        : 0;
+
+  // Render agrega exactamente un proxy delante del servicio. No se confía en
+  // X-Forwarded-For fuera de ese entorno ni en una cadena ilimitada de proxies.
+  app.set('trust proxy', trustProxyHops);
   const patientService = options.patientService ?? new PatientService(store);
   const userStore = options.userStore ?? new UserStore();
   const referralStore = options.referralStore ?? new ReferralStore();

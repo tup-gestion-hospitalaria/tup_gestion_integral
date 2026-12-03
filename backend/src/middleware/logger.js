@@ -17,6 +17,42 @@ const SENSITIVE_KEYS = new Set([
   'birthdate'
 ]);
 
+function normalizeKey(key) {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function isSensitiveKey(key) {
+  const normalized = normalizeKey(key);
+  if (SENSITIVE_KEYS.has(normalized)) return true;
+
+  return [
+    'authorization',
+    'password',
+    'refreshtoken',
+    'idtoken',
+    'apikey',
+    'documentnumber',
+    'medicalrecord',
+    'birthdate',
+    'email',
+    'phone'
+  ].some((suffix) => normalized.endsWith(suffix));
+}
+
+function redactString(value) {
+  return value
+    .replace(/bearer\s+[a-zA-Z0-9._~+\/-]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[REDACTED]')
+    .replace(
+      /\b(password|passphrase|secret|token|api[ _-]?key|authorization|cookie|dni|document[ _-]?number|medical[ _-]?record|birth[ _-]?date|phone|telephone)\b\s*[:=]\s*([^\s,;]+)/gi,
+      '$1=[REDACTED]'
+    )
+    .replace(
+      /\beyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\b/g,
+      '[REDACTED]'
+    );
+}
+
 /**
  * Redacta valores sensibles de un objeto de forma recursiva sin mutar el original.
  *
@@ -24,37 +60,50 @@ const SENSITIVE_KEYS = new Set([
  * @param {number} [depth=0]
  * @returns {any}
  */
-export function redact(value, depth = 0) {
-  if (depth > 6 || value === null || value === undefined) {
-    return value;
-  }
+export function redact(value) {
+  const seen = new WeakSet();
 
-  if (typeof value === 'string') {
-    // Redactar tokens Bearer en cadenas
-    if (/bearer\s+[a-zA-Z0-9._-]+/i.test(value)) {
-      return value.replace(/bearer\s+[a-zA-Z0-9._-]+/gi, 'Bearer [REDACTED]');
+  function visit(current, depth) {
+    if (current === null || current === undefined) {
+      return current;
     }
-    return value;
-  }
 
-  if (Array.isArray(value)) {
-    return value.map((item) => redact(item, depth + 1));
-  }
+    // No devolver estructuras profundas sin sanear.
+    if (depth > 20) {
+      return '[REDACTED]';
+    }
 
-  if (typeof value === 'object') {
-    const result = {};
-    for (const [key, val] of Object.entries(value)) {
-      const lowerKey = key.toLowerCase();
-      if (SENSITIVE_KEYS.has(lowerKey)) {
-        result[key] = '[REDACTED]';
-      } else {
-        result[key] = redact(val, depth + 1);
+    if (typeof current === 'string') {
+      return redactString(current);
+    }
+
+    if (Array.isArray(current)) {
+      if (seen.has(current)) return '[Circular]';
+      seen.add(current);
+      return current.map((item) => visit(item, depth + 1));
+    }
+
+    if (typeof current === 'object') {
+      if (seen.has(current)) return '[Circular]';
+      seen.add(current);
+
+      if (current instanceof Date) return current.toISOString();
+
+      const result = {};
+      for (const [key, nestedValue] of Object.entries(current)) {
+        if (isSensitiveKey(key)) {
+          result[key] = '[REDACTED]';
+        } else {
+          result[key] = visit(nestedValue, depth + 1);
+        }
       }
+      return result;
     }
-    return result;
+
+    return current;
   }
 
-  return value;
+  return visit(value, 0);
 }
 
 /**
@@ -112,7 +161,7 @@ export function requestLogger(options = {}) {
       try {
         const parsed = new URL(cleanUrl, 'http://localhost');
         for (const [key] of parsed.searchParams) {
-          if (SENSITIVE_KEYS.has(key.toLowerCase())) {
+          if (isSensitiveKey(key)) {
             parsed.searchParams.set(key, '[REDACTED]');
           }
         }

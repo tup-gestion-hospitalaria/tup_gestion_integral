@@ -11,6 +11,20 @@ let server;
 let currentApp;
 let capturedLogs = [];
 
+async function withServer(app, callback) {
+  const temporaryServer = app.listen(0);
+  await new Promise((resolve) => temporaryServer.once('listening', resolve));
+  const url = `http://127.0.0.1:${temporaryServer.address().port}`;
+
+  try {
+    await callback(url);
+  } finally {
+    await new Promise((resolve, reject) =>
+      temporaryServer.close((error) => (error ? reject(error) : resolve()))
+    );
+  }
+}
+
 const testLogger = createLogger({
   writer: (line) => {
     try {
@@ -268,4 +282,144 @@ test('GI-14: Detección y rechazo de tokens revocados con 401 TOKEN_REVOKED', as
   const body = await response.json();
   assert.equal(body.code, 'TOKEN_REVOKED');
   assert.match(body.message, /revocado/i);
+});
+
+test('GI-14: CORS deniega cross-origin por defecto y no acepta comodín con credenciales', async () => {
+  const previousAllowed = process.env.CORS_ALLOWED_ORIGINS;
+  const previousOrigin = process.env.CORS_ORIGIN;
+  delete process.env.CORS_ALLOWED_ORIGINS;
+  delete process.env.CORS_ORIGIN;
+
+  const defaultApp = createApp(new PatientStore([]), {
+    rateLimiter: false
+  });
+  const wildcardApp = createApp(new PatientStore([]), {
+    corsAllowedOrigins: '*',
+    rateLimiter: false
+  });
+
+  if (previousAllowed === undefined) delete process.env.CORS_ALLOWED_ORIGINS;
+  else process.env.CORS_ALLOWED_ORIGINS = previousAllowed;
+  if (previousOrigin === undefined) delete process.env.CORS_ORIGIN;
+  else process.env.CORS_ORIGIN = previousOrigin;
+
+  for (const app of [defaultApp, wildcardApp]) {
+    await withServer(app, async (url) => {
+      const crossOrigin = await fetch(`${url}/health`, {
+        headers: { Origin: 'https://attacker.example' }
+      });
+      assert.equal(crossOrigin.status, 403);
+      assert.equal(crossOrigin.headers.get('access-control-allow-origin'), null);
+
+      const sameOrigin = await fetch(`${url}/health`);
+      assert.equal(sameOrigin.status, 200);
+    });
+  }
+});
+
+test('GI-14: Rate limiting lee variables válidas y usa valores seguros ante entradas inválidas', async () => {
+  const previousWindow = process.env.RATE_LIMIT_WINDOW_MS;
+  const previousMax = process.env.RATE_LIMIT_MAX_REQUESTS;
+  process.env.RATE_LIMIT_WINDOW_MS = '2000';
+  process.env.RATE_LIMIT_MAX_REQUESTS = '2';
+  const configuredLimiter = createRateLimiter();
+
+  process.env.RATE_LIMIT_WINDOW_MS = '-1';
+  process.env.RATE_LIMIT_MAX_REQUESTS = 'not-a-number';
+  const fallbackLimiter = createRateLimiter();
+
+  if (previousWindow === undefined) delete process.env.RATE_LIMIT_WINDOW_MS;
+  else process.env.RATE_LIMIT_WINDOW_MS = previousWindow;
+  if (previousMax === undefined) delete process.env.RATE_LIMIT_MAX_REQUESTS;
+  else process.env.RATE_LIMIT_MAX_REQUESTS = previousMax;
+
+  try {
+    await withServer(
+      createApp(new PatientStore([]), { rateLimiter: configuredLimiter }),
+      async (url) => {
+        const first = await fetch(`${url}/health`);
+        const second = await fetch(`${url}/health`);
+        const third = await fetch(`${url}/health`);
+        assert.equal(first.headers.get('ratelimit-limit'), '2');
+        assert.equal(second.status, 200);
+        assert.equal(third.status, 429);
+      }
+    );
+
+    await withServer(
+      createApp(new PatientStore([]), { rateLimiter: fallbackLimiter }),
+      async (url) => {
+        const response = await fetch(`${url}/health`);
+        assert.equal(response.headers.get('ratelimit-limit'), '100');
+      }
+    );
+  } finally {
+    configuredLimiter.destroy();
+    fallbackLimiter.destroy();
+  }
+});
+
+test('GI-14: X-Forwarded-For solo se considera detrás del único proxy confiable', async () => {
+  const untrustedLimiter = createRateLimiter({ windowMs: 2000, max: 1 });
+  const trustedLimiter = createRateLimiter({ windowMs: 2000, max: 1 });
+
+  try {
+    await withServer(
+      createApp(new PatientStore([]), {
+        rateLimiter: untrustedLimiter,
+        trustProxyHops: 0
+      }),
+      async (url) => {
+        const first = await fetch(`${url}/health`, {
+          headers: { 'X-Forwarded-For': '198.51.100.10' }
+        });
+        const spoofed = await fetch(`${url}/health`, {
+          headers: { 'X-Forwarded-For': '203.0.113.20' }
+        });
+        assert.equal(first.status, 200);
+        assert.equal(spoofed.status, 429);
+      }
+    );
+
+    await withServer(
+      createApp(new PatientStore([]), {
+        rateLimiter: trustedLimiter,
+        trustProxyHops: 1
+      }),
+      async (url) => {
+        const firstClient = await fetch(`${url}/health`, {
+          headers: { 'X-Forwarded-For': '198.51.100.10' }
+        });
+        const secondClient = await fetch(`${url}/health`, {
+          headers: { 'X-Forwarded-For': '203.0.113.20' }
+        });
+        assert.equal(firstClient.status, 200);
+        assert.equal(secondClient.status, 200);
+      }
+    );
+  } finally {
+    untrustedLimiter.destroy();
+    trustedLimiter.destroy();
+  }
+});
+
+test('GI-14: Redacción cubre mensajes, claves derivadas, profundidad y ciclos', () => {
+  const nested = {};
+  let cursor = nested;
+  for (let depth = 0; depth < 10; depth += 1) {
+    cursor.next = {};
+    cursor = cursor.next;
+  }
+  cursor.userEmail = 'deep@example.com';
+  nested.self = nested;
+
+  const result = redact({
+    message: 'Fallo para patient@example.com password=hunter2 token=abc123',
+    nested
+  });
+  const serialized = JSON.stringify(result);
+
+  assert.doesNotMatch(serialized, /patient@example\.com|deep@example\.com|hunter2|abc123/);
+  assert.match(serialized, /\[REDACTED\]/);
+  assert.equal(result.nested.self, '[Circular]');
 });

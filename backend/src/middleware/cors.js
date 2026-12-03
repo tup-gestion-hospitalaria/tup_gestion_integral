@@ -3,28 +3,25 @@
  *
  * @param {Object} options
  * @param {string|string[]} [options.allowedOrigins] - Lista o string separado por comas de orígenes permitidos.
- *                                                     Si es '*', permite cualquier origen.
+ *                                                     Sin configuración se deniega todo origen cross-site.
  */
 export function createCorsMiddleware(options = {}) {
   const envOrigins = process.env.CORS_ALLOWED_ORIGINS || process.env.CORS_ORIGIN;
-  const configured = options.allowedOrigins ?? envOrigins ?? '*';
+  const configured = options.allowedOrigins ?? envOrigins ?? [];
 
   let allowedList = [];
-  let allowAll = false;
 
   if (Array.isArray(configured)) {
-    allowedList = configured.map((o) => o.trim());
-    allowAll = allowedList.includes('*');
+    allowedList = configured.map((origin) => origin.trim()).filter(Boolean);
   } else if (typeof configured === 'string') {
-    if (configured === '*') {
-      allowAll = true;
-    } else {
-      allowedList = configured
-        .split(',')
-        .map((o) => o.trim())
-        .filter(Boolean);
-    }
+    allowedList = configured
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean);
   }
+
+  // La API usa credenciales: el comodín no es una política CORS segura.
+  allowedList = allowedList.filter((origin) => origin !== '*');
 
   const allowedHeaders =
     options.allowedHeaders ??
@@ -40,7 +37,7 @@ export function createCorsMiddleware(options = {}) {
       return next();
     }
 
-    const isAllowed = allowAll || allowedList.includes(origin);
+    const isAllowed = allowedList.includes(origin);
 
     if (isAllowed) {
       response.setHeader('Access-Control-Allow-Origin', origin);

@@ -10,18 +10,25 @@
  * @param {boolean} [options.enabled=true] - Si está habilitado o deshabilitado.
  */
 export function createRateLimiter(options = {}) {
-  const windowMs = options.windowMs ?? 15 * 60 * 1000;
-  const max = options.max ?? 100;
+  const readPositiveInteger = (value, fallback) => {
+    if (value === undefined || value === null || value === '') return fallback;
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+  };
+  const windowMs = readPositiveInteger(
+    options.windowMs ?? process.env.RATE_LIMIT_WINDOW_MS,
+    15 * 60 * 1000
+  );
+  const max = readPositiveInteger(
+    options.max ?? process.env.RATE_LIMIT_MAX_REQUESTS,
+    100
+  );
   const message =
     options.message ??
     'Demasiadas solicitudes. Por favor intente nuevamente más tarde.';
   const keyGenerator =
     options.keyGenerator ??
-    ((request) =>
-      request.ip ||
-      request.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
-      request.socket.remoteAddress ||
-      'unknown');
+    ((request) => request.ip || request.socket.remoteAddress || 'unknown');
   const skip = options.skip ?? (() => false);
   const enabled = options.enabled !== false;
 

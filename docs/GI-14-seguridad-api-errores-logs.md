@@ -7,10 +7,11 @@ Este documento detalla la arquitectura de seguridad, control de límites y obser
 ## 1. Restricción de CORS a Orígenes Permitidos
 
 - **Middleware**: `backend/src/middleware/cors.js`.
-- **Configuración**: Se define a través de la variable de entorno `CORS_ALLOWED_ORIGINS` (o `CORS_ORIGIN`), soportando orígenes individuales o listas separadas por coma (ej. `http://localhost:4201,https://gestion-hospitalaria.web.app`).
+- **Configuración**: Se define a través de la variable de entorno `CORS_ALLOWED_ORIGINS` (o el alias legado `CORS_ORIGIN`), soportando orígenes individuales o listas separadas por coma (ej. `http://localhost:4201,https://gestion-hospitalaria.web.app`).
 - **Comportamiento**:
   - Si la solicitud no incluye encabezado `Origin` (ej. llamadas directas servidor a servidor o same-origin), se procesa con normalidad.
-  - Si el `Origin` coincide con la lista permitida (o si se configuró `*`), la API responde con `Access-Control-Allow-Origin: <origin>`, `Vary: Origin`, `Access-Control-Allow-Credentials: true` y los métodos/headers autorizados.
+  - Sin una lista explícita, todo pedido cross-origin se rechaza. El valor `*` también se rechaza porque la API admite credenciales y no debe reflejar orígenes arbitrarios.
+  - Si el `Origin` coincide exactamente con la lista permitida, la API responde con `Access-Control-Allow-Origin: <origin>`, `Vary: Origin`, `Access-Control-Allow-Credentials: true` y los métodos/headers autorizados.
   - Las solicitudes preflight `OPTIONS` válidas responden con HTTP `204 No Content`.
   - Si el origen **no está autorizado**, las solicitudes preflight y regulares son rechazadas con HTTP `403 Forbidden` (`{ "message": "Origen no permitido por política CORS." }`), impidiendo el acceso indebido desde navegadores.
 
@@ -33,7 +34,8 @@ Este documento detalla la arquitectura de seguridad, control de límites y obser
 ### Rate Limiting
 - **Middleware**: `backend/src/middleware/rate-limiter.js`.
 - Implementado en memoria nativa sin dependencias pesadas externas.
-- Controla solicitudes por IP con ventana deslizante (por defecto 15 minutos, configurable vía `RATE_LIMIT_WINDOW_MS` y `RATE_LIMIT_MAX_REQUESTS`).
+- Controla solicitudes por IP con ventana deslizante (por defecto 15 minutos y 100 solicitudes), configurable vía `RATE_LIMIT_WINDOW_MS` y `RATE_LIMIT_MAX_REQUESTS`. Solo se aceptan enteros positivos; valores vacíos, negativos o inválidos vuelven a los límites seguros por defecto.
+- En Render se configura `TRUST_PROXY_HOPS=1`, correspondiente al único proxy de la plataforma. Fuera de ese entorno el valor por defecto es `0`: los encabezados `X-Forwarded-For` enviados directamente por un cliente no alteran la clave del limitador.
 - Encabezados emitidos:
   - `RateLimit-Limit`: Cuota máxima por ventana.
   - `RateLimit-Remaining`: Solicitudes restantes.
@@ -70,7 +72,7 @@ Este documento detalla la arquitectura de seguridad, control de límites y obser
   ```
 - **Redacción automática**:
   - Claves sensibles en headers, query params o payloads (`authorization`, `cookie`, `token`, `password`, `secret`, `apiKey`, `dni`, `documentNumber`, `phone`, `email`, `medicalRecord`) son reemplazadas por `[REDACTED]`.
-  - En los encabezados `Authorization: Bearer <token>`, el token se redacta automáticamente impidiendo su exposición en registros o consolas.
+  - Los valores sensibles también se eliminan de mensajes de texto libres, claves derivadas como `userEmail`, estructuras anidadas y objetos circulares. En los encabezados `Authorization: Bearer <token>`, el token se redacta automáticamente impidiendo su exposición en registros o consolas.
   - En las URLs, los parámetros de consulta sensibles son saneados antes de emitir el log.
 
 ---
@@ -122,6 +124,10 @@ Este documento detalla la arquitectura de seguridad, control de límites y obser
     - `dotenv`: Carga de configuración de entorno.
     - `firebase-admin`: SDK administrativo de Firebase.
 - **Implementación Nativa**:
-  - Los middlewares de CORS, rate limiting, request ID, headers de seguridad y redacción de logs fueron construidos utilizando APIs nativas de Node.js 22+ (`node:crypto`, `node:url`, estructuras Map en memoria), sin incorporar paquetes de terceros innecesarios ni dependencias con vulnerabilidades conocidas.
+  - Los middlewares de CORS, rate limiting, request ID, headers de seguridad y redacción de logs fueron construidos utilizando APIs nativas de Node.js 22+ (`node:crypto`, `node:url`, estructuras Map en memoria), sin incorporar paquetes de terceros innecesarios.
+- **Auditoría**:
+  - `npm audit --omit=dev` y `npm audit` se ejecutaron sobre el lockfile actualizado: ambas auditorías reportaron **0 vulnerabilidades**.
+  - Se fijan versiones corregidas de dependencias transitivas compatibles mediante `overrides` cuando los paquetes ascendentes todavía permiten versiones vulnerables. La compatibilidad se valida con lint, pruebas unitarias, emuladores de integración, E2E, build y smoke.
+  - Firebase CLI todavía emite una advertencia deprecada de `url.parse()` desde `@apidevtools/json-schema-ref-parser`; no corresponde a una vulnerabilidad informada por `npm audit` y queda visible en la salida de las pruebas.
 - **Pruebas Automatizadas**:
   - Toda la funcionalidad de GI-14 se encuentra respaldada por la suite automatizada en `backend/test/security-hardening.test.js` y pasa el 100% de los tests unitarios e integrados.
