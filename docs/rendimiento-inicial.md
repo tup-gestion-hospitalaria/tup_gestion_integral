@@ -1,7 +1,8 @@
 # Rendimiento del bundle inicial (GI)
 
-**Responsable:** Julian Tesoreiro  
-**Revisión:** Lucas Lautaro Luciano  
+**Responsable:** Julian Tesoreiro
+
+**Revisión:** Lucas Lautaro Luciano
 **Depende de:** GI-09, GI-11
 
 ## Criterio de cierre
