@@ -42,6 +42,11 @@ export class Login {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(AppToastService);
 
+  focusMain(event: Event): void {
+    event.preventDefault();
+    document.getElementById('login-main')?.focus();
+  }
+
   private setLoading(value: boolean): void {
     this.loading = value;
     this.cdr.detectChanges();

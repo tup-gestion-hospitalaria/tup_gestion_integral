@@ -1,12 +1,13 @@
-import { Component, Input } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-ui-state',
   standalone: true,
-  imports: [CommonModule, MatProgressSpinnerModule, TranslateModule],
+  imports: [CommonModule, MatButtonModule, MatProgressSpinnerModule, TranslateModule],
   template: `
     @if (loading) {
       <div
@@ -20,7 +21,14 @@ import { TranslateModule } from '@ngx-translate/core';
         }
       </div>
     } @else if (errorKey) {
-      <p class="ui-state ui-state-error" role="alert">{{ errorKey | translate }}</p>
+      <div class="ui-state ui-state-error" role="alert">
+        <p>{{ errorKey | translate }}</p>
+        @if (retryKey) {
+          <button mat-stroked-button type="button" (click)="retry.emit()">
+            {{ retryKey | translate }}
+          </button>
+        }
+      </div>
     } @else if (emptyKey && empty) {
       <p class="ui-state ui-state-empty" role="status">{{ emptyKey | translate }}</p>
     } @else {
@@ -37,4 +45,6 @@ export class UiState {
   @Input() loadingKey = 'COMMON.LOADING';
   @Input() loadingLabel = 'COMMON.LOADING';
   @Input() spinnerSize = 40;
+  @Input() retryKey = '';
+  @Output() readonly retry = new EventEmitter<void>();
 }

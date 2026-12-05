@@ -1,4 +1,6 @@
-<a class="skip-link" href="#login-main">{{ 'COMMON.SKIP_TO_CONTENT' | translate }}</a>
+<a class="skip-link" href="#login-main" (click)="focusMain($event)">
+  {{ 'COMMON.SKIP_TO_CONTENT' | translate }}
+</a>
 
 <div class="login-page">
   <section class="login-brand" aria-hidden="true">
@@ -55,7 +57,7 @@
 
       <div class="field">
         <label class="field-label" for="login-email">{{ 'LOGIN.EMAIL' | translate }}</label>
-        <label class="input-group">
+        <div class="input-group">
           <mat-icon aria-hidden="true">mail</mat-icon>
 
           <input
@@ -69,12 +71,12 @@
             [attr.aria-invalid]="loginErrorKey ? true : null"
             [attr.aria-describedby]="loginErrorKey ? 'login-error' : null"
           />
-        </label>
+        </div>
       </div>
 
       <div class="field">
         <label class="field-label" for="login-password">{{ 'LOGIN.PASSWORD' | translate }}</label>
-        <label class="input-group">
+        <div class="input-group">
           <mat-icon aria-hidden="true">lock</mat-icon>
 
           <input
@@ -88,7 +90,7 @@
             [attr.aria-invalid]="loginErrorKey ? true : null"
             [attr.aria-describedby]="loginErrorKey ? 'login-error' : null"
           />
-        </label>
+        </div>
       </div>
 
       <button mat-flat-button type="submit" class="email-button" [disabled]="loading">

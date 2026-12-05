@@ -78,16 +78,7 @@
     [loadingKey]="'COMMON.LOADING'"
   >
     <div class="items-list">
-      <mat-card
-        *ngFor="let patient of patients"
-        class="item-card"
-        (click)="openPatient(patient)"
-        (keydown.enter)="openPatient(patient)"
-        (keydown.space)="$event.preventDefault(); openPatient(patient)"
-        tabindex="0"
-        role="button"
-        [attr.aria-label]="'ITEMS.OPEN_PATIENT' | translate: { name: displayName(patient) }"
-      >
+      <mat-card *ngFor="let patient of patients" class="item-card">
         <img
           [src]="patient.picture || '/foto-perfil.png'"
           [alt]="displayName(patient)"
@@ -110,7 +101,11 @@
           </mat-card-content>
 
           <mat-card-actions>
-            <button type="button" (click)="referPatient(patient, $event)">
+            <button mat-button type="button" (click)="openPatient(patient)">
+              {{ 'ITEMS.OPEN_PATIENT' | translate: { name: displayName(patient) } }}
+            </button>
+
+            <button mat-button type="button" (click)="referPatient(patient)">
               {{ 'ITEMS.REFER' | translate }}
             </button>
           </mat-card-actions>

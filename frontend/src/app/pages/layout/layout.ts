@@ -82,4 +82,9 @@ export class Layout {
   openMobileNav(): void {
     this.sidenavOpen = true;
   }
+
+  focusMain(event: Event): void {
+    event.preventDefault();
+    document.getElementById('contenido')?.focus();
+  }
 }

@@ -5,7 +5,7 @@
     {{ 'REFERRAL_CENTERS.DESCRIPTION' | translate }}
   </p>
 
-  <div class="filters-bar" *ngIf="!isLoading && !errorMessage">
+  <div *ngIf="!isLoading && !hasLoadError" class="filters-bar">
     <mat-form-field appearance="outline" class="search-field">
       <mat-label>{{ 'REFERRAL_CENTERS.SEARCH' | translate }}</mat-label>
 
@@ -48,10 +48,12 @@
 
   <app-ui-state
     [loading]="isLoading"
-    [errorKey]="errorMessage"
-    [empty]="!isLoading && !errorMessage && filteredHealthsites.length === 0"
-    [emptyKey]="'REFERRAL_CENTERS.NO_RESULTS'"
+    [errorKey]="hasLoadError ? 'REFERRAL_CENTERS.LOAD_ERROR' : ''"
+    [empty]="!isLoading && !hasLoadError && filteredHealthsites.length === 0"
+    [emptyKey]="emptyStateKey()"
     [loadingKey]="'COMMON.LOADING'"
+    [retryKey]="'REFERRAL_CENTERS.RETRY'"
+    (retry)="retryLoad()"
   >
     <div class="healthsites-list">
       <mat-card *ngFor="let healthsite of filteredHealthsites" class="healthsite-card">

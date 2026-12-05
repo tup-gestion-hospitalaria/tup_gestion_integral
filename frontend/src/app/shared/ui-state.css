@@ -26,6 +26,10 @@
   border-radius: 0.5rem;
 }
 
+.ui-state-error p {
+  margin: 0 0 0.75rem;
+}
+
 .ui-state-empty {
   margin: 1rem 0;
   text-align: center;

@@ -13,6 +13,9 @@ export class ConfirmDialogService {
       .open(ConfirmDialog, {
         width: 'min(28rem, calc(100vw - 1.5rem))',
         maxWidth: 'calc(100vw - 1rem)',
+        role: 'alertdialog',
+        ariaLabelledBy: 'confirm-dialog-title',
+        ariaDescribedBy: 'confirm-dialog-message',
         autoFocus: 'first-tabbable',
         restoreFocus: true,
         data,

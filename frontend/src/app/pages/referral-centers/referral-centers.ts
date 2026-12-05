@@ -1,10 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
+import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 
@@ -12,15 +11,14 @@ import { Healthsite } from '../../models/healthsite';
 import { ItemsService } from '../../services/items.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { UiState } from '../../shared/ui-state';
-import { httpErrorMessageKey } from '../../core/http-error-message';
 
 @Component({
   selector: 'app-referral-centers',
   imports: [
     CommonModule,
     FormsModule,
+    MatButtonModule,
     MatCardModule,
-    MatProgressSpinnerModule,
     MatInputModule,
     MatSelectModule,
     TranslateModule,
@@ -44,14 +42,38 @@ export class ReferralCenters implements OnInit {
   availableCities: string[] = [];
 
   isLoading = true;
-  errorMessage = '';
+  hasLoadError = false;
 
   ngOnInit(): void {
-    this.loadHealthsites();
+    this.loadHealthsites(false);
   }
 
-  private loadHealthsites(): void {
-    this.itemsService.getHealthsites().subscribe({
+  retryLoad(): void {
+    this.loadHealthsites(true);
+  }
+
+  emptyStateKey(): string {
+    return this.isCatalogEmpty() ? 'REFERRAL_CENTERS.EMPTY' : 'REFERRAL_CENTERS.NO_RESULTS';
+  }
+
+  isCatalogEmpty(): boolean {
+    return !this.isLoading && !this.hasLoadError && this.healthsites.length === 0;
+  }
+
+  hasFilteredResults(): boolean {
+    return (
+      !this.isLoading &&
+      !this.hasLoadError &&
+      this.healthsites.length > 0 &&
+      this.filteredHealthsites.length === 0
+    );
+  }
+
+  private loadHealthsites(refresh: boolean): void {
+    this.isLoading = true;
+    this.hasLoadError = false;
+
+    this.itemsService.getHealthsites({ refresh }).subscribe({
       next: (healthsites) => {
         this.healthsites = healthsites;
 
@@ -64,11 +86,14 @@ export class ReferralCenters implements OnInit {
         ].sort();
 
         this.applyFilters();
-
         this.isLoading = false;
       },
-      error: (error: HttpErrorResponse) => {
-        this.errorMessage = httpErrorMessageKey(error, 'referralCenters');
+      error: () => {
+        this.healthsites = [];
+        this.filteredHealthsites = [];
+        this.availableTypes = [];
+        this.availableCities = [];
+        this.hasLoadError = true;
         this.isLoading = false;
       },
     });

@@ -7,7 +7,6 @@ import { Router } from '@angular/router';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatCardModule } from '@angular/material/card';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonModule } from '@angular/material/button';
 
 import { patientDisplayName } from '../../core/validators/patient-validators';
@@ -27,7 +26,6 @@ import { httpErrorMessageKey } from '../../core/http-error-message';
     MatInputModule,
     MatSelectModule,
     MatCardModule,
-    MatProgressSpinnerModule,
     MatButtonModule,
     TranslateModule,
     UiState,
@@ -142,8 +140,7 @@ export class Items implements OnInit, OnDestroy {
     });
   }
 
-  referPatient(patient: Patient, event: Event): void {
-    event.stopPropagation();
+  referPatient(patient: Patient): void {
     this.router.navigate(['/pacientes', patient.id, 'derivar']);
   }
 

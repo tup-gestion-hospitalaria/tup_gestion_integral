@@ -1,9 +1,4 @@
-<div
-  class="confirm-dialog"
-  role="alertdialog"
-  [attr.aria-labelledby]="'confirm-dialog-title'"
-  [attr.aria-describedby]="'confirm-dialog-message'"
->
+<div class="confirm-dialog">
   <h2 id="confirm-dialog-title">{{ data.titleKey | translate: data.titleParams }}</h2>
 
   <p id="confirm-dialog-message">{{ data.messageKey | translate: data.messageParams }}</p>
