@@ -1,40 +1,87 @@
-<h2>Crear cuenta</h2>
+<h2 id="register-dialog-title">{{ 'REGISTER.TITLE' | translate }}</h2>
 
-<div class="register-form">
-  <input
-    type="text"
-    placeholder="Nombre de usuario"
-    [(ngModel)]="displayName"
-    class="register-input"
-  />
+<form class="register-form" aria-labelledby="register-dialog-title" (ngSubmit)="createAccount()">
+  <div class="field">
+    <label class="field-label" for="register-display-name">{{
+      'REGISTER.DISPLAY_NAME' | translate
+    }}</label>
+    <input
+      id="register-display-name"
+      name="displayName"
+      type="text"
+      [placeholder]="'REGISTER.DISPLAY_NAME' | translate"
+      autocomplete="name"
+      [(ngModel)]="displayName"
+      class="register-input"
+    />
+  </div>
 
-  <input
-    type="text"
-    placeholder="URL de foto de perfil (opcional)"
-    [(ngModel)]="photoURL"
-    class="register-input"
-  />
+  <div class="field">
+    <label class="field-label" for="register-photo">{{ 'REGISTER.PHOTO_URL' | translate }}</label>
+    <input
+      id="register-photo"
+      name="photoURL"
+      type="url"
+      [placeholder]="'REGISTER.PHOTO_URL' | translate"
+      autocomplete="photo"
+      [(ngModel)]="photoURL"
+      class="register-input"
+    />
+  </div>
 
-  <input type="email" placeholder="Correo electrónico" [(ngModel)]="email" class="register-input" />
+  <div class="field">
+    <label class="field-label" for="register-email">{{ 'REGISTER.EMAIL' | translate }}</label>
+    <input
+      id="register-email"
+      name="email"
+      type="email"
+      [placeholder]="'REGISTER.EMAIL' | translate"
+      autocomplete="email"
+      [(ngModel)]="email"
+      class="register-input"
+    />
+  </div>
 
-  <input type="password" placeholder="Contraseña" [(ngModel)]="password" class="register-input" />
+  <div class="field">
+    <label class="field-label" for="register-password">{{ 'REGISTER.PASSWORD' | translate }}</label>
+    <input
+      id="register-password"
+      name="password"
+      type="password"
+      [placeholder]="'REGISTER.PASSWORD' | translate"
+      autocomplete="new-password"
+      [(ngModel)]="password"
+      class="register-input"
+    />
+  </div>
 
-  <input
-    type="password"
-    placeholder="Confirmar contraseña"
-    [(ngModel)]="confirmPassword"
-    class="register-input"
-  />
+  <div class="field">
+    <label class="field-label" for="register-confirm-password">{{
+      'REGISTER.CONFIRM_PASSWORD' | translate
+    }}</label>
+    <input
+      id="register-confirm-password"
+      name="confirmPassword"
+      type="password"
+      [placeholder]="'REGISTER.CONFIRM_PASSWORD' | translate"
+      autocomplete="new-password"
+      [(ngModel)]="confirmPassword"
+      class="register-input"
+      [attr.aria-invalid]="errorMessageKey ? true : null"
+      [attr.aria-describedby]="errorMessageKey ? 'register-error' : null"
+    />
+  </div>
 
-  <p class="error-message" *ngIf="errorMessage">
-    {{ errorMessage }}
+  <p class="error-message" *ngIf="errorMessageKey" id="register-error" role="alert">
+    {{ errorMessageKey | translate }}
   </p>
-</div>
+  <div class="dialog-actions">
+    <button mat-button type="button" (click)="cancel()">
+      {{ 'COMMON.CANCEL' | translate }}
+    </button>
 
-<div class="dialog-actions">
-  <button mat-button type="button" (click)="cancel()">Cancelar</button>
-
-  <button mat-raised-button color="primary" type="button" (click)="createAccount()">
-    Crear cuenta
-  </button>
-</div>
+    <button mat-raised-button color="primary" type="submit">
+      {{ 'REGISTER.SUBMIT' | translate }}
+    </button>
+  </div>
+</form>

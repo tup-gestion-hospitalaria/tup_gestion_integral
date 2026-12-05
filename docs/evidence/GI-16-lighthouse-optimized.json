@@ -1,0 +1,72 @@
+{
+  "profile": "Lighthouse 5 runs, production static build, /index.html, desktop defaults",
+  "initialBundleRawKb": 464.95,
+  "runs": [
+    {
+      "performance": 0.64,
+      "accessibility": 1,
+      "bestPractices": 1,
+      "seo": 1,
+      "fcpMs": 5396.194,
+      "lcpMs": 6163.373,
+      "tbtMs": 0,
+      "cls": 0,
+      "speedIndexMs": 5396.194
+    },
+    {
+      "performance": 0.62,
+      "accessibility": 1,
+      "bestPractices": 1,
+      "seo": 1,
+      "fcpMs": 5387.082,
+      "lcpMs": 6154.615,
+      "tbtMs": 0,
+      "cls": 0.094283,
+      "speedIndexMs": 5387.082
+    },
+    {
+      "performance": 0.62,
+      "accessibility": 1,
+      "bestPractices": 1,
+      "seo": 1,
+      "fcpMs": 5399.678,
+      "lcpMs": 6166.823,
+      "tbtMs": 0,
+      "cls": 0.094016,
+      "speedIndexMs": 5399.678
+    },
+    {
+      "performance": 0.64,
+      "accessibility": 1,
+      "bestPractices": 1,
+      "seo": 1,
+      "fcpMs": 5400.695,
+      "lcpMs": 6167.376,
+      "tbtMs": 0,
+      "cls": 0,
+      "speedIndexMs": 5400.695
+    },
+    {
+      "performance": 0.64,
+      "accessibility": 1,
+      "bestPractices": 1,
+      "seo": 1,
+      "fcpMs": 5403.229,
+      "lcpMs": 6170.548,
+      "tbtMs": 0,
+      "cls": 0,
+      "speedIndexMs": 5403.229
+    }
+  ],
+  "median": {
+    "performance": 0.64,
+    "accessibility": 1,
+    "bestPractices": 1,
+    "seo": 1,
+    "fcpMs": 5399.678,
+    "lcpMs": 6166.823,
+    "tbtMs": 0,
+    "cls": 0,
+    "speedIndexMs": 5399.678
+  }
+}

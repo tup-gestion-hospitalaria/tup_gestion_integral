@@ -13,38 +13,42 @@
 
 Comando: `npx ng build --configuration production` en `frontend/`.
 
-| Métrica | Valor |
-|--------|--------|
-| **Initial total (raw)** | 578,21 kB |
-| Advertencia presupuesto 500 kB | Sí (+78,21 kB) |
+| Métrica                        | Valor          |
+| ------------------------------ | -------------- |
+| **Initial total (raw)**        | 584,66 kB      |
+| Advertencia presupuesto 500 kB | Sí (+84,66 kB) |
 
-Comando: `npm run report:lighthouse` (LHCI, 1 corrida, `staticDistDir`: `dist/frontend/browser`).
+Comando: `npx --yes @lhci/cli@0.15.1 collect --numberOfRuns=5 --staticDistDir=./dist/frontend/browser`.
 
-| Categoría | Score |
-|-----------|-------|
-| Performance | 0,28 |
-| Accessibility | 1,00 |
-| Best practices | 1,00 |
-| SEO | 0,91 |
+| Categoría             | Score |
+| --------------------- | ----- |
+| Performance (mediana) | 0,60  |
+| Accessibility         | 1,00  |
+| Best practices        | 1,00  |
+| SEO                   | 1,00  |
+
+Medianas de laboratorio: FCP 6.693,1 ms; LCP 7.068,4 ms; TBT 0 ms; CLS 0.
 
 ## Después de la optimización
 
 Comando: `npm run build` en `frontend/` (misma configuración de producción).
 
-| Métrica | Valor |
-|--------|--------|
-| **Initial total (raw)** | 458,52 kB |
-| Advertencia presupuesto 500 kB | No |
-| **Δ Initial** | −119,69 kB (~21 %) |
+| Métrica                        | Valor                 |
+| ------------------------------ | --------------------- |
+| **Initial total (raw)**        | 464,95 kB             |
+| Advertencia presupuesto 500 kB | No                    |
+| **Δ Initial**                  | −119,71 kB (−20,48 %) |
 
-Comando: `npx @lhci/cli@0.15.1 autorun` sobre el mismo `dist` (post-build).
+Comando: el mismo `collect` de cinco corridas sobre el `dist` post-build, con la misma versión y configuración.
 
-| Categoría | Antes | Después | Δ |
-|-----------|-------|---------|---|
-| Performance | 0,28 | 0,60 | +0,32 |
-| Accessibility | 1,00 | 1,00 | — |
-| Best practices | 1,00 | 1,00 | — |
-| SEO | 0,91 | 0,91 | — |
+| Categoría             | Antes | Después | Δ     |
+| --------------------- | ----- | ------- | ----- |
+| Performance (mediana) | 0,60  | 0,64    | +0,04 |
+| Accessibility         | 1,00  | 1,00    | —     |
+| Best practices        | 1,00  | 1,00    | —     |
+| SEO                   | 1,00  | 1,00    | —     |
+
+Medianas posteriores: FCP 5.399,7 ms (−19,32 %); LCP 6.166,8 ms (−12,75 %); TBT 0 ms; CLS 0. Las cinco muestras de cada estado están en [`docs/evidence`](evidence/).
 
 ## Cambios aplicados
 
@@ -57,7 +61,7 @@ Comando: `npx @lhci/cli@0.15.1 autorun` sobre el mismo `dist` (post-build).
 ### Tipografía
 
 - Eliminación de Google Fonts en `index.html` (Roboto, Atkinson, Material Icons).
-- **Inter** en WOFF2 latino (`inter-latin-wght-normal.woff2`, ~48 kB) en lugar del TTF (~855 kB).
+- **Inter** en WOFF2 latino (`inter-latin-wght-normal.woff2`, ~48 kB) en lugar del TTF (~855 kB), con `font-display: optional` para evitar saltos visuales.
 - Tema Angular Material alineado a **Inter**.
 - **Atkinson Hyperlegible** solo en chunks de ficha/derivación (WOFF2 local).
 
