@@ -2,7 +2,7 @@
   "ci": {
     "collect": {
       "staticDistDir": "./dist/frontend/browser",
-      "numberOfRuns": 1
+      "numberOfRuns": 5
     },
     "assert": {
       "assertions": {

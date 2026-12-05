@@ -1,0 +1,73 @@
+{
+  "commit": "6d229da1b348e7ec673b215515ec46ec13655048",
+  "profile": "Lighthouse 5 runs, production static build, /index.html, desktop defaults",
+  "initialBundleRawKb": 584.66,
+  "runs": [
+    {
+      "performance": 0.62,
+      "accessibility": 1,
+      "bestPractices": 1,
+      "seo": 1,
+      "fcpMs": 5870.164,
+      "lcpMs": 6470.805,
+      "tbtMs": 0,
+      "cls": 0,
+      "speedIndexMs": 5870.164
+    },
+    {
+      "performance": 0.6,
+      "accessibility": 1,
+      "bestPractices": 1,
+      "seo": 1,
+      "fcpMs": 6765.829,
+      "lcpMs": 7366.195,
+      "tbtMs": 0,
+      "cls": 0,
+      "speedIndexMs": 6765.829
+    },
+    {
+      "performance": 0.6,
+      "accessibility": 1,
+      "bestPractices": 1,
+      "seo": 1,
+      "fcpMs": 6692.362,
+      "lcpMs": 7067.661,
+      "tbtMs": 0,
+      "cls": 0,
+      "speedIndexMs": 6692.362
+    },
+    {
+      "performance": 0.6,
+      "accessibility": 1,
+      "bestPractices": 1,
+      "seo": 1,
+      "fcpMs": 6765.867,
+      "lcpMs": 7516.592,
+      "tbtMs": 0,
+      "cls": 0,
+      "speedIndexMs": 6765.867
+    },
+    {
+      "performance": 0.6,
+      "accessibility": 1,
+      "bestPractices": 1,
+      "seo": 1,
+      "fcpMs": 6693.077,
+      "lcpMs": 7068.422,
+      "tbtMs": 0,
+      "cls": 0,
+      "speedIndexMs": 6693.077
+    }
+  ],
+  "median": {
+    "performance": 0.6,
+    "accessibility": 1,
+    "bestPractices": 1,
+    "seo": 1,
+    "fcpMs": 6693.077,
+    "lcpMs": 7068.422,
+    "tbtMs": 0,
+    "cls": 0,
+    "speedIndexMs": 6693.077
+  }
+}
