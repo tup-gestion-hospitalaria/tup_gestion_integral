@@ -7,7 +7,6 @@ import { Router } from '@angular/router';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatCardModule } from '@angular/material/card';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonModule } from '@angular/material/button';
 
 import { patientDisplayName } from '../../core/validators/patient-validators';
@@ -15,6 +14,9 @@ import { Patient } from '../../models/patient';
 import { PatientService } from '../../services/patient.service';
 import { UserService } from '../../services/user.service';
 import { TranslateModule } from '@ngx-translate/core';
+
+import { UiState } from '../../shared/ui-state';
+import { httpErrorMessageKey } from '../../core/http-error-message';
 
 @Component({
   selector: 'app-items',
@@ -24,9 +26,9 @@ import { TranslateModule } from '@ngx-translate/core';
     MatInputModule,
     MatSelectModule,
     MatCardModule,
-    MatProgressSpinnerModule,
     MatButtonModule,
     TranslateModule,
+    UiState,
   ],
   templateUrl: './items.html',
   styleUrl: './items.css',
@@ -132,20 +134,13 @@ export class Items implements OnInit, OnDestroy {
         this.isLoading = false;
       },
       error: (error: HttpErrorResponse) => {
-        if (error.status === 401) {
-          this.errorMessage = 'ITEMS.AUTH_ERROR';
-        } else if (error.status === 403) {
-          this.errorMessage = 'ITEMS.PERMISSION_ERROR';
-        } else {
-          this.errorMessage = 'ITEMS.LOAD_ERROR';
-        }
+        this.errorMessage = httpErrorMessageKey(error, 'items');
         this.isLoading = false;
       },
     });
   }
 
-  referPatient(patient: Patient, event: Event): void {
-    event.stopPropagation();
+  referPatient(patient: Patient): void {
     this.router.navigate(['/pacientes', patient.id, 'derivar']);
   }
 

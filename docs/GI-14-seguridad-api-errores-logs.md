@@ -35,6 +35,7 @@ Este documento detalla la arquitectura de seguridad, control de límites y obser
 - **Middleware**: `backend/src/middleware/rate-limiter.js`.
 - Implementado en memoria nativa sin dependencias pesadas externas.
 - Controla solicitudes por IP con ventana deslizante (por defecto 15 minutos y 100 solicitudes), configurable vía `RATE_LIMIT_WINDOW_MS` y `RATE_LIMIT_MAX_REQUESTS`. Solo se aceptan enteros positivos; valores vacíos, negativos o inválidos vuelven a los límites seguros por defecto.
+- `GET /health`, utilizado por `healthCheckPath` en Render, se resuelve antes del limitador: no consume cuota y continúa respondiendo `200` aunque una IP haya agotado el límite general. Conserva CORS, headers de seguridad, request ID y logging; el resto de la API mantiene el rate limiting sin excepciones.
 - En Render se configura `TRUST_PROXY_HOPS=1`, correspondiente al único proxy de la plataforma. Fuera de ese entorno el valor por defecto es `0`: los encabezados `X-Forwarded-For` enviados directamente por un cliente no alteran la clave del limitador.
 - Encabezados emitidos:
   - `RateLimit-Limit`: Cuota máxima por ventana.

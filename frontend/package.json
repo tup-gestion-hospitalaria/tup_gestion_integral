@@ -12,6 +12,7 @@
     "android": "npm run clean:android && npm run build:mobile && cap add android && cap sync android && cap open android",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "test:responsive": "node tools/gi15-responsive.mjs",
     "smoke": "node scripts/smoke-build.mjs",
     "lint": "ng lint",
     "lint:staged": "lint-staged",

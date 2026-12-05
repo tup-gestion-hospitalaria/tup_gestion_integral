@@ -188,15 +188,15 @@ test('GI-14: Rate limiting controla solicitudes y retorna 429 con Retry-After', 
   const customServer = rateLimitApp.listen(0);
   await new Promise((resolve) => customServer.once('listening', resolve));
   const port = customServer.address().port;
-  const url = `http://127.0.0.1:${port}/health`;
+  const url = `http://127.0.0.1:${port}/api/rate-limit-probe`;
 
   try {
     const res1 = await fetch(url);
-    assert.equal(res1.status, 200);
+    assert.equal(res1.status, 404);
     assert.equal(res1.headers.get('ratelimit-remaining'), '1');
 
     const res2 = await fetch(url);
-    assert.equal(res2.status, 200);
+    assert.equal(res2.status, 404);
     assert.equal(res2.headers.get('ratelimit-remaining'), '0');
 
     // 3ra solicitud: supera el límite de 2
@@ -337,11 +337,11 @@ test('GI-14: Rate limiting lee variables válidas y usa valores seguros ante ent
     await withServer(
       createApp(new PatientStore([]), { rateLimiter: configuredLimiter }),
       async (url) => {
-        const first = await fetch(`${url}/health`);
-        const second = await fetch(`${url}/health`);
-        const third = await fetch(`${url}/health`);
+        const first = await fetch(`${url}/api/rate-limit-probe`);
+        const second = await fetch(`${url}/api/rate-limit-probe`);
+        const third = await fetch(`${url}/api/rate-limit-probe`);
         assert.equal(first.headers.get('ratelimit-limit'), '2');
-        assert.equal(second.status, 200);
+        assert.equal(second.status, 404);
         assert.equal(third.status, 429);
       }
     );
@@ -349,13 +349,38 @@ test('GI-14: Rate limiting lee variables válidas y usa valores seguros ante ent
     await withServer(
       createApp(new PatientStore([]), { rateLimiter: fallbackLimiter }),
       async (url) => {
-        const response = await fetch(`${url}/health`);
+        const response = await fetch(`${url}/api/rate-limit-probe`);
         assert.equal(response.headers.get('ratelimit-limit'), '100');
       }
     );
   } finally {
     configuredLimiter.destroy();
     fallbackLimiter.destroy();
+  }
+});
+
+test('GI-14: /health permanece disponible aunque la cuota general esté agotada', async () => {
+  const limiter = createRateLimiter({ windowMs: 2000, max: 1 });
+
+  try {
+    await withServer(
+      createApp(new PatientStore([]), { rateLimiter: limiter }),
+      async (url) => {
+        const apiRequest = await fetch(`${url}/api/rate-limit-probe`);
+        const blockedApiRequest = await fetch(`${url}/api/rate-limit-probe`);
+        const firstHealth = await fetch(`${url}/health`);
+        const secondHealth = await fetch(`${url}/health`);
+
+        assert.equal(apiRequest.status, 404);
+        assert.equal(blockedApiRequest.status, 429);
+        assert.equal(firstHealth.status, 200);
+        assert.equal(secondHealth.status, 200);
+        assert.equal(firstHealth.headers.get('ratelimit-limit'), null);
+        assert.deepEqual(await secondHealth.json(), { status: 'ok' });
+      }
+    );
+  } finally {
+    limiter.destroy();
   }
 });
 
@@ -370,13 +395,13 @@ test('GI-14: X-Forwarded-For solo se considera detrás del único proxy confiabl
         trustProxyHops: 0
       }),
       async (url) => {
-        const first = await fetch(`${url}/health`, {
+        const first = await fetch(`${url}/api/rate-limit-probe`, {
           headers: { 'X-Forwarded-For': '198.51.100.10' }
         });
-        const spoofed = await fetch(`${url}/health`, {
+        const spoofed = await fetch(`${url}/api/rate-limit-probe`, {
           headers: { 'X-Forwarded-For': '203.0.113.20' }
         });
-        assert.equal(first.status, 200);
+        assert.equal(first.status, 404);
         assert.equal(spoofed.status, 429);
       }
     );
@@ -387,14 +412,14 @@ test('GI-14: X-Forwarded-For solo se considera detrás del único proxy confiabl
         trustProxyHops: 1
       }),
       async (url) => {
-        const firstClient = await fetch(`${url}/health`, {
+        const firstClient = await fetch(`${url}/api/rate-limit-probe`, {
           headers: { 'X-Forwarded-For': '198.51.100.10' }
         });
-        const secondClient = await fetch(`${url}/health`, {
+        const secondClient = await fetch(`${url}/api/rate-limit-probe`, {
           headers: { 'X-Forwarded-For': '203.0.113.20' }
         });
-        assert.equal(firstClient.status, 200);
-        assert.equal(secondClient.status, 200);
+        assert.equal(firstClient.status, 404);
+        assert.equal(secondClient.status, 404);
       }
     );
   } finally {

@@ -132,6 +132,12 @@ export function createApp(store = new PatientStore(), options = {}) {
     });
   app.use(corsMiddleware);
 
+  // Render consulta este endpoint para decidir si la instancia está disponible.
+  // Conserva seguridad, CORS, request ID y logging sin consumir cuota de API.
+  app.get('/health', (_request, response) => {
+    response.json({ status: 'ok' });
+  });
+
   if (options.rateLimiter !== false) {
     const rateLimiter =
       typeof options.rateLimiter === 'function'
@@ -141,11 +147,6 @@ export function createApp(store = new PatientStore(), options = {}) {
   }
 
   app.use(express.json({ limit: options.bodyLimit ?? '8kb' }));
-
-  // Health check público
-  app.get('/health', (_request, response) => {
-    response.json({ status: 'ok' });
-  });
 
   // Rutas de Usuario (GI-04 / Contrato v1)
   // Perfil propio (accesible incluso si está pending para ver el estado de su cuenta)

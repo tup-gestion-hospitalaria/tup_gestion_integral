@@ -4,13 +4,13 @@ import { FormsModule } from '@angular/forms';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 
 import { Healthsite } from '../../models/healthsite';
 import { ItemsService } from '../../services/items.service';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { UiState } from '../../shared/ui-state';
 
 @Component({
   selector: 'app-referral-centers',
@@ -19,16 +19,17 @@ import { TranslateModule } from '@ngx-translate/core';
     FormsModule,
     MatButtonModule,
     MatCardModule,
-    MatProgressSpinnerModule,
     MatInputModule,
     MatSelectModule,
     TranslateModule,
+    UiState,
   ],
   templateUrl: './referral-centers.html',
   styleUrl: './referral-centers.css',
 })
 export class ReferralCenters implements OnInit {
   private readonly itemsService = inject(ItemsService);
+  private readonly translate = inject(TranslateService);
 
   healthsites: Healthsite[] = [];
   filteredHealthsites: Healthsite[] = [];
@@ -49,6 +50,10 @@ export class ReferralCenters implements OnInit {
 
   retryLoad(): void {
     this.loadHealthsites(true);
+  }
+
+  emptyStateKey(): string {
+    return this.isCatalogEmpty() ? 'REFERRAL_CENTERS.EMPTY' : 'REFERRAL_CENTERS.NO_RESULTS';
   }
 
   isCatalogEmpty(): boolean {
@@ -112,16 +117,17 @@ export class ReferralCenters implements OnInit {
   }
 
   translateType(type: string): string {
-    const translations: Record<string, string> = {
-      pharmacy: 'Farmacia',
-      clinic: 'Clínica',
-      hospital: 'Hospital',
-      doctors: 'Consultorio médico',
-      dentist: 'Odontología',
-      laboratory: 'Laboratorio',
-      healthcare: 'Centro de salud',
+    const keyByType: Record<string, string> = {
+      pharmacy: 'REFERRAL_CENTERS.TYPE_PHARMACY',
+      clinic: 'REFERRAL_CENTERS.TYPE_CLINIC',
+      hospital: 'REFERRAL_CENTERS.TYPE_HOSPITAL',
+      doctors: 'REFERRAL_CENTERS.TYPE_DOCTORS',
+      dentist: 'REFERRAL_CENTERS.TYPE_DENTIST',
+      laboratory: 'REFERRAL_CENTERS.TYPE_LABORATORY',
+      healthcare: 'REFERRAL_CENTERS.TYPE_HEALTHCARE',
     };
 
-    return translations[type.toLowerCase()] ?? type;
+    const key = keyByType[type.toLowerCase()];
+    return key ? this.translate.instant(key) : type;
   }
 }

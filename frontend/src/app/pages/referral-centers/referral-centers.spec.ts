@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 
 import { Healthsite } from '../../models/healthsite';
@@ -34,7 +35,10 @@ describe('ReferralCenters', () => {
   beforeEach(() => {
     getHealthsites = vi.fn();
     TestBed.configureTestingModule({
-      providers: [{ provide: ItemsService, useValue: { getHealthsites } }],
+      providers: [
+        { provide: ItemsService, useValue: { getHealthsites } },
+        { provide: TranslateService, useValue: { instant: (key: string) => key } },
+      ],
     });
   });
 
