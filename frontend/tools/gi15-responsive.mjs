@@ -124,10 +124,7 @@ async function main() {
     );
     await press(cdp, ' ', 32);
     await waitForCondition(cdp, `document.querySelector('.register-form') !== null`);
-    assert(
-      (await evaluate(cdp, `document.activeElement?.id`)) === 'register-display-name',
-      'El diálogo debe enfocar su primer campo',
-    );
+    await waitForCondition(cdp, `document.activeElement?.id === 'register-display-name'`);
     const dialogA11y = await evaluate(
       cdp,
       `(() => {
