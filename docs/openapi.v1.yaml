@@ -1,0 +1,253 @@
+openapi: 3.0.3
+info:
+  title: Gestión Integral Hospitalaria API
+  version: 1.0.0
+  description: API REST versionada bajo /api/v1 para gestión de usuarios, pacientes, centros de derivación y derivaciones.
+servers:
+  - url: http://localhost:3000
+    description: Desarrollo local
+paths:
+  /health:
+    get:
+      summary: Health check de la API
+      responses:
+        '200':
+          description: Servicio operativo
+  /api/v1/users/me:
+    get:
+      summary: Obtener perfil del usuario autenticado
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Perfil del usuario
+        '401':
+          description: No autenticado
+    patch:
+      summary: Actualizar perfil propio
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Perfil actualizado
+  /api/v1/users:
+    get:
+      summary: Listar usuarios (solo admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de usuarios
+        '403':
+          description: Requiere rol admin
+  /api/v1/users/{uid}:
+    get:
+      summary: Obtener usuario por UID (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Usuario encontrado
+        '404':
+          description: Usuario no encontrado
+  /api/v1/users/{uid}/status:
+    patch:
+      summary: Actualizar estado de usuario (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Estado actualizado
+  /api/v1/users/{uid}/role:
+    patch:
+      summary: Actualizar rol de usuario (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Rol actualizado
+  /api/v1/patients:
+    get:
+      summary: Listar pacientes
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista paginada/filtrada de pacientes
+    post:
+      summary: Crear paciente (solo admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Paciente creado
+  /api/v1/patients/{id}:
+    get:
+      summary: Obtener paciente por ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle del paciente
+        '404':
+          description: Paciente no encontrado
+    put:
+      summary: Reemplazar paciente (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paciente actualizado
+    patch:
+      summary: Actualizar parcialmente paciente (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paciente actualizado
+    delete:
+      summary: Desactivar paciente (soft delete, solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paciente desactivado
+  /api/v1/patients/{id}/restore:
+    post:
+      summary: Restaurar paciente desactivado (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paciente restaurado
+  /api/v1/healthsites:
+    get:
+      summary: Consultar centros de salud externos (proxy Healthsites)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista normalizada de centros de salud
+  /api/v1/referrals:
+    get:
+      summary: Listar derivaciones (propias para user, todas para admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de derivaciones
+    post:
+      summary: Crear derivación en estado borrador
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Derivación creada
+  /api/v1/referrals/{id}:
+    get:
+      summary: Obtener derivación por ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle de derivación
+    patch:
+      summary: Editar borrador de derivación
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Derivación actualizada
+    delete:
+      summary: Eliminar borrador de derivación
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Derivación eliminada
+  /api/v1/referrals/{id}/transition:
+    post:
+      summary: Ejecutar transición de estado de derivación
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Transición aplicada
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
