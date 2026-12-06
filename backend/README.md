@@ -5,10 +5,7 @@ para validar identidades y Cloud Firestore para persistir pacientes. El
 arranque no carga datos externos: los datos locales se crean con un comando
 explícito y reproducible.
 
-El contrato objetivo versionado de GI-01 está documentado en
-[`docs/GI-01-alcance-roles-firestore-api.md`](../docs/GI-01-alcance-roles-firestore-api.md).
-La implementación actual conserva temporalmente el prefijo `/api` hasta que se
-realice la migración a `/api/v1`.
+El contrato versionado de la API (`/api/v1`) está publicado en [`docs/openapi.v1.yaml`](../docs/openapi.v1.yaml) y el detalle funcional en [`docs/GI-01-alcance-roles-firestore-api.md`](../docs/GI-01-alcance-roles-firestore-api.md). Las rutas `/api/*` se mantienen como alias de compatibilidad hacia `/api/v1/*`.
 
 ## Ejecutar
 
@@ -28,7 +25,7 @@ El proxy de Healthsites cancela cada consulta al proveedor después de
 normalizada durante `HEALTHSITES_CACHE_TTL_MS` (5 minutos por defecto). También
 se puede ajustar la cantidad de páginas con `HEALTHSITES_PAGE_COUNT`.
 
-Las rutas bajo `/api` requieren un ID token de Firebase en el encabezado:
+Las rutas bajo `/api/v1` (y su alias `/api`) requieren un ID token de Firebase en el encabezado:
 
 ```http
 Authorization: Bearer <firebase-id-token>
