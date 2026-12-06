@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=24 <25"
   },
   "scripts": {
     "dev": "node --watch src/server.js",
@@ -23,6 +23,7 @@
     "lint": "eslint .",
     "build": "node scripts/check-syntax.mjs",
     "smoke": "node scripts/smoke-health.mjs",
+    "smoke:deploy": "node scripts/smoke-deploy.mjs",
     "role:set": "node scripts/set-user-role.js"
   },
   "dependencies": {

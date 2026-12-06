@@ -6,6 +6,7 @@
     "start": "ng serve --port 4201",
     "start:desktop": "tauri dev",
     "build": "ng build && node scripts/check-production-config.mjs",
+    "build:staging": "ng build --configuration staging && node scripts/check-staging-config.mjs",
     "build:desktop": "tauri build",
     "build:mobile": "ng build",
     "clean:android": "rimraf android",
@@ -24,6 +25,9 @@
     "report:state": "npm run report:bundle && npm run report:lighthouse"
   },
   "private": true,
+  "engines": {
+    "node": ">=24 <25"
+  },
   "packageManager": "npm@11.11.0",
   "dependencies": {
     "@angular/cdk": "21.2.14",

@@ -1,0 +1,59 @@
+name: Deploy smoke
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke-production:
+    name: Smoke producción
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Prepare report directory
+        run: mkdir -p ci-reports
+
+      - name: Wait and smoke API
+        env:
+          PRODUCTION_API_URL: ${{ vars.PRODUCTION_API_URL }}
+        run: |
+          set -o pipefail
+          BASE_URL="${PRODUCTION_API_URL:-https://tup-gestion-integral.onrender.com}"
+          export BASE_URL
+          {
+            echo "BASE_URL=$BASE_URL"
+            attempts=0
+            max_attempts=24
+            sleep_seconds=15
+            until npm run smoke:deploy; do
+              attempts=$((attempts + 1))
+              if [ "$attempts" -ge "$max_attempts" ]; then
+                echo "Smoke post-deploy agotó reintentos ($max_attempts)."
+                exit 1
+              fi
+              echo "Reintento $attempts/$max_attempts en ${sleep_seconds}s..."
+              sleep "$sleep_seconds"
+            done
+          } 2>&1 | tee ci-reports/deploy-smoke.log
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-reports-deploy-smoke
+          path: backend/ci-reports/deploy-smoke.log
+          if-no-files-found: warn

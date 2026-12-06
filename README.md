@@ -46,11 +46,13 @@ Las ramas de funcionalidad parten de `develop` y vuelven mediante un pull reques
 
 ## Ejecución local
 
+Requiere **Node.js 24** (ver `.nvmrc` en la raíz del repo).
+
 Frontend:
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm start
 ```
 
@@ -58,7 +60,7 @@ Backend:
 
 ```bash
 cd backend
-npm install
+npm ci
 npm run dev
 ```
 

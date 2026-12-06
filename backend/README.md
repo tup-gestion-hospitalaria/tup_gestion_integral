@@ -74,7 +74,9 @@ npm run dev:windows
 | POST | `/api/referrals/:id/transitions` | Cambiar estado (`{ "to": "...", "rejectionReason"?: "..." }`) |
 | GET | `/api/v1/healthsites` | Obtener centros normalizados (`user`, `admin`) |
 | GET | `/api/healthsites` | Alias temporal de compatibilidad (`user`, `admin`) |
-| GET | `/health` | Comprobar el estado del servicio |
+| GET | `/health` | Liveness (alias de `/live`) |
+| GET | `/live` | Liveness del proceso |
+| GET | `/ready` | Readiness (Firestore; usa Render `healthCheckPath`) |
 
 Ejemplos completos para probar cada operación:
 
@@ -173,7 +175,13 @@ Firebase no son necesarias para estos comandos locales.
 
 ## Hosting en Render
 
-El archivo `render.yaml` de la raíz deja configurado el servicio. Después de
-subir la rama, crear un Blueprint en Render conectado a este repositorio. Cuando
-Render entregue la URL pública, reemplazar `backendApiUrl` en el environment del
-frontend por `<URL-DE-RENDER>/api`.
+El archivo `render.yaml` de la raíz define el servicio (`npm ci`, Node 24,
+`healthCheckPath: /ready`). Tras conectar el Blueprint en Render, configurar en el
+dashboard las variables marcadas `sync: false` (`FIREBASE_*`, `HEALTHSITES_API_KEY`,
+`CORS_ALLOWED_ORIGINS`). Sin esas credenciales, `/ready` puede responder `503`.
+
+Cuando Render entregue la URL pública, alinear `backendApiUrl` en el environment
+del frontend con `<URL-DE-RENDER>/api`.
+
+Decisiones de entornos, secretos, smoke post-deploy y rollback:
+[`docs/GI-19-despliegue.md`](../docs/GI-19-despliegue.md).

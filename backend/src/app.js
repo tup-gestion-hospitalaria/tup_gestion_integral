@@ -132,10 +132,27 @@ export function createApp(store = new PatientStore(), options = {}) {
     });
   app.use(corsMiddleware);
 
-  // Render consulta este endpoint para decidir si la instancia está disponible.
-  // Conserva seguridad, CORS, request ID y logging sin consumir cuota de API.
-  app.get('/health', (_request, response) => {
+  const readinessCheck =
+    options.readinessCheck ?? (async () => true);
+
+  const sendLiveness = (_request, response) => {
     response.json({ status: 'ok' });
+  };
+
+  // Antes del rate limiter (GI-14): liveness + readiness sin consumir cuota.
+  app.get('/live', sendLiveness);
+  app.get('/health', sendLiveness);
+  app.get('/ready', async (_request, response) => {
+    try {
+      const ready = await readinessCheck();
+      if (ready) {
+        response.json({ status: 'ok' });
+        return;
+      }
+      response.status(503).json({ status: 'unavailable' });
+    } catch {
+      response.status(503).json({ status: 'unavailable' });
+    }
   });
 
   if (options.rateLimiter !== false) {

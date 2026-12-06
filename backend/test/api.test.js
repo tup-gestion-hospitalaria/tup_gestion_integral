@@ -425,11 +425,38 @@ test('el store rechaza persistir un paciente inválido', async () => {
   );
 });
 
-test('health permanece público', async () => {
-  const response = await fetch(`${baseUrl}/health`);
+test('health y live permanecen públicos', async () => {
+  for (const path of ['/health', '/live']) {
+    const response = await fetch(`${baseUrl}${path}`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: 'ok' });
+  }
+});
 
+test('ready responde ok cuando el probe de readiness está sano', async () => {
+  const response = await fetch(`${baseUrl}/ready`);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { status: 'ok' });
+});
+
+test('ready responde 503 cuando el probe falla', async () => {
+  const failingApp = createApp(new PatientStore([initialPatient]), {
+    verifyIdToken,
+    readinessCheck: async () => false,
+    healthsitesService: {
+      getHealthsites: async () => healthsites
+    }
+  });
+  const failingServer = failingApp.listen(0);
+  await new Promise((resolve) => failingServer.once('listening', resolve));
+  const { port } = failingServer.address();
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/ready`);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { status: 'unavailable' });
+  } finally {
+    failingServer.close();
+  }
 });
 
 test('GET /api/v1/healthsites devuelve centros normalizados', async () => {
