@@ -23,6 +23,10 @@ services:
         value: "1"
       - key: HEALTHSITES_API_KEY
         sync: false
+      # Healthsites API v3 list endpoint (public URL from healthsites.io/docs; not a secret).
+      # Wrong host api.healthsites.io does not resolve (NXDOMAIN) and breaks /api/v1/healthsites.
+      - key: HEALTHSITES_SOURCE_URL
+        value: "https://healthsites.io/api/v3/facilities/"
       - key: HEALTHSITES_TIMEOUT_MS
         value: "5000"
       - key: HEALTHSITES_CACHE_TTL_MS

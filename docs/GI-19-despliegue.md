@@ -56,7 +56,7 @@ Variables versionadas en el Blueprint (no secretas):
 | `NODE_ENV` | `production` |
 | `APP_ENV` | `production` |
 | `TRUST_PROXY_HOPS` | `1` |
-| `RATE_LIMIT_*`, `HEALTHSITES_TIMEOUT_MS`, etc. | Ver `render.yaml` |
+| `RATE_LIMIT_*`, `HEALTHSITES_SOURCE_URL`, `HEALTHSITES_TIMEOUT_MS`, etc. | Ver `render.yaml` |
 
 Secretos (`sync: false` — cargar en el dashboard de Render, **sin valores en git**):
 
@@ -66,6 +66,7 @@ Secretos (`sync: false` — cargar en el dashboard de Render, **sin valores en g
 | `FIREBASE_CLIENT_EMAIL` | Admin SDK | `.env` | Catálogo | Dashboard Render |
 | `FIREBASE_PRIVATE_KEY` | Admin SDK (PEM, `\n` escapados) | `.env` | Catálogo | Dashboard Render |
 | `HEALTHSITES_API_KEY` | Proxy Healthsites | `.env` | Catálogo | Dashboard Render |
+| `HEALTHSITES_SOURCE_URL` | URL del proveedor (API v3 `/facilities/`). Valor en `render.yaml`: `https://healthsites.io/api/v3/facilities/`. **No** usar `api.healthsites.io` (NXDOMAIN). | Opcional (default en código) | Igual que prod | Blueprint `render.yaml` |
 | `CORS_ALLOWED_ORIGINS` | Orígenes del frontend | `http://localhost:4201` | Mismo que prod hoy | URL de Firebase Hosting |
 
 Plantillas locales: [backend/.env.example](../backend/.env.example). Copiar a `backend/.env` (gitignored).

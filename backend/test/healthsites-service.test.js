@@ -3,8 +3,54 @@ import { test } from 'node:test';
 
 import {
   createHealthsitesService,
+  DEFAULT_HEALTHSITES_SOURCE_URL,
   HealthsitesError
 } from '../src/healthsites-service.js';
+
+test('default source URL matches Healthsites API v3 documentation', () => {
+  assert.equal(
+    DEFAULT_HEALTHSITES_SOURCE_URL,
+    'https://healthsites.io/api/v3/facilities/'
+  );
+  assert.notEqual(
+    new URL(DEFAULT_HEALTHSITES_SOURCE_URL).hostname,
+    'api.healthsites.io'
+  );
+});
+
+test('rejects deprecated api.healthsites.io hostname', () => {
+  assert.throws(
+    () =>
+      createHealthsitesService({
+        apiKey: 'secret',
+        sourceUrl: 'https://api.healthsites.io/api/v3/facilities/'
+      }),
+    (error) => {
+      assert.ok(error instanceof HealthsitesError);
+      assert.equal(error.code, 'HEALTHSITES_MISCONFIGURED');
+      assert.equal(error.statusCode, 503);
+      assert.match(error.message, /no existe en DNS/);
+      return true;
+    }
+  );
+});
+
+test('uses a custom source URL when provided', async () => {
+  let requestedOrigin;
+  const service = createHealthsitesService({
+    apiKey: 'secret',
+    pageCount: 1,
+    sourceUrl: 'https://custom.example.test/api/v3/facilities/',
+    fetchImplementation: async (url) => {
+      requestedOrigin = url.origin;
+      return jsonResponse([{ id: 1, name: 'Centro Custom' }]);
+    }
+  });
+
+  await service.getHealthsites();
+
+  assert.equal(requestedOrigin, 'https://custom.example.test');
+});
 
 function jsonResponse(body, options = {}) {
   return {

@@ -1,4 +1,10 @@
-const DEFAULT_SOURCE_URL = 'https://api.healthsites.io/api/v3/facilities/';
+/** Official Healthsites API v3 base (https://healthsites.io/api/docs/). */
+export const DEFAULT_HEALTHSITES_SOURCE_URL =
+  'https://healthsites.io/api/v3/facilities/';
+
+/** Hostname that never existed in DNS; caused 502 in local/prod when hard-coded. */
+const DEPRECATED_HEALTHSITES_HOST = 'api.healthsites.io';
+
 const DEFAULT_EXTENT = '-58.20,-35.10,-57.70,-34.70';
 const DEFAULT_PAGE_COUNT = 3;
 const DEFAULT_TIMEOUT_MS = 5_000;
@@ -16,7 +22,7 @@ export class HealthsitesError extends Error {
 export function createHealthsitesService(options = {}) {
   const fetchImplementation = options.fetchImplementation ?? globalThis.fetch;
   const apiKey = options.apiKey ?? process.env.HEALTHSITES_API_KEY;
-  const sourceUrl = options.sourceUrl ?? DEFAULT_SOURCE_URL;
+  const sourceUrl = resolveHealthsitesSourceUrl(options.sourceUrl);
   const extent = options.extent ?? DEFAULT_EXTENT;
   const pageCount = readPositiveInteger(
     options.pageCount ?? process.env.HEALTHSITES_PAGE_COUNT,
@@ -260,6 +266,33 @@ function getDefaultName(type, index) {
   }
 
   return `Hospital ${index + 1}`;
+}
+
+function resolveHealthsitesSourceUrl(explicitUrl) {
+  const trimmedEnv = process.env.HEALTHSITES_SOURCE_URL?.trim();
+  const candidate =
+    explicitUrl ?? (trimmedEnv ? trimmedEnv : DEFAULT_HEALTHSITES_SOURCE_URL);
+
+  let hostname;
+  try {
+    hostname = new URL(candidate).hostname;
+  } catch {
+    throw new HealthsitesError(
+      'HEALTHSITES_MISCONFIGURED',
+      503,
+      'HEALTHSITES_SOURCE_URL debe ser una URL absoluta válida.'
+    );
+  }
+
+  if (hostname === DEPRECATED_HEALTHSITES_HOST) {
+    throw new HealthsitesError(
+      'HEALTHSITES_MISCONFIGURED',
+      503,
+      `Use ${DEFAULT_HEALTHSITES_SOURCE_URL} (documentación v3 en healthsites.io). El host ${DEPRECATED_HEALTHSITES_HOST} no existe en DNS.`
+    );
+  }
+
+  return candidate;
 }
 
 function readPositiveInteger(value, fallback) {

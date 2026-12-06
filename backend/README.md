@@ -23,6 +23,12 @@ Copiar `.env.example` a `.env` y configurar, como mínimo, las credenciales de
 Firebase y `HEALTHSITES_API_KEY`. La credencial de Healthsites es exclusiva del
 backend y no debe incluirse en ningún archivo del frontend.
 
+El proxy consulta la API v3 documentada en [healthsites.io](https://healthsites.io/api/docs/).
+Por defecto usa `HEALTHSITES_SOURCE_URL=https://healthsites.io/api/v3/facilities/`.
+**No** usar el host `api.healthsites.io`: no existe en DNS y el catálogo responde
+`502` (`HEALTHSITES_UNAVAILABLE`). En Render el valor correcto está fijado en
+`render.yaml`; localmente puede omitirse si coincide con el default del código.
+
 El proxy de Healthsites cancela cada consulta al proveedor después de
 `HEALTHSITES_TIMEOUT_MS` (5 segundos por defecto) y conserva la respuesta
 normalizada durante `HEALTHSITES_CACHE_TTL_MS` (5 minutos por defecto). También
