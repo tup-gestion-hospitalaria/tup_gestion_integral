@@ -212,6 +212,8 @@ users/{uid} 1 --- N auditLogs/{auditLogId} mediante actorId
 
 ## 5. Contrato API v1
 
+OpenAPI del subset implementado: [openapi/v1.yaml](openapi/v1.yaml).
+
 ### Reglas comunes
 
 - URL base local: `http://localhost:3000/api/v1`.
@@ -373,16 +375,18 @@ Respuesta `200 OK`:
 
 Este documento cierra el contrato objetivo de GI-01; no afirma que cada recurso ya esté implementado.
 
-| Componente | Estado al 2026-10-16 |
+| Componente | Estado al 2026-12-06 |
 | --- | --- |
 | Firebase Authentication y validación del ID token | Implementado |
 | Persistencia de pacientes en Firestore | Implementado |
 | Roles `user` y `admin` | Implementado |
-| Rutas de pacientes bajo `/api` | Implementadas; deben migrarse a `/api/v1` |
-| Catálogo externo de centros | Implementado bajo `/api/healthsites`; debe migrarse a `/api/v1` |
+| Rutas versionadas bajo `/api/v1` (pacientes, derivaciones, usuarios, healthsites) | Implementado; alias `/api` solo compatibilidad |
+| Health checks públicos `/live`, `/health`, `/ready` | Implementado (GI-19; Render usa `/ready`) |
 | Metadatos de autoría y timestamps | Implementado en pacientes y derivaciones |
 | `users`, `referrals` y `auditLogs` | `users` y `referrals` implementados; `auditLogs` pendiente |
 | Reglas de transición de derivaciones | Implementadas |
+| OpenAPI publicado del contrato implementado | `docs/openapi/v1.yaml` |
+| Documentación operativa (instalar, probar, desplegar, recuperar) | `docs/operacion.md` |
 | Corrección tecnológica del README raíz | Completada: `main`, Firebase Authentication y Firestore |
 
 Los cambios incompatibles posteriores requieren una nueva versión de API o una decisión documentada y aprobada.

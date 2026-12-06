@@ -8,6 +8,10 @@ El proyecto se encuentra en desarrollo como trabajo práctico de Programación. 
 
 La definición funcional y técnica se encuentra en [GI-01 — Alcance, roles y modelo Firestore](docs/GI-01-alcance-roles-firestore-api.md).
 
+**Guía operativa (instalar, probar, desplegar, diagnosticar, recuperar):** [docs/operacion.md](docs/operacion.md).
+
+**Contrato HTTP implementado:** [docs/openapi/v1.yaml](docs/openapi/v1.yaml) (`/api/v1`).
+
 ## Plataformas de entrega
 
 - Web responsive.
@@ -42,42 +46,56 @@ Las ramas de funcionalidad parten de `develop` y vuelven mediante un pull reques
 
 - `frontend/`: aplicación Angular, PWA, pruebas unitarias (`*.spec.ts`) y prototipos de empaquetado.
 - `backend/`: API REST y acceso administrativo a Firebase.
-- `docs/`: alcance, arquitectura y contratos.
+- `docs/`: alcance, operación, OpenAPI y contratos por tarjeta (GI-*).
+
+## Prerrequisitos
+
+- **Node.js 24** (`.nvmrc` en la raíz).
+- **JDK 21+** si se ejecutan emuladores Firebase o pruebas de integración/E2E del backend.
+- Instalar dependencias con **`npm ci`** (requiere `package-lock.json` actualizado).
 
 ## Ejecución local
 
-Requiere **Node.js 24** (ver `.nvmrc` en la raíz del repo).
-
-Frontend:
+Frontend (`http://localhost:4201`):
 
 ```bash
 cd frontend
 npm ci
+cp src/environments/environment.example.ts src/environments/environment.ts
+cp src/app/firebase.example.ts src/app/firebase.ts
 npm start
 ```
 
-Backend:
+Backend (`http://localhost:3000`), con emuladores y datos de prueba:
 
 ```bash
 cd backend
 npm ci
-npm run dev
+cp .env.example .env
+npm run emulators:dev
 ```
 
-La configuración y los endpoints implementados actualmente se detallan en [backend/README.md](backend/README.md).
+Detalle de endpoints, variables y pruebas: [backend/README.md](backend/README.md) y [docs/operacion.md](docs/operacion.md).
 
-## Pruebas frontend
+## Pruebas
 
-Desde un clon limpio, las pruebas unitarias de guards, interceptores y servicios se ejecutan con Vitest vía Angular CLI:
+| Ámbito | Comando |
+| --- | --- |
+| Frontend unitarias | `cd frontend && npm ci && npm test -- --watch=false` |
+| Backend unitarias | `cd backend && npm ci && npm test` |
+| Integración + reglas (GI-12) | `cd backend && npm run test:emulators` |
+| E2E crítico (GI-13) | `cd backend && npm run test:e2e` |
+| Smoke API local | `cd backend && npm run smoke` |
+| Smoke API producción | `cd backend && BASE_URL=https://tup-gestion-integral.onrender.com npm run smoke:deploy` |
 
-```bash
-cd frontend
-npm install
-npm test -- --watch=false
-```
+CI ejecuta la misma matriz en [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
-La corrida debe terminar en verde. No requiere Firebase, backend ni navegador.
+## Despliegue
+
+[GI-19 — Despliegue reproducible, validado y recuperable](docs/GI-19-despliegue.md) (Render, Firebase Hosting, smoke en `main`, rollback).
 
 ## Gestión del proyecto
 
 Se utiliza [Trello](https://trello.com/b/YHN2p26F/) con metodología Kanban.
+
+Índice de documentación: [docs/README.md](docs/README.md).

@@ -1,0 +1,576 @@
+openapi: 3.0.3
+info:
+  title: Gestión Integral Hospitalaria API
+  version: "1.0"
+  description: |
+    Contrato HTTP de lo **implementado** bajo el prefijo `/api/v1`.
+    Referencia normativa extendida: docs/GI-01-alcance-roles-firestore-api.md.
+
+    Autenticación: Firebase ID token en `Authorization: Bearer <token>`.
+    Las rutas bajo `/api/...` sin `v1` son alias de compatibilidad (mismos handlers).
+
+    No incluye `GET /api/v1/audit-logs` (pendiente de implementación).
+servers:
+  - url: http://localhost:3000
+    description: Desarrollo local
+  - url: https://tup-gestion-integral.onrender.com
+    description: Producción (Render)
+
+tags:
+  - name: Infra
+  - name: Users
+  - name: Patients
+  - name: Referrals
+  - name: Healthsites
+
+components:
+  securitySchemes:
+    firebaseBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Firebase Authentication ID token
+
+  schemas:
+    ErrorMessage:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          description: Presente en algunos errores de derivaciones
+    LivenessStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+    ReadinessStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, unavailable]
+    UserProfile:
+      type: object
+      additionalProperties: true
+    Patient:
+      type: object
+      additionalProperties: true
+    PatientInput:
+      type: object
+      additionalProperties: true
+      description: Ver GI-01 §5 ejemplo de creación
+    PatientList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Patient"
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+    Referral:
+      type: object
+      additionalProperties: true
+    ReferralCreate:
+      type: object
+      required: [patientId, destination, reason]
+      properties:
+        patientId:
+          type: string
+        destination:
+          type: object
+          additionalProperties: true
+        reason:
+          type: string
+        notes:
+          type: string
+          nullable: true
+    ReferralTransition:
+      type: object
+      required: [to]
+      properties:
+        to:
+          type: string
+        rejectionReason:
+          type: string
+    VersionBody:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+
+paths:
+  /live:
+    get:
+      tags: [Infra]
+      summary: Liveness
+      responses:
+        "200":
+          description: Proceso en ejecución
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivenessStatus"
+
+  /health:
+    get:
+      tags: [Infra]
+      summary: Liveness (alias de /live)
+      responses:
+        "200":
+          description: Proceso en ejecución
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivenessStatus"
+
+  /ready:
+    get:
+      tags: [Infra]
+      summary: Readiness (Firestore)
+      responses:
+        "200":
+          description: Firestore alcanzable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessStatus"
+        "503":
+          description: Firestore no disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessStatus"
+
+  /api/v1/users/me:
+    get:
+      tags: [Users]
+      security: [{ firebaseBearer: [] }]
+      summary: Perfil del usuario autenticado
+      responses:
+        "200":
+          description: Perfil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Sin autenticación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+    patch:
+      tags: [Users]
+      security: [{ firebaseBearer: [] }]
+      summary: Actualizar nombre o foto propios
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Perfil actualizado
+        "400":
+          description: Datos inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+
+  /api/v1/users:
+    get:
+      tags: [Users]
+      security: [{ firebaseBearer: [] }]
+      summary: Listar usuarios (admin)
+      responses:
+        "200":
+          description: Lista de usuarios
+        "403":
+          description: Sin permiso
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+
+  /api/v1/users/{uid}:
+    get:
+      tags: [Users]
+      security: [{ firebaseBearer: [] }]
+      summary: Obtener usuario por uid (admin)
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Usuario
+        "404":
+          description: No encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+
+  /api/v1/users/{uid}/status:
+    patch:
+      tags: [Users]
+      security: [{ firebaseBearer: [] }]
+      summary: Cambiar estado de cuenta (admin)
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Actualizado
+
+  /api/v1/users/{uid}/role:
+    patch:
+      tags: [Users]
+      security: [{ firebaseBearer: [] }]
+      summary: Cambiar rol (admin)
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Actualizado
+
+  /api/v1/patients:
+    get:
+      tags: [Patients]
+      security: [{ firebaseBearer: [] }]
+      summary: Listar pacientes
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 50
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [fullName, email, city, country, createdAt]
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+        - name: active
+          in: query
+          schema:
+            type: string
+            enum: ["true", "false"]
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: country
+          in: query
+          schema:
+            type: string
+        - name: includeDeleted
+          in: query
+          schema:
+            type: string
+            enum: ["true"]
+      responses:
+        "200":
+          description: Página de resultados
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatientList"
+    post:
+      tags: [Patients]
+      security: [{ firebaseBearer: [] }]
+      summary: Crear paciente (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatientInput"
+      responses:
+        "201":
+          description: Creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+
+  /api/v1/patients/{id}:
+    get:
+      tags: [Patients]
+      security: [{ firebaseBearer: [] }]
+      summary: Obtener paciente
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paciente
+        "404":
+          description: No encontrado
+    put:
+      tags: [Patients]
+      security: [{ firebaseBearer: [] }]
+      summary: Reemplazar paciente (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatientInput"
+      responses:
+        "200":
+          description: Actualizado
+    patch:
+      tags: [Patients]
+      security: [{ firebaseBearer: [] }]
+      summary: Modificar paciente (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Actualizado
+    delete:
+      tags: [Patients]
+      security: [{ firebaseBearer: [] }]
+      summary: Baja lógica (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: version
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Desactivado
+
+  /api/v1/patients/{id}/restore:
+    post:
+      tags: [Patients]
+      security: [{ firebaseBearer: [] }]
+      summary: Restaurar paciente dado de baja (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionBody"
+      responses:
+        "200":
+          description: Restaurado
+
+  /api/v1/referrals:
+    get:
+      tags: [Referrals]
+      security: [{ firebaseBearer: [] }]
+      summary: Listar derivaciones
+      parameters:
+        - name: patientId
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Referral"
+    post:
+      tags: [Referrals]
+      security: [{ firebaseBearer: [] }]
+      summary: Crear borrador
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferralCreate"
+      responses:
+        "201":
+          description: Creado
+        "200":
+          description: Replay idempotente
+
+  /api/v1/referrals/{id}:
+    get:
+      tags: [Referrals]
+      security: [{ firebaseBearer: [] }]
+      summary: Obtener derivación con historial
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Derivación
+        "404":
+          description: No encontrada
+    patch:
+      tags: [Referrals]
+      security: [{ firebaseBearer: [] }]
+      summary: Editar borrador
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Actualizado
+    delete:
+      tags: [Referrals]
+      security: [{ firebaseBearer: [] }]
+      summary: Eliminar borrador
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Eliminado
+
+  /api/v1/referrals/{id}/transitions:
+    post:
+      tags: [Referrals]
+      security: [{ firebaseBearer: [] }]
+      summary: Cambiar estado de la derivación
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferralTransition"
+      responses:
+        "200":
+          description: Estado actualizado
+        "409":
+          description: Transición no permitida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+
+  /api/v1/healthsites:
+    get:
+      tags: [Healthsites]
+      security: [{ firebaseBearer: [] }]
+      summary: Catálogo de centros normalizado
+      responses:
+        "200":
+          description: Lista normalizada
+        "502":
+          description: Proveedor no disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessage"
+
+security: []

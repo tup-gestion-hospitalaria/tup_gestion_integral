@@ -7,13 +7,16 @@ explícito y reproducible.
 
 El contrato objetivo versionado de GI-01 está documentado en
 [`docs/GI-01-alcance-roles-firestore-api.md`](../docs/GI-01-alcance-roles-firestore-api.md).
-La implementación actual conserva temporalmente el prefijo `/api` hasta que se
-realice la migración a `/api/v1`.
+
+OpenAPI de lo implementado bajo **`/api/v1`**: [`docs/openapi/v1.yaml`](../docs/openapi/v1.yaml).
+Guía operativa completa: [`docs/operacion.md`](../docs/operacion.md).
+
+Las rutas bajo `/api/...` sin `v1` son alias de compatibilidad; usar `/api/v1` en integraciones nuevas.
 
 ## Ejecutar
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -34,7 +37,7 @@ El proxy de Healthsites cancela cada consulta al proveedor después de
 normalizada durante `HEALTHSITES_CACHE_TTL_MS` (5 minutos por defecto). También
 se puede ajustar la cantidad de páginas con `HEALTHSITES_PAGE_COUNT`.
 
-Las rutas bajo `/api` requieren un ID token de Firebase en el encabezado:
+Las rutas bajo `/api/v1` (y los alias `/api`) requieren un ID token de Firebase en el encabezado:
 
 ```http
 Authorization: Bearer <firebase-id-token>
@@ -65,21 +68,26 @@ npm run dev:windows
 
 | Método | Ruta | Acción |
 | --- | --- | --- |
-| GET | `/api/patients` | Listar con búsqueda, filtros y paginación (`user`, `admin`) |
-| GET | `/api/patients/:id` | Obtener uno (`user`, `admin`) |
-| POST | `/api/patients` | Crear (`admin`) |
-| PUT | `/api/patients/:id` | Reemplazar completamente con `version` (`admin`) |
-| PATCH | `/api/patients/:id` | Modificar parcialmente con `version` (`admin`) |
-| DELETE | `/api/patients/:id?version=` | Baja lógica (`admin`) |
-| POST | `/api/patients/:id/restore` | Restaurar baja con `{ "version" }` (`admin`) |
-| GET | `/api/referrals` | Listar (`user`: propias o asignadas; `admin`: todas). Filtros `patientId`, `status` |
-| GET | `/api/referrals/:id` | Obtener derivación con `history` |
-| POST | `/api/referrals` | Crear borrador. Encabezado opcional `Idempotency-Key` |
-| PATCH | `/api/referrals/:id` | Editar borrador |
-| DELETE | `/api/referrals/:id` | Eliminar borrador |
-| POST | `/api/referrals/:id/transitions` | Cambiar estado (`{ "to": "...", "rejectionReason"?: "..." }`) |
+| GET | `/api/v1/users/me` | Perfil propio (`user`, `admin`) |
+| PATCH | `/api/v1/users/me` | Actualizar nombre o foto propios |
+| GET | `/api/v1/users` | Listar usuarios (`admin`) |
+| GET | `/api/v1/users/:uid` | Obtener usuario (`admin`) |
+| PATCH | `/api/v1/users/:uid/status` | Cambiar estado de cuenta (`admin`) |
+| PATCH | `/api/v1/users/:uid/role` | Cambiar rol (`admin`) |
+| GET | `/api/v1/patients` | Listar con búsqueda, filtros y paginación (`user`, `admin`) |
+| GET | `/api/v1/patients/:id` | Obtener uno (`user`, `admin`) |
+| POST | `/api/v1/patients` | Crear (`admin`) |
+| PUT | `/api/v1/patients/:id` | Reemplazar completamente con `version` (`admin`) |
+| PATCH | `/api/v1/patients/:id` | Modificar parcialmente con `version` (`admin`) |
+| DELETE | `/api/v1/patients/:id?version=` | Baja lógica (`admin`) |
+| POST | `/api/v1/patients/:id/restore` | Restaurar baja con `{ "version" }` (`admin`) |
+| GET | `/api/v1/referrals` | Listar (`user`: propias o asignadas; `admin`: todas). Filtros `patientId`, `status` |
+| GET | `/api/v1/referrals/:id` | Obtener derivación con `history` |
+| POST | `/api/v1/referrals` | Crear borrador. Encabezado opcional `Idempotency-Key` |
+| PATCH | `/api/v1/referrals/:id` | Editar borrador |
+| DELETE | `/api/v1/referrals/:id` | Eliminar borrador |
+| POST | `/api/v1/referrals/:id/transitions` | Cambiar estado (`{ "to": "...", "rejectionReason"?: "..." }`) |
 | GET | `/api/v1/healthsites` | Obtener centros normalizados (`user`, `admin`) |
-| GET | `/api/healthsites` | Alias temporal de compatibilidad (`user`, `admin`) |
 | GET | `/health` | Liveness (alias de `/live`) |
 | GET | `/live` | Liveness del proceso |
 | GET | `/ready` | Readiness (Firestore; usa Render `healthCheckPath`) |
@@ -87,31 +95,31 @@ npm run dev:windows
 Ejemplos completos para probar cada operación:
 
 ```bash
-curl "http://localhost:3000/api/patients?page=1&limit=20&q=ana&sort=fullName&order=asc&active=true" \
+curl "http://localhost:3000/api/v1/patients?page=1&limit=20&q=ana&sort=fullName&order=asc&active=true" \
   -H "Authorization: Bearer $FIREBASE_ID_TOKEN"
 
-curl http://localhost:3000/api/patients/ID \
+curl http://localhost:3000/api/v1/patients/ID \
   -H "Authorization: Bearer $FIREBASE_ID_TOKEN"
 
-curl -X POST http://localhost:3000/api/patients \
+curl -X POST http://localhost:3000/api/v1/patients \
   -H "Authorization: Bearer $FIREBASE_ID_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"fullName":"Ana","lastName":"Pérez","documentNumber":"30123456","birthDate":"15-03-1990","email":"ana@example.com","phone":"","contactPreference":"","contactHours":"","city":"La Plata","country":"Argentina","privateCare":false,"insuranceName":"OSDE","affiliateNumber":"123456","plan":"","picture":"https://example.com/ana.jpg","active":true}'
 
-curl -X PUT http://localhost:3000/api/patients/ID \
+curl -X PUT http://localhost:3000/api/v1/patients/ID \
   -H "Authorization: Bearer $FIREBASE_ID_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"fullName":"Ana","lastName":"Gómez","documentNumber":"30123456","birthDate":"15-03-1990","email":"ana.gomez@example.com","phone":"","contactPreference":"","contactHours":"","city":"Berisso","country":"Argentina","privateCare":false,"insuranceName":"OSDE","affiliateNumber":"123456","plan":"","picture":"https://example.com/ana.jpg","active":false,"version":1}'
 
-curl -X PATCH http://localhost:3000/api/patients/ID \
+curl -X PATCH http://localhost:3000/api/v1/patients/ID \
   -H "Authorization: Bearer $FIREBASE_ID_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"active":false,"version":2}'
 
-curl -X DELETE "http://localhost:3000/api/patients/ID?version=3" \
+curl -X DELETE "http://localhost:3000/api/v1/patients/ID?version=3" \
   -H "Authorization: Bearer $FIREBASE_ID_TOKEN"
 
-curl -X POST http://localhost:3000/api/patients/ID/restore \
+curl -X POST http://localhost:3000/api/v1/patients/ID/restore \
   -H "Authorization: Bearer $FIREBASE_ID_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"version":4}'
