@@ -1,0 +1,74 @@
+<section class="professional-detail-page" *ngIf="!isLoading && professional">
+  <header class="page-header">
+    <div>
+      <h1>{{ displayName() }}</h1>
+      <p>{{ professional.licenseNumber }}</p>
+    </div>
+    <div class="header-actions">
+      <a mat-stroked-button routerLink="/profesionales">
+        {{ 'PROFESSIONALS.BACK_TO_LIST' | translate }}
+      </a>
+      <a
+        *ngIf="isAdmin"
+        mat-flat-button
+        [routerLink]="['/profesionales', professional.id, 'editar']"
+      >
+        {{ 'PROFESSIONALS.EDIT' | translate }}
+      </a>
+      <button
+        *ngIf="isAdmin && professional.active"
+        mat-button
+        type="button"
+        [disabled]="isDeactivating"
+        (click)="deactivate()"
+      >
+        {{ 'PROFESSIONALS.DEACTIVATE' | translate }}
+      </button>
+    </div>
+  </header>
+
+  <dl class="detail-grid">
+    <div>
+      <dt>{{ 'PROFESSIONALS.EMAIL' | translate }}</dt>
+      <dd>{{ professional.email }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'PROFESSIONALS.PHONE' | translate }}</dt>
+      <dd>{{ professional.phone || '—' }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'PROFESSIONALS.SPECIALTIES' | translate }}</dt>
+      <dd>{{ specialtyNames() }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'PROFESSIONALS.LINKED_USER' | translate }}</dt>
+      <dd>{{ professional.userId || '—' }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'PROFESSIONALS.STATUS' | translate }}</dt>
+      <dd>
+        {{
+          (professional.active ? 'PROFESSIONALS.STATUS_ACTIVE' : 'PROFESSIONALS.STATUS_INACTIVE')
+            | translate
+        }}
+      </dd>
+    </div>
+  </dl>
+
+  <h2>{{ 'INSTITUTION.OPENING_HOURS' | translate }}</h2>
+  <app-schedule-editor [slots]="institution?.openingHours ?? []" [readonly]="true" />
+
+  <h2>{{ 'PROFESSIONALS.AVAILABILITY' | translate }}</h2>
+  <app-schedule-editor
+    [slots]="professional.availability"
+    [referenceSlots]="institution?.openingHours ?? []"
+    [readonly]="true"
+  />
+</section>
+
+<app-ui-state
+  [loading]="isLoading"
+  [errorKey]="errorMessageKey"
+  [empty]="!isLoading && !professional && !errorMessageKey"
+  [emptyKey]="'PROFESSIONALS.NOT_FOUND'"
+/>

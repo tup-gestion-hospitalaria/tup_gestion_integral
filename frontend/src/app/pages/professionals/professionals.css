@@ -1,0 +1,58 @@
+.professionals-page {
+  padding: 1rem;
+}
+
+.list-header {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1rem;
+}
+
+.specialties-panel {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.specialty-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.specialty-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+}
+
+.specialty-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.35rem 0;
+}
+
+.inactive,
+.inactive-badge {
+  opacity: 0.65;
+}
+
+.filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.professionals-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.professional-card {
+  cursor: pointer;
+}

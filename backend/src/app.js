@@ -16,6 +16,13 @@ import {
   createReferralService,
   registerReferralRoutes
 } from './referral-routes.js';
+import { InstitutionService } from './institution-service.js';
+import { InstitutionStore } from './institution-store.js';
+import { SpecialtyService } from './specialty-service.js';
+import { SpecialtyStore } from './specialty-store.js';
+import { ProfessionalService } from './professional-service.js';
+import { ProfessionalStore } from './professional-store.js';
+import { registerInstitutionRoutes } from './institution-routes.js';
 import { ReferralStore } from './referral-store.js';
 import {
   createHealthsitesService,
@@ -50,6 +57,60 @@ export function createApp(store = new PatientStore(), options = {}) {
       referralStore,
       patientService,
       userStore
+    });
+  const institutionStore = options.institutionStore ?? new InstitutionStore();
+  const specialtyStore = options.specialtyStore ?? new SpecialtyStore();
+  const professionalStore = options.professionalStore ?? new ProfessionalStore();
+  const specialtyService = options.specialtyService ?? new SpecialtyService(specialtyStore);
+  const professionalService =
+    options.professionalService ??
+    new ProfessionalService(professionalStore, {
+      getInstitutionOpeningHours: async (institutionId) => {
+        const institution = await institutionStore.findById(institutionId);
+        return institution?.openingHours ?? [];
+      },
+      resolveSpecialtyIds: async (institutionId, specialtyIds) => {
+        if (!Array.isArray(specialtyIds) || specialtyIds.length === 0) {
+          return { ok: true, value: [] };
+        }
+
+        const resolved = [];
+        for (const specialtyId of specialtyIds) {
+          const specialty = await specialtyService.getById(specialtyId, institutionId);
+          if (!specialty || !specialty.active) {
+            return {
+              ok: false,
+              message: 'Una o más especialidades no son válidas para la institución.',
+              code: 'INVALID_SPECIALTY'
+            };
+          }
+          resolved.push(specialtyId);
+        }
+
+        return { ok: true, value: resolved };
+      },
+      resolveLinkedUser: async (institutionId, userId) => {
+        const linkedUser = await userStore.findById(userId);
+        if (!linkedUser) {
+          return { ok: false, message: 'El usuario vinculado no existe.', code: 'INVALID_USER_LINK' };
+        }
+
+        if (linkedUser.institutionId && linkedUser.institutionId !== institutionId) {
+          return {
+            ok: false,
+            message: 'El usuario vinculado pertenece a otra institución.',
+            code: 'INVALID_USER_LINK'
+          };
+        }
+
+        return { ok: true, value: linkedUser };
+      }
+    });
+  const institutionService =
+    options.institutionService ??
+    new InstitutionService(institutionStore, {
+      listProfessionalAvailability: async (institutionId) =>
+        professionalService.listAvailabilityByInstitution(institutionId)
     });
   const setCustomUserClaims =
     options.setCustomUserClaims ??
@@ -90,7 +151,8 @@ export function createApp(store = new PatientStore(), options = {}) {
         ...request.user,
         status: profile.status,
         active: profile.active,
-        role: profile.role ?? null
+        role: profile.role ?? null,
+        institutionId: profile.institutionId ?? null
       };
       request.userProfile = profile;
       next();
@@ -195,7 +257,7 @@ export function createApp(store = new PatientStore(), options = {}) {
       return response.status(400).json({ message: validationError });
     }
 
-    const { status, role } = request.body;
+    const { status, role, institutionId } = request.body;
     const targetUid = request.params.uid;
 
     const targetUser = await userStore.findById(targetUid);
@@ -206,6 +268,29 @@ export function createApp(store = new PatientStore(), options = {}) {
     const changes = {};
     if (status !== undefined) changes.status = status;
     if (role !== undefined) changes.role = role;
+
+    if (institutionId !== undefined) {
+      const adminInstitutionId = request.userProfile?.institutionId ?? null;
+      if (!adminInstitutionId) {
+        return response.status(403).json({
+          message: 'Tu cuenta no pertenece a una institución.'
+        });
+      }
+
+      if (typeof institutionId !== 'string' || institutionId !== adminInstitutionId) {
+        return response.status(403).json({
+          message: 'Solo podés asignar usuarios a tu propia institución.'
+        });
+      }
+
+      if (targetUser.institutionId) {
+        return response.status(409).json({
+          message: 'El usuario ya pertenece a una institución.'
+        });
+      }
+
+      changes.institutionId = institutionId;
+    }
 
     // Si se asigna un rol en Firebase Auth
     if (role !== undefined) {
@@ -432,6 +517,15 @@ export function createApp(store = new PatientStore(), options = {}) {
   registerReferralRoutes(app, {
     referralService,
     allowAuthenticatedUsers
+  });
+
+  registerInstitutionRoutes(app, {
+    institutionService,
+    specialtyService,
+    professionalService,
+    userStore,
+    allowAuthenticatedUsers,
+    allowAdmins
   });
 
   app.use((_request, response) => {

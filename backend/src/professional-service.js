@@ -1,0 +1,263 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  createAuditFields,
+  normalizeStoredProfessional,
+  professionalLicenseIndexId,
+  validateAvailabilityAgainstOpening,
+  validateProfessionalAvailability,
+  validateProfessionalCreate,
+  validateProfessionalPatch,
+  validateProfessionalReplace
+} from './professional-schema.js';
+import {
+  filterAndPaginateProfessionals,
+  parseProfessionalListQuery
+} from './professional-query.js';
+import { FirestoreProfessionalStoreError } from './firestore-professional-store.js';
+import { ProfessionalStoreError } from './professional-store.js';
+
+export class ProfessionalServiceError extends Error {
+  constructor(status, message, code) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export class ProfessionalService {
+  constructor(store, options = {}) {
+    this.store = store;
+    this.getInstitutionOpeningHours =
+      options.getInstitutionOpeningHours ?? (async () => []);
+    this.resolveSpecialtyIds =
+      options.resolveSpecialtyIds ?? (async () => ({ ok: true, value: [] }));
+    this.resolveLinkedUser =
+      options.resolveLinkedUser ?? (async () => ({ ok: true, value: null }));
+  }
+
+  handleStoreError(error) {
+    if (
+      error instanceof ProfessionalStoreError ||
+      error instanceof FirestoreProfessionalStoreError
+    ) {
+      throw new ProfessionalServiceError(409, error.message, error.code);
+    }
+    throw error;
+  }
+
+  async listRawByInstitution(institutionId) {
+    const professionals = await this.store.listAll();
+    return professionals
+      .filter((item) => item.institutionId === institutionId)
+      .map((item) => normalizeStoredProfessional(item));
+  }
+
+  async listAvailabilityByInstitution(institutionId) {
+    const professionals = await this.listRawByInstitution(institutionId);
+    return professionals.map((item) => ({
+      id: item.id,
+      availability: item.availability ?? []
+    }));
+  }
+
+  async list(institutionId, query) {
+    const parsed = parseProfessionalListQuery(query);
+    if (!parsed.ok) {
+      throw new ProfessionalServiceError(parsed.status, parsed.message, 'INVALID_QUERY');
+    }
+
+    const professionals = await this.listRawByInstitution(institutionId);
+    return filterAndPaginateProfessionals(professionals, parsed.value);
+  }
+
+  async getById(id, institutionId) {
+    const professional = normalizeStoredProfessional(await this.store.findById(id));
+    if (!professional || professional.institutionId !== institutionId) {
+      return null;
+    }
+
+    return professional;
+  }
+
+  async assertSpecialties(institutionId, specialtyIds) {
+    const resolution = await this.resolveSpecialtyIds(institutionId, specialtyIds ?? []);
+    if (!resolution.ok) {
+      throw new ProfessionalServiceError(400, resolution.message, resolution.code);
+    }
+    return resolution.value;
+  }
+
+  async assertLinkedUser(institutionId, userId) {
+    if (!userId) {
+      return null;
+    }
+
+    const resolution = await this.resolveLinkedUser(institutionId, userId);
+    if (!resolution.ok) {
+      throw new ProfessionalServiceError(400, resolution.message, resolution.code);
+    }
+
+    return resolution.value;
+  }
+
+  async assertAvailability(institutionId, availability) {
+    const openingHours = await this.getInstitutionOpeningHours(institutionId);
+    const schedule = validateAvailabilityAgainstOpening(availability ?? [], openingHours);
+    if (!schedule.ok) {
+      throw new ProfessionalServiceError(
+        400,
+        schedule.message,
+        schedule.code ?? 'INVALID_AVAILABILITY'
+      );
+    }
+
+    return schedule.value;
+  }
+
+  async create(institutionId, businessData, actorId) {
+    const validation = validateProfessionalCreate(businessData);
+    if (!validation.ok) {
+      throw new ProfessionalServiceError(400, validation.message, 'INVALID_PROFESSIONAL');
+    }
+
+    const specialtyIds = await this.assertSpecialties(institutionId, validation.value.specialtyIds);
+    await this.assertLinkedUser(institutionId, validation.value.userId);
+    const availability = await this.assertAvailability(
+      institutionId,
+      validation.value.availability
+    );
+
+    const id = randomUUID();
+    const audit = createAuditFields(actorId);
+
+    try {
+      const professional = await this.store.insert(id, {
+        ...validation.value,
+        specialtyIds,
+        availability,
+        institutionId,
+        ...audit
+      });
+      return normalizeStoredProfessional(professional);
+    } catch (error) {
+      this.handleStoreError(error);
+    }
+  }
+
+  async replace(id, institutionId, businessData, actorId) {
+    const existing = await this.getById(id, institutionId);
+    if (!existing) {
+      return null;
+    }
+
+    const validation = validateProfessionalReplace(businessData);
+    if (!validation.ok) {
+      throw new ProfessionalServiceError(400, validation.message, 'INVALID_PROFESSIONAL');
+    }
+
+    const specialtyIds = await this.assertSpecialties(institutionId, validation.value.specialtyIds);
+    await this.assertLinkedUser(institutionId, validation.value.userId);
+    const availability = await this.assertAvailability(
+      institutionId,
+      validation.value.availability
+    );
+
+    try {
+      const professional = await this.store.save(id, {
+        ...validation.value,
+        specialtyIds,
+        availability,
+        institutionId,
+        createdAt: existing.createdAt,
+        createdBy: existing.createdBy,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actorId
+      });
+      return normalizeStoredProfessional(professional);
+    } catch (error) {
+      this.handleStoreError(error);
+    }
+  }
+
+  async patch(id, institutionId, patchData, actorId) {
+    const existing = await this.getById(id, institutionId);
+    if (!existing) {
+      return null;
+    }
+
+    const validation = validateProfessionalPatch(patchData);
+    if (!validation.ok) {
+      throw new ProfessionalServiceError(400, validation.message, 'INVALID_PROFESSIONAL');
+    }
+
+    const merged = { ...existing, ...validation.value };
+
+    if (validation.value.specialtyIds !== undefined) {
+      merged.specialtyIds = await this.assertSpecialties(institutionId, merged.specialtyIds);
+    }
+
+    if (validation.value.userId !== undefined) {
+      await this.assertLinkedUser(institutionId, merged.userId);
+    }
+
+    if (validation.value.availability !== undefined) {
+      merged.availability = await this.assertAvailability(
+        institutionId,
+        merged.availability
+      );
+    }
+
+    try {
+      const professional = await this.store.save(id, {
+        ...merged,
+        institutionId,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actorId
+      });
+      return normalizeStoredProfessional(professional);
+    } catch (error) {
+      this.handleStoreError(error);
+    }
+  }
+
+  async setAvailability(id, institutionId, payload, actorId) {
+    const existing = await this.getById(id, institutionId);
+    if (!existing) {
+      return null;
+    }
+
+    const validation = validateProfessionalAvailability(payload);
+    if (!validation.ok) {
+      throw new ProfessionalServiceError(400, validation.message, 'INVALID_AVAILABILITY');
+    }
+
+    const availability = await this.assertAvailability(institutionId, validation.value);
+
+    try {
+      const professional = await this.store.save(id, {
+        ...existing,
+        availability,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actorId
+      });
+      return normalizeStoredProfessional(professional);
+    } catch (error) {
+      this.handleStoreError(error);
+    }
+  }
+
+  async deactivate(id, institutionId, actorId) {
+    return this.patch(id, institutionId, { active: false }, actorId);
+  }
+
+  async findDuplicateLicense(institutionId, licenseNumber, excludeId = null) {
+    const key = professionalLicenseIndexId(institutionId, licenseNumber);
+    const professionals = await this.store.listAll();
+    return professionals.find(
+      (item) =>
+        item.id !== excludeId &&
+        professionalLicenseIndexId(item.institutionId, item.licenseNumber) === key
+    );
+  }
+}

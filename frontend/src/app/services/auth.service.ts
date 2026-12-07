@@ -19,6 +19,7 @@ export interface AccountProfile {
   role: UserRole | null;
   status: UserAccountStatus | null;
   active: boolean;
+  institutionId?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }

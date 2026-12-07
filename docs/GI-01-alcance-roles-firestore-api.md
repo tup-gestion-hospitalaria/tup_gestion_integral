@@ -10,7 +10,7 @@
 | Tema | Decisión |
 | --- | --- |
 | Funciones principales | Gestión de pacientes y derivaciones |
-| Organización | Una única institución y una única sede |
+| Organización | Instituciones con datos aislados para profesionales; pacientes y derivaciones sin tenant en el MVP actual |
 | Autenticación | Firebase Authentication |
 | Persistencia | Cloud Firestore |
 | Roles | `user` y `admin` |
@@ -99,12 +99,56 @@ El backend valida el ID token y el custom claim `role` en cada solicitud protegi
 | `photoUrl` | string o null | Sí | Foto opcional |
 | `role` | `user` \| `admin` | Sí | Copia consultable del custom claim |
 | `active` | boolean | Sí | Habilitación dentro del sistema |
+| `institutionId` | string o null | Sí | Institución a la que pertenece el usuario |
 | `createdAt` | Timestamp | Sí | Fecha de alta |
 | `createdBy` | string | Sí | UID creador; puede ser el propio UID en registro |
 | `updatedAt` | Timestamp | Sí | Última modificación |
 | `updatedBy` | string | Sí | UID de última modificación |
 
 El custom claim es la fuente de autorización. El campo `role` del documento facilita consultas y debe actualizarse en la misma operación administrativa.
+
+### `institutions/{institutionId}`
+
+| Campo | Tipo | Obligatorio | Descripción |
+| --- | --- | :---: | --- |
+| `name` | string | Sí | Nombre de la institución |
+| `active` | boolean | Sí | Estado lógico |
+| `openingHours` | array | Sí | Franjas semanales (`dayOfWeek`, `startTime`, `endTime`) |
+| `createdAt` | Timestamp | Sí | Alta |
+| `createdBy` | string | Sí | UID creador |
+| `updatedAt` | Timestamp | Sí | Última modificación |
+| `updatedBy` | string | Sí | UID de última modificación |
+
+### `specialties/{specialtyId}`
+
+| Campo | Tipo | Obligatorio | Descripción |
+| --- | --- | :---: | --- |
+| `institutionId` | string | Sí | Institución propietaria |
+| `name` | string | Sí | Nombre único dentro de la institución |
+| `active` | boolean | Sí | Estado lógico |
+| `createdAt` | Timestamp | Sí | Alta |
+| `createdBy` | string | Sí | UID creador |
+| `updatedAt` | Timestamp | Sí | Última modificación |
+| `updatedBy` | string | Sí | UID de última modificación |
+
+### `professionals/{professionalId}`
+
+| Campo | Tipo | Obligatorio | Descripción |
+| --- | --- | :---: | --- |
+| `institutionId` | string | Sí | Institución propietaria |
+| `firstName` | string | Sí | Nombre |
+| `lastName` | string | Sí | Apellido |
+| `licenseNumber` | string | Sí | Matrícula única dentro de la institución |
+| `email` | string | Sí | Correo de contacto |
+| `phone` | string | No | Teléfono |
+| `specialtyIds` | array | Sí | Especialidades activas de la institución |
+| `userId` | string o null | Sí | Usuario vinculado opcional |
+| `availability` | array | Sí | Franjas dentro del horario institucional |
+| `active` | boolean | Sí | Estado lógico |
+| `createdAt` | Timestamp | Sí | Alta |
+| `createdBy` | string | Sí | UID creador |
+| `updatedAt` | Timestamp | Sí | Última modificación |
+| `updatedBy` | string | Sí | UID de última modificación |
 
 ### `patients/{patientId}`
 

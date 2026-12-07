@@ -1,0 +1,37 @@
+<section class="institution-page">
+  <header class="page-header">
+    <h1>{{ 'INSTITUTION.TITLE' | translate }}</h1>
+    <p *ngIf="!hasInstitution">{{ 'INSTITUTION.CREATE_HINT' | translate }}</p>
+  </header>
+
+  <app-ui-state
+    [loading]="isLoading"
+    [errorKey]="errorMessage"
+    [empty]="false"
+    [loadingKey]="'COMMON.LOADING'"
+  >
+    <div *ngIf="isAdmin; else readOnlyNotice" class="institution-form">
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>{{ 'INSTITUTION.NAME' | translate }}</mat-label>
+        <input matInput [(ngModel)]="name" />
+      </mat-form-field>
+
+      <h2>{{ 'INSTITUTION.OPENING_HOURS' | translate }}</h2>
+      <app-schedule-editor [slots]="openingHours" />
+
+      <button mat-flat-button type="button" [disabled]="isSaving" (click)="save()">
+        {{ (hasInstitution ? 'INSTITUTION.SAVE' : 'INSTITUTION.CREATE') | translate }}
+      </button>
+    </div>
+  </app-ui-state>
+
+  <ng-template #readOnlyNotice>
+    <p>{{ 'INSTITUTION.ADMIN_ONLY' | translate }}</p>
+    <div *ngIf="institution">
+      <p>
+        <strong>{{ institution.name }}</strong>
+      </p>
+      <app-schedule-editor [slots]="institution.openingHours" [readonly]="true" />
+    </div>
+  </ng-template>
+</section>

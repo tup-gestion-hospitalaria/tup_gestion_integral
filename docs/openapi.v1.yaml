@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Gestión Integral Hospitalaria API
   version: 1.0.0
-  description: API REST versionada bajo /api/v1 para gestión de usuarios, pacientes, centros de derivación y derivaciones.
+  description: API REST versionada bajo /api/v1 para gestión de usuarios, instituciones, especialidades, profesionales, pacientes, centros de derivación y derivaciones.
 servers:
   - url: http://localhost:3000
     description: Desarrollo local
@@ -245,6 +245,189 @@ paths:
       responses:
         '200':
           description: Transición aplicada
+  /api/v1/institutions:
+    post:
+      summary: Crear institución y asignarla al administrador autenticado
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Institución creada
+        '409':
+          description: El administrador ya pertenece a una institución
+  /api/v1/institutions/me:
+    get:
+      summary: Obtener la institución del usuario autenticado
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Institución encontrada
+        '404':
+          description: Sin institución asignada
+    patch:
+      summary: Actualizar nombre u horario de apertura de la institución (solo admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Institución actualizada
+        '409':
+          description: Horario incompatible con profesionales existentes
+  /api/v1/specialties:
+    get:
+      summary: Listar especialidades de la institución del usuario
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de especialidades
+    post:
+      summary: Crear especialidad (solo admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Especialidad creada
+  /api/v1/specialties/{id}:
+    get:
+      summary: Obtener especialidad por id
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Especialidad encontrada
+        '404':
+          description: No encontrada en la institución
+    put:
+      summary: Reemplazar especialidad (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Especialidad actualizada
+    patch:
+      summary: Modificar especialidad (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Especialidad actualizada
+    delete:
+      summary: Desactivar especialidad (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Especialidad desactivada
+  /api/v1/professionals:
+    get:
+      summary: Listar profesionales de la institución
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista paginada de profesionales
+    post:
+      summary: Crear profesional (solo admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Profesional creado
+  /api/v1/professionals/{id}:
+    get:
+      summary: Obtener profesional por id
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Profesional encontrado
+        '404':
+          description: No encontrado en la institución
+    put:
+      summary: Reemplazar profesional (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Profesional actualizado
+    patch:
+      summary: Modificar profesional (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Profesional actualizado
+    delete:
+      summary: Desactivar profesional (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Profesional desactivado
+  /api/v1/professionals/{id}/availability:
+    put:
+      summary: Reemplazar disponibilidad horaria de un profesional (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Disponibilidad actualizada
 components:
   securitySchemes:
     bearerAuth:

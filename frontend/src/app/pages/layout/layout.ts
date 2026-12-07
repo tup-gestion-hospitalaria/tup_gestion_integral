@@ -75,6 +75,10 @@ export class Layout {
     return this.authService.isApproved();
   }
 
+  get isAdmin(): boolean {
+    return this.authService.accountProfile?.role === 'admin';
+  }
+
   isRouteActive(path: string): boolean {
     return this.router.url === path || this.router.url.startsWith(`${path}/`);
   }

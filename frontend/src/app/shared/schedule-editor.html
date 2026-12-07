@@ -1,0 +1,44 @@
+<div class="schedule-editor">
+  <section class="schedule-day" *ngFor="let day of days">
+    <div class="schedule-day-header">
+      <h3>{{ dayLabel(day) | translate }}</h3>
+      <button *ngIf="!readonly" mat-stroked-button type="button" (click)="addSlot(day)">
+        {{ 'SCHEDULE.ADD_SLOT' | translate }}
+      </button>
+    </div>
+
+    <p class="schedule-empty" *ngIf="slotsForDay(day).length === 0">
+      {{ 'SCHEDULE.NO_SLOTS' | translate }}
+    </p>
+
+    <div
+      class="schedule-slot"
+      *ngFor="let slot of slotsForDay(day)"
+      [class.schedule-slot--warning]="isOutsideReference(slot)"
+    >
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'SCHEDULE.START' | translate }}</mat-label>
+        <input matInput type="time" [(ngModel)]="slot.startTime" [readonly]="readonly" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'SCHEDULE.END' | translate }}</mat-label>
+        <input matInput type="time" [(ngModel)]="slot.endTime" [readonly]="readonly" />
+      </mat-form-field>
+
+      <button
+        *ngIf="!readonly"
+        mat-button
+        type="button"
+        class="remove-slot-btn"
+        (click)="removeSlot(slot)"
+      >
+        {{ 'SCHEDULE.REMOVE_SLOT' | translate }}
+      </button>
+
+      <p class="slot-warning" *ngIf="isOutsideReference(slot)">
+        {{ 'SCHEDULE.OUTSIDE_OPENING' | translate }}
+      </p>
+    </div>
+  </section>
+</div>

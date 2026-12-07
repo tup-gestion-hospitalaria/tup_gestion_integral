@@ -8,4 +8,5 @@ export interface UserProfile {
   role: UserRole;
   status: string;
   active: boolean;
+  institutionId?: string | null;
 }

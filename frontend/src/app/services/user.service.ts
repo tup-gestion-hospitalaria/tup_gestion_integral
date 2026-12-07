@@ -15,4 +15,8 @@ export class UserService {
   getMe(): Observable<UserProfile> {
     return this.http.get<UserProfile>(this.meUrl);
   }
+
+  listUsers(): Observable<UserProfile[]> {
+    return this.http.get<UserProfile[]>(`${environment.backendApiUrl}/users`);
+  }
 }

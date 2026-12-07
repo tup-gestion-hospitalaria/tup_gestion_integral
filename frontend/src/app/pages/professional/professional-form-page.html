@@ -1,0 +1,75 @@
+<section class="professional-form-page">
+  <header class="page-header">
+    <h1>
+      {{ (mode === 'create' ? 'PROFESSIONALS.NEW' : 'PROFESSIONALS.EDIT') | translate }}
+    </h1>
+    <a routerLink="/profesionales">{{ 'PROFESSIONALS.BACK_TO_LIST' | translate }}</a>
+  </header>
+
+  <app-ui-state
+    [loading]="isLoading"
+    [errorKey]="loadErrorKey"
+    [empty]="false"
+    [loadingKey]="'COMMON.LOADING'"
+  >
+    <form [formGroup]="form" (ngSubmit)="save()" class="professional-form">
+      <div class="form-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'PROFESSIONALS.FIRST_NAME' | translate }}</mat-label>
+          <input matInput formControlName="firstName" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'PROFESSIONALS.LAST_NAME' | translate }}</mat-label>
+          <input matInput formControlName="lastName" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'PROFESSIONALS.LICENSE' | translate }}</mat-label>
+          <input matInput formControlName="licenseNumber" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'PROFESSIONALS.EMAIL' | translate }}</mat-label>
+          <input matInput type="email" formControlName="email" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'PROFESSIONALS.PHONE' | translate }}</mat-label>
+          <input matInput formControlName="phone" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'PROFESSIONALS.LINKED_USER' | translate }}</mat-label>
+          <mat-select formControlName="userId">
+            <mat-option [value]="null">{{ 'PROFESSIONALS.NO_LINKED_USER' | translate }}</mat-option>
+            <mat-option *ngFor="let user of linkableUsers" [value]="user.uid">
+              {{ user.displayName || user.email }} ({{ user.uid }})
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>{{ 'PROFESSIONALS.SPECIALTIES' | translate }}</mat-label>
+          <mat-select formControlName="specialtyIds" multiple>
+            <mat-option *ngFor="let specialty of specialties" [value]="specialty.id">
+              {{ specialty.name }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <h2>{{ 'PROFESSIONALS.AVAILABILITY' | translate }}</h2>
+      <app-schedule-editor
+        [slots]="availability"
+        [referenceSlots]="institution?.openingHours ?? []"
+      />
+
+      <div class="form-actions">
+        <button mat-flat-button type="submit" [disabled]="isSaving">
+          {{ 'PROFESSIONALS.SAVE' | translate }}
+        </button>
+      </div>
+    </form>
+  </app-ui-state>
+</section>

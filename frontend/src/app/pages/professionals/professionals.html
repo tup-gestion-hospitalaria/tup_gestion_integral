@@ -1,0 +1,89 @@
+<section class="professionals-page">
+  <div class="list-header">
+    <button *ngIf="isAdmin" mat-flat-button type="button" (click)="createProfessional()">
+      {{ 'PROFESSIONALS.NEW' | translate }}
+    </button>
+  </div>
+
+  <section class="specialties-panel" *ngIf="isAdmin">
+    <h2>{{ 'PROFESSIONALS.SPECIALTIES' | translate }}</h2>
+    <div class="specialty-form">
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'PROFESSIONALS.SPECIALTY_NAME' | translate }}</mat-label>
+        <input matInput [(ngModel)]="newSpecialtyName" />
+      </mat-form-field>
+      <button mat-stroked-button type="button" (click)="addSpecialty()">
+        {{ 'PROFESSIONALS.ADD_SPECIALTY' | translate }}
+      </button>
+    </div>
+    <ul class="specialty-list">
+      <li *ngFor="let specialty of specialties">
+        <span [class.inactive]="!specialty.active">{{ specialty.name }}</span>
+        <button
+          *ngIf="specialty.active"
+          mat-button
+          type="button"
+          (click)="deactivateSpecialty(specialty)"
+        >
+          {{ 'PROFESSIONALS.DEACTIVATE_SPECIALTY' | translate }}
+        </button>
+      </li>
+    </ul>
+  </section>
+
+  <div class="filters-bar" *ngIf="!isLoading && !errorMessage">
+    <mat-form-field appearance="outline" class="search-field">
+      <mat-label>{{ 'PROFESSIONALS.SEARCH' | translate }}</mat-label>
+      <input
+        matInput
+        [(ngModel)]="filterText"
+        (input)="onSearchInput()"
+        [placeholder]="'PROFESSIONALS.SEARCH_PLACEHOLDER' | translate"
+      />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'PROFESSIONALS.FILTER_SPECIALTY' | translate }}</mat-label>
+      <mat-select [(ngModel)]="specialtyFilter" (selectionChange)="onFiltersChange()">
+        <mat-option value="">{{ 'PROFESSIONALS.ALL_SPECIALTIES' | translate }}</mat-option>
+        <mat-option *ngFor="let specialty of specialties" [value]="specialty.id">
+          {{ specialty.name }}
+        </mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'PROFESSIONALS.STATUS' | translate }}</mat-label>
+      <mat-select [(ngModel)]="activeFilter" (selectionChange)="onFiltersChange()">
+        <mat-option value="all">{{ 'PROFESSIONALS.STATUS_ALL' | translate }}</mat-option>
+        <mat-option value="active">{{ 'PROFESSIONALS.STATUS_ACTIVE' | translate }}</mat-option>
+        <mat-option value="inactive">{{ 'PROFESSIONALS.STATUS_INACTIVE' | translate }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+  </div>
+
+  <app-ui-state
+    [loading]="isLoading"
+    [errorKey]="errorMessage"
+    [empty]="!isLoading && !errorMessage && professionals.length === 0"
+    [emptyKey]="'PROFESSIONALS.NO_RESULTS'"
+  >
+    <div class="professionals-list">
+      <mat-card
+        class="professional-card"
+        *ngFor="let professional of professionals"
+        (click)="openProfessional(professional)"
+      >
+        <mat-card-title>{{ professionalName(professional) }}</mat-card-title>
+        <mat-card-subtitle>{{ professional.licenseNumber }}</mat-card-subtitle>
+        <mat-card-content>
+          <p>{{ professional.email }}</p>
+          <p>{{ specialtyNames(professional) }}</p>
+          <p *ngIf="!professional.active" class="inactive-badge">
+            {{ 'PROFESSIONALS.INACTIVE' | translate }}
+          </p>
+        </mat-card-content>
+      </mat-card>
+    </div>
+  </app-ui-state>
+</section>

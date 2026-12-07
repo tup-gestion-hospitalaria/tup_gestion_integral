@@ -5,6 +5,7 @@ export const USER_FIELDS = [
   'role',
   'status',
   'active',
+  'institutionId',
   'createdAt',
   'createdBy',
   'updatedAt',
@@ -50,6 +51,7 @@ export class UserStore {
       role: data.role ?? null,
       status: data.status ?? 'pending',
       active: data.active ?? false,
+      institutionId: data.institutionId ?? null,
       createdAt: data.createdAt ?? now,
       createdBy: data.createdBy ?? uid,
       updatedAt: data.updatedAt ?? now,
@@ -100,10 +102,14 @@ export function validateUserStatusUpdate(data) {
     return 'El cuerpo debe ser un objeto JSON.';
   }
 
-  const { status, role } = data;
+  const { status, role, institutionId } = data;
 
-  if (status === undefined && role === undefined) {
-    return 'Debe proporcionar al menos status o role a actualizar.';
+  if (status === undefined && role === undefined && institutionId === undefined) {
+    return 'Debe proporcionar al menos status, role o institutionId a actualizar.';
+  }
+
+  if (institutionId !== undefined && institutionId !== null && typeof institutionId !== 'string') {
+    return 'La propiedad "institutionId" debe ser texto o null.';
   }
 
   if (status !== undefined && !ALLOWED_STATUSES.includes(status)) {
