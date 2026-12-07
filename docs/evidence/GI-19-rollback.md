@@ -1,5 +1,9 @@
 # Evidencia — ensayo de rollback (GI-19)
 
+> Estado: **no ejecutado**. Usar la plantilla vigente
+> [GI-19-rollback-staging.md](GI-19-rollback-staging.md); no aprobar GI-19 con campos
+> vacíos.
+
 Completar al practicar rollback en un entorno no crítico (idealmente justo antes de cerrar GI-19).
 
 | Campo | Valor |
@@ -19,7 +23,7 @@ Completar al practicar rollback en un entorno no crítico (idealmente justo ante
 
 ## Acción de rollback
 
-- [ ] Rollback en Render **o** revert en `main` **o** `firebase hosting:rollback`
+- [ ] Rollback en Render **o** revert en `main` **o** rollback desde Firebase Console
 - Método usado:
 - Deploy/commit destino:
 

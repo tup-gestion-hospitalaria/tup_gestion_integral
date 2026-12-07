@@ -1,5 +1,8 @@
 # GI-19 — Despliegue reproducible, validado y recuperable
 
+> Documento inicial conservado como antecedente. El procedimiento vigente y el
+> estado real de aislamiento están en [GI-19-runbook.md](GI-19-runbook.md).
+
 Este documento describe cómo se despliega la API en Render, cómo se separan las configuraciones por entorno y cómo validar o revertir un despliegue. Corresponde a la tarjeta **GI-19**.
 
 ---
@@ -124,11 +127,8 @@ cd .. && firebase deploy --only hosting
 
 ### Frontend (Firebase Hosting)
 
-```bash
-firebase hosting:rollback
-```
-
-Solo si se publicó una versión defectuosa del sitio estático.
+Usar Firebase Console → Hosting → release anterior → **Rollback**. La CLI actual no
+ofrece el comando `firebase hosting:rollback`.
 
 ### Código (git)
 
