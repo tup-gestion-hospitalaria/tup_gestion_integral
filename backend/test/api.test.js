@@ -457,6 +457,21 @@ test('rechaza consultas sin token o con token inválido', async () => {
   assert.equal(invalidResponse.status, 401);
 });
 
+test('un usuario común no puede listar pacientes eliminados', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/patients?includeDeleted=true`, {
+    headers: authHeaders('user')
+  });
+  assert.equal(response.status, 403);
+});
+
+test('DELETE sin versión responde 400', async () => {
+  const response = await fetch(`${baseUrl}/api/patients/patient-1`, {
+    method: 'DELETE',
+    headers: authHeaders()
+  });
+  assert.equal(response.status, 400);
+});
+
 test('un usuario no puede crear ni eliminar pacientes', async () => {
   const createResponse = await fetch(`${baseUrl}/api/patients`, {
     method: 'POST',

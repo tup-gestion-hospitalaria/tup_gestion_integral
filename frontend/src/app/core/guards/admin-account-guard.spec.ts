@@ -44,4 +44,18 @@ describe('adminAccountGuard', () => {
     const result = await TestBed.runInInjectionContext(() => adminAccountGuard(route, state));
     expect(result).toEqual(router.createUrlTree(['/items']));
   });
+
+  it('redirige sin sesión a login con returnUrl', async () => {
+    authService.isAuthenticated.mockReturnValue(false);
+    const result = await TestBed.runInInjectionContext(() => adminAccountGuard(route, state));
+    expect(result).toEqual(
+      router.createUrlTree(['/login'], { queryParams: { returnUrl: '/items/nuevo' } }),
+    );
+  });
+
+  it('redirige cuentas no aprobadas a cuenta-estado', async () => {
+    authService.accountProfile = { status: 'pending', role: 'admin' };
+    const result = await TestBed.runInInjectionContext(() => adminAccountGuard(route, state));
+    expect(result).toEqual(router.createUrlTree(['/cuenta-estado']));
+  });
 });

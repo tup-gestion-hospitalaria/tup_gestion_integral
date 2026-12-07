@@ -242,6 +242,18 @@ jobs:
           set -o pipefail
           npm run ${{ steps.detect.outputs.frontend_emulator }} 2>&1 | tee ci-reports/integration-emulator.log
 
+      - name: Materialize Firebase config for frontend E2E
+        if: steps.detect.outputs.frontend_e2e == 'true'
+        working-directory: frontend
+        run: |
+          cp src/environments/environment.example.ts src/environments/environment.ts
+          cp src/app/firebase.example.ts src/app/firebase.ts
+
+      - name: Install Playwright Chromium
+        if: steps.detect.outputs.frontend_e2e == 'true'
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
       - name: Run frontend E2E tests
         if: steps.detect.outputs.frontend_e2e == 'true'
         working-directory: frontend

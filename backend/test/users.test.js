@@ -156,6 +156,44 @@ test('2. Un usuario con cuenta pending recibe 403 al acceder a recursos protegid
   assert.match(body.message, /pendiente de aprobación/i);
 });
 
+test('PATCH /users/me documenta el comportamiento actual con entradas débiles', async () => {
+  const emptyName = await fetch(`${baseUrl}/api/v1/users/me`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeader('approved-user-token')
+    },
+    body: JSON.stringify({ displayName: '   ' })
+  });
+  assert.equal(emptyName.status, 200);
+  const emptyBody = await emptyName.json();
+  assert.equal(emptyBody.displayName, '');
+
+  const wrongType = await fetch(`${baseUrl}/api/v1/users/me`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeader('approved-user-token')
+    },
+    body: JSON.stringify({ displayName: 12345 })
+  });
+  assert.equal(wrongType.status, 200);
+  assert.equal((await wrongType.json()).displayName, '12345');
+
+  const extraFields = await fetch(`${baseUrl}/api/v1/users/me`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeader('approved-user-token')
+    },
+    body: JSON.stringify({ displayName: 'Seguro', role: 'admin', status: 'approved' })
+  });
+  assert.equal(extraFields.status, 200);
+  const extraBody = await extraFields.json();
+  assert.equal(extraBody.displayName, 'Seguro');
+  assert.equal(extraBody.role, 'user');
+});
+
 test('un usuario pending puede actualizar los datos de su propio perfil', async () => {
   const response = await fetch(`${baseUrl}/api/v1/users/me`, {
     method: 'PATCH',
