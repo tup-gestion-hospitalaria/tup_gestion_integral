@@ -1,6 +1,7 @@
 import { auth, db } from '../../src/firebase.js';
 import {
   EMULATOR_PROJECT_ID,
+  emulatorInstitutions,
   emulatorPatients,
   emulatorUsers
 } from '../fixtures/emulator-data.js';
@@ -65,10 +66,15 @@ export async function resetAndSeedEmulators() {
     });
   }
 
+  for (const { id, ...institution } of emulatorInstitutions) {
+    batch.set(db.collection('institutions').doc(id), institution);
+  }
+
   await batch.commit();
 
   return {
     users: emulatorUsers.length,
-    patients: emulatorPatients.length
+    patients: emulatorPatients.length,
+    institutions: emulatorInstitutions.length
   };
 }

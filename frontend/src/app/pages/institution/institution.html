@@ -1,7 +1,9 @@
 <section class="institution-page">
   <header class="page-header">
     <h1>{{ 'INSTITUTION.TITLE' | translate }}</h1>
-    <p *ngIf="!hasInstitution">{{ 'INSTITUTION.CREATE_HINT' | translate }}</p>
+    <p *ngIf="hasInstitution && institution">
+      {{ 'INSTITUTION.DEPLOYMENT_CONTEXT' | translate: { name: institution.name } }}
+    </p>
   </header>
 
   <app-ui-state
@@ -10,28 +12,32 @@
     [empty]="false"
     [loadingKey]="'COMMON.LOADING'"
   >
-    <div *ngIf="isAdmin; else readOnlyNotice" class="institution-form">
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>{{ 'INSTITUTION.NAME' | translate }}</mat-label>
-        <input matInput [(ngModel)]="name" />
-      </mat-form-field>
+    <p *ngIf="!hasInstitution" class="not-configured">
+      {{ 'INSTITUTION.NOT_CONFIGURED' | translate }}
+    </p>
 
-      <h2>{{ 'INSTITUTION.OPENING_HOURS' | translate }}</h2>
-      <app-schedule-editor [slots]="openingHours" />
+    <ng-container *ngIf="isAdmin && hasInstitution">
+      <div class="institution-form">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>{{ 'INSTITUTION.NAME' | translate }}</mat-label>
+          <input matInput [(ngModel)]="name" />
+        </mat-form-field>
 
-      <button mat-flat-button type="button" [disabled]="isSaving" (click)="save()">
-        {{ (hasInstitution ? 'INSTITUTION.SAVE' : 'INSTITUTION.CREATE') | translate }}
-      </button>
-    </div>
+        <h2>{{ 'INSTITUTION.OPENING_HOURS' | translate }}</h2>
+        <app-schedule-editor [slots]="openingHours" />
+
+        <button mat-flat-button type="button" [disabled]="isSaving" (click)="save()">
+          {{ 'INSTITUTION.SAVE' | translate }}
+        </button>
+      </div>
+    </ng-container>
   </app-ui-state>
 
-  <ng-template #readOnlyNotice>
+  <ng-container *ngIf="!isAdmin && hasInstitution && institution">
     <p>{{ 'INSTITUTION.ADMIN_ONLY' | translate }}</p>
-    <div *ngIf="institution">
-      <p>
-        <strong>{{ institution.name }}</strong>
-      </p>
-      <app-schedule-editor [slots]="institution.openingHours" [readonly]="true" />
-    </div>
-  </ng-template>
+    <p>
+      <strong>{{ institution.name }}</strong>
+    </p>
+    <app-schedule-editor [slots]="institution.openingHours" [readonly]="true" />
+  </ng-container>
 </section>

@@ -20,6 +20,11 @@ Copiar `.env.example` a `.env` y configurar, como mínimo, las credenciales de
 Firebase y `HEALTHSITES_API_KEY`. La credencial de Healthsites es exclusiva del
 backend y no debe incluirse en ningún archivo del frontend.
 
+Cada despliegue corresponde a **una sola institución**. Definí `INSTITUTION_ID`
+con el id del documento en Firestore (`institutions/{id}`). El alta del documento
+se hace desde el backoffice; al iniciar sesión, la API asocia automáticamente
+esa institución a los usuarios que aún no tengan `institutionId`.
+
 El proxy de Healthsites cancela cada consulta al proveedor después de
 `HEALTHSITES_TIMEOUT_MS` (5 segundos por defecto) y conserva la respuesta
 normalizada durante `HEALTHSITES_CACHE_TTL_MS` (5 minutos por defecto). También

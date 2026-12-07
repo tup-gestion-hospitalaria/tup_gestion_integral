@@ -14,3 +14,8 @@
 .full-width {
   width: min(100%, 28rem);
 }
+
+.not-configured {
+  margin: 0;
+  max-width: 40rem;
+}

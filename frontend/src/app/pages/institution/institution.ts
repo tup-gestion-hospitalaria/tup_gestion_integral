@@ -80,31 +80,26 @@ export class InstitutionPage implements OnInit {
   }
 
   save(): void {
-    if (!this.isAdmin || this.isSaving) {
+    if (!this.isAdmin || this.isSaving || !this.hasInstitution) {
       return;
     }
 
     this.isSaving = true;
-    const payload = {
-      name: this.name.trim(),
-      openingHours: this.openingHours,
-    };
-
-    const request$ = this.hasInstitution
-      ? this.institutionService.patchMyInstitution(payload)
-      : this.institutionService.createInstitution(payload);
-
-    request$.subscribe({
-      next: (institution) => {
-        this.institution = institution;
-        this.hasInstitution = true;
-        this.isSaving = false;
-        this.toast.show(this.translate.instant('INSTITUTION.SAVE_SUCCESS'), 'ok');
-      },
-      error: (error: HttpErrorResponse) => {
-        this.isSaving = false;
-        this.toast.show(this.translate.instant(httpErrorMessageKey(error, 'institution')), 'err');
-      },
-    });
+    this.institutionService
+      .patchMyInstitution({
+        name: this.name.trim(),
+        openingHours: this.openingHours,
+      })
+      .subscribe({
+        next: (institution) => {
+          this.institution = institution;
+          this.isSaving = false;
+          this.toast.show(this.translate.instant('INSTITUTION.SAVE_SUCCESS'), 'ok');
+        },
+        error: (error: HttpErrorResponse) => {
+          this.isSaving = false;
+          this.toast.show(this.translate.instant(httpErrorMessageKey(error, 'institution')), 'err');
+        },
+      });
   }
 }

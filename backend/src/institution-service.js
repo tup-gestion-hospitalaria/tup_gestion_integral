@@ -23,6 +23,13 @@ export class InstitutionService {
       options.listProfessionalAvailability ?? (async () => []);
   }
 
+  async listAll() {
+    const institutions = await this.store.listAll();
+    return institutions
+      .map((item) => normalizeStoredInstitution(item))
+      .filter(Boolean);
+  }
+
   async getById(id) {
     const institution = normalizeStoredInstitution(await this.store.findById(id));
     return institution ?? null;

@@ -35,51 +35,12 @@ export function registerInstitutionRoutes(app, options) {
     institutionService,
     specialtyService,
     professionalService,
-    userStore,
     allowAuthenticatedUsers,
     allowAdmins
   } = options;
 
   const withInstitution = [...allowAuthenticatedUsers, requireInstitution()];
   const adminWithInstitution = [...allowAdmins, requireInstitution()];
-
-  const createInstitutionHandler = async (request, response, next) => {
-    try {
-      if (request.user.role !== 'admin') {
-        return response.status(403).json({
-          message: 'No tenés permisos para realizar esta operación.'
-        });
-      }
-
-      if (request.userProfile.institutionId) {
-        return response.status(409).json({
-          message: 'Tu cuenta ya pertenece a una institución.'
-        });
-      }
-
-      const institution = await institutionService.create(request.body, request.user.uid);
-      await userStore.update(
-        request.user.uid,
-        { institutionId: institution.id },
-        request.user.uid
-      );
-      response.status(201).json(institution);
-    } catch (error) {
-      try {
-        handleInstitutionError(error, response);
-      } catch (unhandled) {
-        next(unhandled);
-      }
-    }
-  };
-
-  registerOnApp(
-    app,
-    'post',
-    ['/api/v1/institutions', '/api/institutions'],
-    allowAdmins,
-    createInstitutionHandler
-  );
 
   const getInstitutionMeHandler = async (request, response) => {
     if (!request.userProfile.institutionId) {

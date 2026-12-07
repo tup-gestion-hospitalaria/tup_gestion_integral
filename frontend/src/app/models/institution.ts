@@ -11,11 +11,6 @@ export interface Institution {
   updatedBy: string;
 }
 
-export interface InstitutionCreatePayload {
-  name: string;
-  openingHours?: ScheduleSlot[];
-}
-
 export interface InstitutionPatchPayload {
   name?: string;
   active?: boolean;

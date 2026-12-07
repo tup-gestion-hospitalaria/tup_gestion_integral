@@ -52,6 +52,20 @@ const users = [
     updatedAt: '2024-01-01T00:00:00.000Z',
     createdBy: 'system',
     updatedBy: 'system'
+  },
+  {
+    uid: 'admin-new',
+    email: 'admin-new@example.com',
+    displayName: 'Admin Nuevo',
+    photoUrl: null,
+    role: 'admin',
+    status: 'approved',
+    active: true,
+    institutionId: null,
+    createdAt: '2024-01-01T00:00:00.000Z',
+    updatedAt: '2024-01-01T00:00:00.000Z',
+    createdBy: 'system',
+    updatedBy: 'system'
   }
 ];
 
@@ -84,6 +98,7 @@ let server;
 const decodedTokens = {
   'admin-a-token': { uid: 'admin-a', email: 'admin-a@example.com', role: 'admin' },
   'admin-b-token': { uid: 'admin-b', email: 'admin-b@example.com', role: 'admin' },
+  'admin-new-token': { uid: 'admin-new', email: 'admin-new@example.com', role: 'admin' },
   'user-a-token': { uid: 'user-a', email: 'user-a@example.com', role: 'user' }
 };
 
@@ -110,6 +125,7 @@ before(async () => {
     institutionStore: new InstitutionStore(institutions),
     specialtyStore: new SpecialtyStore(),
     professionalStore: new ProfessionalStore(),
+    deploymentInstitutionId: 'inst-a',
     healthsitesService: {
       getHealthsites: async () => []
     }
@@ -219,6 +235,22 @@ test('el admin de otra institución no ve el profesional', async () => {
   });
 
   assert.equal(foreignResponse.status, 404);
+});
+
+test('la instalación asocia automáticamente la institución del deploy al autenticar', async () => {
+  const meResponse = await fetch(`${baseUrl}/api/v1/users/me`, {
+    headers: authHeaders('admin-new-token')
+  });
+
+  assert.equal(meResponse.status, 200);
+  const profile = await meResponse.json();
+  assert.equal(profile.institutionId, 'inst-a');
+
+  const institutionResponse = await fetch(`${baseUrl}/api/v1/institutions/me`, {
+    headers: authHeaders('admin-new-token')
+  });
+  assert.equal(institutionResponse.status, 200);
+  assert.equal((await institutionResponse.json()).id, 'inst-a');
 });
 
 test('el cambio de horario institucional incompatible responde 409', async () => {

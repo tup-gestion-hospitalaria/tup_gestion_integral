@@ -26,10 +26,6 @@ export const institutionAccountGuard: CanActivateFn = async (_route, state) => {
     authService.accountProfile ?? (await firstValueFrom(userService.getMe()).catch(() => null));
 
   if (!profile?.institutionId) {
-    if (profile?.role === 'admin') {
-      return router.createUrlTree(['/institucion']);
-    }
-
     return router.createUrlTree(['/cuenta-estado']);
   }
 

@@ -33,6 +33,7 @@ import { securityHeaders } from './middleware/security-headers.js';
 import { createRateLimiter } from './middleware/rate-limiter.js';
 import { requestId } from './middleware/request-id.js';
 import { createLogger, requestLogger } from './middleware/logger.js';
+import { getDeploymentInstitutionId } from './deployment-institution.js';
 
 export function createApp(store = new PatientStore(), options = {}) {
   const app = express();
@@ -126,6 +127,8 @@ export function createApp(store = new PatientStore(), options = {}) {
     });
 
   const authenticateRequest = authenticate(verifyIdToken);
+  const deploymentInstitutionId =
+    options.deploymentInstitutionId ?? getDeploymentInstitutionId();
 
   // Carga o crea automáticamente el perfil en userStore al autenticar
   const attachUserProfile = async (request, _response, next) => {
@@ -145,6 +148,17 @@ export function createApp(store = new PatientStore(), options = {}) {
           status: isPreApproved ? 'approved' : 'pending',
           active: isPreApproved
         });
+      }
+
+      if (deploymentInstitutionId && !profile.institutionId) {
+        const deploymentInstitution = await institutionStore.findById(deploymentInstitutionId);
+        if (deploymentInstitution && deploymentInstitution.active !== false) {
+          profile = await userStore.update(
+            uid,
+            { institutionId: deploymentInstitutionId },
+            uid
+          );
+        }
       }
 
       request.user = {

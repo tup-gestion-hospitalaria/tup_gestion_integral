@@ -245,16 +245,6 @@ paths:
       responses:
         '200':
           description: Transición aplicada
-  /api/v1/institutions:
-    post:
-      summary: Crear institución y asignarla al administrador autenticado
-      security:
-        - bearerAuth: []
-      responses:
-        '201':
-          description: Institución creada
-        '409':
-          description: El administrador ya pertenece a una institución
   /api/v1/institutions/me:
     get:
       summary: Obtener la institución del usuario autenticado
