@@ -1,16 +1,17 @@
-// Build de staging (GI-19): misma API y Firebase que producción hasta existir un stack aislado.
+// Contrato seguro para CI. El workflow de deploy reemplaza este archivo con los
+// valores del proyecto Firebase staging antes de compilar.
 export const environment = {
   production: true,
   appEnv: 'staging' as const,
-  backendApiUrl: 'https://tup-gestion-integral.onrender.com/api',
+  backendApiUrl: 'https://gestion-hospitalaria-api-staging.onrender.com/api',
   useAuthEmulator: false,
 
   firebaseConfig: {
-    apiKey: 'AIzaSyCafv5Un8ifToHe5-I40LM7KG-e9yReRB0',
-    authDomain: 'tup-gestion-integral.firebaseapp.com',
-    projectId: 'tup-gestion-integral',
-    storageBucket: 'tup-gestion-integral.firebasestorage.app',
-    messagingSenderId: '579474454979',
-    appId: '1:579474454979:web:7314883f287536111c6576',
+    apiKey: 'replace-with-staging-web-api-key',
+    authDomain: 'tup-gestion-integral-staging.firebaseapp.com',
+    projectId: 'tup-gestion-integral-staging',
+    storageBucket: 'tup-gestion-integral-staging.firebasestorage.app',
+    messagingSenderId: 'replace-with-staging-sender-id',
+    appId: 'replace-with-staging-app-id',
   },
 };

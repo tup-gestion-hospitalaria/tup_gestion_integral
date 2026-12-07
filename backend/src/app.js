@@ -26,6 +26,7 @@ import { securityHeaders } from './middleware/security-headers.js';
 import { createRateLimiter } from './middleware/rate-limiter.js';
 import { requestId } from './middleware/request-id.js';
 import { createLogger, requestLogger } from './middleware/logger.js';
+import { getDeployMetadata } from './deploy-metadata.js';
 
 export function createApp(store = new PatientStore(), options = {}) {
   const app = express();
@@ -134,9 +135,10 @@ export function createApp(store = new PatientStore(), options = {}) {
 
   const readinessCheck =
     options.readinessCheck ?? (async () => true);
+  const deploy = options.deployMetadata ?? getDeployMetadata();
 
   const sendLiveness = (_request, response) => {
-    response.json({ status: 'ok' });
+    response.json({ status: 'ok', deploy });
   };
 
   // Antes del rate limiter (GI-14): liveness + readiness sin consumir cuota.
@@ -146,12 +148,12 @@ export function createApp(store = new PatientStore(), options = {}) {
     try {
       const ready = await readinessCheck();
       if (ready) {
-        response.json({ status: 'ok' });
+        response.json({ status: 'ok', deploy });
         return;
       }
-      response.status(503).json({ status: 'unavailable' });
+      response.status(503).json({ status: 'unavailable', deploy });
     } catch {
-      response.status(503).json({ status: 'unavailable' });
+      response.status(503).json({ status: 'unavailable', deploy });
     }
   });
 

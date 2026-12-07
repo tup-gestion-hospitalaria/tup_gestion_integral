@@ -1,39 +1,51 @@
-const baseUrl = (process.env.BASE_URL ?? process.argv[2] ?? '').replace(/\/$/, '');
+import {
+  DeploySmokeError,
+  validateAuthenticatedHealthsites,
+  waitForApiDeployment
+} from '../src/deploy-smoke.js';
 
-if (!baseUrl) {
-  console.error('Uso: BASE_URL=https://example.onrender.com node scripts/smoke-deploy.mjs');
-  process.exit(2);
-}
+const baseUrl = process.env.BASE_URL ?? process.argv[2] ?? '';
+const expectedCommitSha = process.env.EXPECTED_COMMIT_SHA ?? process.argv[3] ?? '';
+const expectedAppEnv = process.env.EXPECTED_APP_ENV;
 
-async function probe(path) {
-  const response = await fetch(`${baseUrl}${path}`, {
-    headers: { Accept: 'application/json' }
+try {
+  const deployment = await waitForApiDeployment({
+    baseUrl,
+    expectedCommitSha,
+    expectedAppEnv,
+    attempts: readPositiveInteger(process.env.SMOKE_MAX_ATTEMPTS, 40),
+    delayMs: readPositiveInteger(process.env.SMOKE_RETRY_DELAY_MS, 15_000)
   });
-  let body;
-  try {
-    body = await response.json();
-  } catch {
-    body = null;
+
+  let healthsites = null;
+  if (process.env.SMOKE_HEALTHSITES === 'true') {
+    healthsites = await validateAuthenticatedHealthsites({
+      baseUrl,
+      firebaseWebApiKey: process.env.FIREBASE_WEB_API_KEY,
+      email: process.env.SMOKE_USER_EMAIL,
+      password: process.env.SMOKE_USER_PASSWORD,
+      minimumResults: readPositiveInteger(process.env.MIN_HEALTHSITES_RESULTS, 1)
+    });
   }
-  return { path, status: response.status, body };
+
+  console.log(
+    JSON.stringify({
+      status: 'passed',
+      baseUrl,
+      commitSha: expectedCommitSha,
+      appEnv: expectedAppEnv ?? null,
+      attemptsUsed: deployment.attemptsUsed,
+      healthsites
+    })
+  );
+} catch (error) {
+  const message =
+    error instanceof DeploySmokeError ? error.message : 'Falló el smoke post-deploy.';
+  console.error(message);
+  process.exitCode = 1;
 }
 
-const checks = ['/live', '/ready'];
-const results = [];
-
-for (const path of checks) {
-  results.push(await probe(path));
+function readPositiveInteger(value, fallback) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
-
-const failed = results.filter(
-  (result) => result.status !== 200 || result.body?.status !== 'ok'
-);
-
-if (failed.length) {
-  console.error('Deploy smoke failed:', JSON.stringify(failed, null, 2));
-  process.exit(1);
-}
-
-console.log(
-  `Deploy smoke passed for ${baseUrl} (${checks.map((path) => path).join(', ')})`
-);

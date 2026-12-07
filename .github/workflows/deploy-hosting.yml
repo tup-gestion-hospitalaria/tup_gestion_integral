@@ -1,0 +1,94 @@
+name: Deploy and validate Firebase Hosting
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: firebase-hosting-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Firebase ${{ github.ref_name }} SHA
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      url: ${{ vars.WEB_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.1"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Pin npm
+        run: npm install --global npm@11.11.0
+
+      - name: Validate required deployment configuration
+        shell: bash
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          BACKEND_API_URL: ${{ vars.BACKEND_API_URL }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_WEB_CONFIG_JSON: ${{ vars.FIREBASE_WEB_CONFIG_JSON }}
+          WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          test -n "$API_BASE_URL" || { echo "Missing environment variable API_BASE_URL"; exit 1; }
+          test -n "$BACKEND_API_URL" || { echo "Missing environment variable BACKEND_API_URL"; exit 1; }
+          test -n "$FIREBASE_PROJECT_ID" || { echo "Missing environment variable FIREBASE_PROJECT_ID"; exit 1; }
+          test -n "$FIREBASE_WEB_CONFIG_JSON" || { echo "Missing environment variable FIREBASE_WEB_CONFIG_JSON"; exit 1; }
+          test -n "$WEB_BASE_URL" || { echo "Missing environment variable WEB_BASE_URL"; exit 1; }
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || { echo "Missing environment secret FIREBASE_SERVICE_ACCOUNT"; exit 1; }
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        env:
+          HUSKY: "0"
+        run: npm ci
+
+      - name: Materialize isolated environment
+        working-directory: frontend
+        env:
+          APP_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+          BACKEND_API_URL: ${{ vars.BACKEND_API_URL }}
+          FIREBASE_WEB_CONFIG_JSON: ${{ vars.FIREBASE_WEB_CONFIG_JSON }}
+        run: node scripts/materialize-deploy-environment.mjs
+
+      - name: Build exact commit
+        working-directory: frontend
+        env:
+          GIT_COMMIT_SHA: ${{ github.sha }}
+        run: npm run ${{ github.ref_name == 'main' && 'build' || 'build:staging' }}
+
+      - name: Deploy live channel in isolated Firebase project
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: live
+          firebaseToolsVersion: 15.34.0
+
+      - name: Validate exact Hosting SHA
+        working-directory: frontend
+        env:
+          WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
+          EXPECTED_COMMIT_SHA: ${{ github.sha }}
+          EXPECTED_APP_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+        run: npm run smoke:hosting 2>&1 | tee hosting-smoke.log
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firebase-hosting-${{ github.ref_name }}-${{ github.sha }}
+          path: frontend/hosting-smoke.log
+          if-no-files-found: warn

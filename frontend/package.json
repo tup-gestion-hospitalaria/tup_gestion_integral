@@ -5,8 +5,8 @@
     "ng": "ng",
     "start": "ng serve --port 4201",
     "start:desktop": "tauri dev",
-    "build": "ng build && node scripts/check-production-config.mjs",
-    "build:staging": "ng build --configuration staging && node scripts/check-staging-config.mjs",
+    "build": "ng build && node scripts/check-production-config.mjs && node scripts/write-build-metadata.mjs production",
+    "build:staging": "ng build --configuration staging && node scripts/check-staging-config.mjs && node scripts/write-build-metadata.mjs staging",
     "build:desktop": "tauri build",
     "build:mobile": "ng build",
     "clean:android": "rimraf android",
@@ -15,6 +15,8 @@
     "test": "ng test",
     "test:responsive": "node tools/gi15-responsive.mjs",
     "smoke": "node scripts/smoke-build.mjs",
+    "smoke:hosting": "node scripts/smoke-hosting.mjs",
+    "test:deployment": "node --test test/deployment-scripts.test.mjs",
     "lint": "ng lint",
     "lint:staged": "lint-staged",
     "format": "prettier --write .",
@@ -26,7 +28,8 @@
   },
   "private": true,
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=24.14.1 <25",
+    "npm": ">=11.11.0 <12"
   },
   "packageManager": "npm@11.11.0",
   "dependencies": {

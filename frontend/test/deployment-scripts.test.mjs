@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  parseDeploymentConfig,
+  renderEnvironmentModule
+} from '../scripts/deploy-config.mjs';
+import {
+  HostingSmokeError,
+  waitForHostingDeployment
+} from '../scripts/hosting-smoke.mjs';
+
+const sha = '1234567890abcdef1234567890abcdef12345678';
+
+test('staging rechaza Firebase o API de producción', () => {
+  assert.throws(
+    () => parseDeploymentConfig(deployEnvironment('tup-gestion-integral')),
+    /Firebase de producción/
+  );
+
+  const environment = deployEnvironment('tup-gestion-integral-staging');
+  environment.BACKEND_API_URL = 'https://tup-gestion-integral.onrender.com/api';
+  assert.throws(() => parseDeploymentConfig(environment), /API Render de producción/);
+});
+
+test('materializa una configuración aislada sin perder campos', () => {
+  const config = parseDeploymentConfig(deployEnvironment('tup-gestion-integral-staging'));
+  const moduleText = renderEnvironmentModule(config);
+  assert.match(moduleText, /tup-gestion-integral-staging/);
+  assert.match(moduleText, /gestion-hospitalaria-api-staging/);
+  assert.doesNotMatch(moduleText, /tup-gestion-integral\.onrender\.com/);
+});
+
+test('Hosting espera el SHA exacto y valida el HTML publicado', async () => {
+  const responses = [
+    jsonResponse(200, {
+      commitSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      appEnv: 'staging'
+    }),
+    jsonResponse(200, { commitSha: sha, appEnv: 'staging' }),
+    textResponse(200, '<html><app-root></app-root></html>')
+  ];
+  const result = await waitForHostingDeployment({
+    baseUrl: 'https://staging.web.app',
+    expectedCommitSha: sha,
+    expectedAppEnv: 'staging',
+    attempts: 2,
+    delayMs: 1,
+    sleep: async () => {},
+    fetchImplementation: async () => responses.shift()
+  });
+  assert.equal(result.attemptsUsed, 2);
+});
+
+test('Hosting no acepta una versión anterior como falso positivo', async () => {
+  await assert.rejects(
+    waitForHostingDeployment({
+      baseUrl: 'https://staging.web.app',
+      expectedCommitSha: sha,
+      expectedAppEnv: 'staging',
+      attempts: 1,
+      fetchImplementation: async () =>
+        jsonResponse(200, {
+          commitSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          appEnv: 'staging'
+        })
+    }),
+    (error) => {
+      assert.ok(error instanceof HostingSmokeError);
+      assert.match(error.message, /no publicó/);
+      return true;
+    }
+  );
+});
+
+function deployEnvironment(projectId) {
+  return {
+    APP_ENV: 'staging',
+    BACKEND_API_URL: 'https://gestion-hospitalaria-api-staging.onrender.com/api',
+    FIREBASE_WEB_CONFIG_JSON: JSON.stringify({
+      apiKey: 'staging-public-api-key',
+      authDomain: `${projectId}.firebaseapp.com`,
+      projectId,
+      storageBucket: `${projectId}.firebasestorage.app`,
+      messagingSenderId: '123456789',
+      appId: '1:123456789:web:abcdef'
+    })
+  };
+}
+
+function jsonResponse(status, body) {
+  return { status, json: async () => body, text: async () => JSON.stringify(body) };
+}
+
+function textResponse(status, body) {
+  return { status, json: async () => null, text: async () => body };
+}

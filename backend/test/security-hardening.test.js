@@ -380,7 +380,14 @@ test('GI-14: /health permanece disponible aunque la cuota general esté agotada'
         assert.equal(firstLive.status, 200);
         assert.equal(firstReady.status, 200);
         assert.equal(firstHealth.headers.get('ratelimit-limit'), null);
-        assert.deepEqual(await secondHealth.json(), { status: 'ok' });
+        assert.deepEqual(await secondHealth.json(), {
+          status: 'ok',
+          deploy: {
+            commitSha: 'unknown',
+            branch: 'unknown',
+            appEnv: 'development'
+          }
+        });
       }
     );
   } finally {

@@ -12,4 +12,13 @@ if (!html.includes('<app-root>')) {
   process.exit(1);
 }
 
+const versionPath = join(packageRoot, 'dist/frontend/browser/version.json');
+const version = JSON.parse(await readFile(versionPath, 'utf8'));
+if (version.commitSha !== 'local' && !/^[a-f0-9]{40}$/i.test(version.commitSha)) {
+  throw new Error('version.json no contiene un commit SHA válido.');
+}
+if (!['staging', 'production'].includes(version.appEnv)) {
+  throw new Error('version.json no contiene un appEnv válido.');
+}
+
 console.log(`Smoke check passed: ${indexPath}`);
