@@ -1,11 +1,21 @@
-export type UserRole = 'user' | 'admin' | null;
+export type UserRole = 'user' | 'admin';
+export type UserStatus = 'pending' | 'approved' | 'rejected' | 'disabled';
 
 export interface UserProfile {
   uid: string;
   email: string;
+  displayName: string | null;
+  photoUrl: string | null;
+  role: UserRole | null;
+  status: UserStatus;
+  active: boolean;
+  createdAt?: string;
+  createdBy?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export interface UpdateOwnProfile {
   displayName: string;
   photoUrl: string | null;
-  role: UserRole;
-  status: string;
-  active: boolean;
 }
