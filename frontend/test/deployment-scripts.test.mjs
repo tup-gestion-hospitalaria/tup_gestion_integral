@@ -1,21 +1,16 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import {
-  parseDeploymentConfig,
-  renderEnvironmentModule
-} from '../scripts/deploy-config.mjs';
-import {
-  HostingSmokeError,
-  waitForHostingDeployment
-} from '../scripts/hosting-smoke.mjs';
+import { parseDeploymentConfig, renderEnvironmentModule } from '../scripts/deploy-config.mjs';
+import { HostingSmokeError, waitForHostingDeployment } from '../scripts/hosting-smoke.mjs';
 
 const sha = '1234567890abcdef1234567890abcdef12345678';
 
 test('staging rechaza Firebase o API de producción', () => {
   assert.throws(
     () => parseDeploymentConfig(deployEnvironment('tup-gestion-integral')),
-    /Firebase de producción/
+    /Firebase de producción/,
   );
 
   const environment = deployEnvironment('tup-gestion-integral-staging');
@@ -35,10 +30,10 @@ test('Hosting espera el SHA exacto y valida el HTML publicado', async () => {
   const responses = [
     jsonResponse(200, {
       commitSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-      appEnv: 'staging'
+      appEnv: 'staging',
     }),
     jsonResponse(200, { commitSha: sha, appEnv: 'staging' }),
-    textResponse(200, '<html><app-root></app-root></html>')
+    textResponse(200, '<html><app-root></app-root></html>'),
   ];
   const result = await waitForHostingDeployment({
     baseUrl: 'https://staging.web.app',
@@ -47,7 +42,7 @@ test('Hosting espera el SHA exacto y valida el HTML publicado', async () => {
     attempts: 2,
     delayMs: 1,
     sleep: async () => {},
-    fetchImplementation: async () => responses.shift()
+    fetchImplementation: async () => responses.shift(),
   });
   assert.equal(result.attemptsUsed, 2);
 });
@@ -62,15 +57,37 @@ test('Hosting no acepta una versión anterior como falso positivo', async () => 
       fetchImplementation: async () =>
         jsonResponse(200, {
           commitSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-          appEnv: 'staging'
-        })
+          appEnv: 'staging',
+        }),
     }),
     (error) => {
       assert.ok(error instanceof HostingSmokeError);
       assert.match(error.message, /no publicó/);
       return true;
-    }
+    },
   );
+});
+
+test('los workflows pre-merge despliegan el SHA del PR sólo en staging', async () => {
+  const hostingWorkflow = await readFile(
+    new URL('../../.github/workflows/deploy-hosting.yml', import.meta.url),
+    'utf8',
+  );
+  const renderWorkflow = await readFile(
+    new URL('../../.github/workflows/deploy-smoke.yml', import.meta.url),
+    'utf8',
+  );
+
+  for (const workflow of [hostingWorkflow, renderWorkflow]) {
+    assert.match(workflow, /pull_request:/);
+    assert.match(workflow, /github\.event\.pull_request\.head\.sha/);
+    assert.match(workflow, /github\.event_name == 'pull_request' && 'staging'/);
+    assert.doesNotMatch(workflow, /pull_request_target:/);
+  }
+
+  assert.match(hostingWorkflow, /google-github-actions\/auth@v3/);
+  assert.match(hostingWorkflow, /--only firestore --non-interactive/);
+  assert.match(hostingWorkflow, /EXPECTED_COMMIT_SHA: \$\{\{ env\.DEPLOY_SHA \}\}/);
 });
 
 function deployEnvironment(projectId) {
@@ -83,8 +100,8 @@ function deployEnvironment(projectId) {
       projectId,
       storageBucket: `${projectId}.firebasestorage.app`,
       messagingSenderId: '123456789',
-      appId: '1:123456789:web:abcdef'
-    })
+      appId: '1:123456789:web:abcdef',
+    }),
   };
 }
 

@@ -1,6 +1,13 @@
 name: Deploy and validate Firebase Hosting
 
 on:
+  pull_request:
+    branches:
+      - develop
+    types:
+      - opened
+      - synchronize
+      - reopened
   push:
     branches:
       - develop
@@ -11,16 +18,22 @@ concurrency:
   group: firebase-hosting-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  DEPLOY_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+  DEPLOY_ENV: ${{ github.event_name == 'pull_request' && 'staging' || (github.ref_name == 'main' && 'production' || 'staging') }}
+
 jobs:
   deploy:
-    name: Firebase ${{ github.ref_name }} SHA
+    name: Firebase ${{ github.head_ref || github.ref_name }} SHA
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
-      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      name: ${{ github.event_name == 'pull_request' && 'staging' || (github.ref_name == 'main' && 'production' || 'staging') }}
       url: ${{ vars.WEB_BASE_URL }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
 
       - uses: actions/setup-node@v4
         with:
@@ -30,6 +43,9 @@ jobs:
 
       - name: Pin npm
         run: npm install --global npm@11.11.0
+
+      - name: Pin Firebase CLI
+        run: npm install --global firebase-tools@15.34.0
 
       - name: Validate required deployment configuration
         shell: bash
@@ -55,10 +71,23 @@ jobs:
           HUSKY: "0"
         run: npm ci
 
+      - name: Authenticate staging Firestore deploy
+        if: env.DEPLOY_ENV == 'staging'
+        uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.FIREBASE_PROJECT_ID }}
+
+      - name: Deploy staging Firestore rules and indexes
+        if: env.DEPLOY_ENV == 'staging'
+        env:
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: firebase deploy --project "$FIREBASE_PROJECT_ID" --only firestore --non-interactive
+
       - name: Materialize isolated environment
         working-directory: frontend
         env:
-          APP_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+          APP_ENV: ${{ env.DEPLOY_ENV }}
           BACKEND_API_URL: ${{ vars.BACKEND_API_URL }}
           FIREBASE_WEB_CONFIG_JSON: ${{ vars.FIREBASE_WEB_CONFIG_JSON }}
         run: node scripts/materialize-deploy-environment.mjs
@@ -66,8 +95,8 @@ jobs:
       - name: Build exact commit
         working-directory: frontend
         env:
-          GIT_COMMIT_SHA: ${{ github.sha }}
-        run: npm run ${{ github.ref_name == 'main' && 'build' || 'build:staging' }}
+          GIT_COMMIT_SHA: ${{ env.DEPLOY_SHA }}
+        run: npm run ${{ env.DEPLOY_ENV == 'production' && 'build' || 'build:staging' }}
 
       - name: Deploy live channel in isolated Firebase project
         uses: FirebaseExtended/action-hosting-deploy@v0
@@ -81,14 +110,14 @@ jobs:
         working-directory: frontend
         env:
           WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
-          EXPECTED_COMMIT_SHA: ${{ github.sha }}
-          EXPECTED_APP_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+          EXPECTED_COMMIT_SHA: ${{ env.DEPLOY_SHA }}
+          EXPECTED_APP_ENV: ${{ env.DEPLOY_ENV }}
         run: npm run smoke:hosting 2>&1 | tee hosting-smoke.log
 
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: firebase-hosting-${{ github.ref_name }}-${{ github.sha }}
+          name: firebase-hosting-${{ env.DEPLOY_ENV }}-${{ env.DEPLOY_SHA }}
           path: frontend/hosting-smoke.log
           if-no-files-found: warn

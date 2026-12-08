@@ -1,6 +1,13 @@
 name: Validate Render deploy
 
 on:
+  pull_request:
+    branches:
+      - develop
+    types:
+      - opened
+      - synchronize
+      - reopened
   push:
     branches:
       - develop
@@ -11,19 +18,25 @@ concurrency:
   group: render-deploy-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DEPLOY_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+  DEPLOY_ENV: ${{ github.event_name == 'pull_request' && 'staging' || (github.ref_name == 'main' && 'production' || 'staging') }}
+
 jobs:
   smoke:
-    name: Render ${{ github.ref_name }} SHA + Healthsites
+    name: Render ${{ github.head_ref || github.ref_name }} SHA + Healthsites
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
-      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      name: ${{ github.event_name == 'pull_request' && 'staging' || (github.ref_name == 'main' && 'production' || 'staging') }}
       url: ${{ vars.API_BASE_URL }}
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
 
       - uses: actions/setup-node@v4
         with:
@@ -49,8 +62,8 @@ jobs:
       - name: Wait for exact Render SHA and run authenticated smoke
         env:
           BASE_URL: ${{ vars.API_BASE_URL }}
-          EXPECTED_COMMIT_SHA: ${{ github.sha }}
-          EXPECTED_APP_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+          EXPECTED_COMMIT_SHA: ${{ env.DEPLOY_SHA }}
+          EXPECTED_APP_ENV: ${{ env.DEPLOY_ENV }}
           SMOKE_HEALTHSITES: "true"
           FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
           SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
@@ -63,6 +76,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: render-smoke-${{ github.ref_name }}-${{ github.sha }}
+          name: render-smoke-${{ env.DEPLOY_ENV }}-${{ env.DEPLOY_SHA }}
           path: backend/deploy-smoke.log
           if-no-files-found: warn
