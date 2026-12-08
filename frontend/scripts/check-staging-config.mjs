@@ -18,6 +18,9 @@ const invalidValue = forbidden.find((value) => bundle.includes(value));
 const expectedBackendApiUrl =
   process.env.EXPECTED_BACKEND_API_URL ??
   'https://gestion-hospitalaria-api-staging.onrender.com/api';
+const expectedFirebaseProjectId =
+  process.env.EXPECTED_FIREBASE_PROJECT_ID ?? 'tup-gestion-integral-staging';
+const expectedFirebaseWebApiKey = process.env.EXPECTED_FIREBASE_WEB_API_KEY;
 
 if (
   !expectedBackendApiUrl.startsWith('https://') ||
@@ -35,8 +38,11 @@ if (!bundle.includes('staging')) {
 if (!bundle.includes(expectedBackendApiUrl)) {
   throw new Error('El build staging no contiene una API aislada de producción.');
 }
-if (!bundle.includes('tup-gestion-integral-staging')) {
+if (!bundle.includes(expectedFirebaseProjectId)) {
   throw new Error('El build staging no contiene un proyecto Firebase aislado.');
+}
+if (expectedFirebaseWebApiKey && !bundle.includes(expectedFirebaseWebApiKey)) {
+  throw new Error('El build staging no contiene la API key Firebase configurada.');
 }
 
 console.log('Configuración staging verificada.');

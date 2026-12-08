@@ -13,7 +13,7 @@ export async function waitForHostingDeployment(options) {
     fetchImplementation = globalThis.fetch,
     attempts = 30,
     delayMs = 10_000,
-    sleep = delay
+    sleep = delay,
   } = options;
 
   requireHttpsUrl(baseUrl);
@@ -25,12 +25,12 @@ export async function waitForHostingDeployment(options) {
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     const version = await fetchJson(
       fetchImplementation,
-      `${stripTrailingSlash(baseUrl)}/version.json?sha=${expectedCommitSha}`
+      `${stripTrailingSlash(baseUrl)}/version.json?sha=${expectedCommitSha}`,
     );
     const actualSha = version.body?.commitSha;
     const actualEnv = version.body?.appEnv;
     lastObservation = `HTTP ${version.status ?? 'sin conexión'}, sha=${shortSha(
-      actualSha
+      actualSha,
     )}, appEnv=${actualEnv ?? 'unknown'}`;
 
     if (
@@ -49,14 +49,51 @@ export async function waitForHostingDeployment(options) {
   }
 
   throw new HostingSmokeError(
-    `Firebase Hosting no publicó ${shortSha(expectedCommitSha)}. Última observación: ${lastObservation}.`
+    `Firebase Hosting no publicó ${shortSha(expectedCommitSha)}. Última observación: ${lastObservation}.`,
   );
+}
+
+export async function validateFirebaseAuthentication(options) {
+  const { firebaseWebApiKey, email, password, fetchImplementation = globalThis.fetch } = options;
+
+  requireValue(firebaseWebApiKey, 'FIREBASE_WEB_API_KEY');
+  requireValue(email, 'SMOKE_USER_EMAIL');
+  requireValue(password, 'SMOKE_USER_PASSWORD');
+
+  let response;
+  try {
+    response = await fetchImplementation(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(firebaseWebApiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, returnSecureToken: true }),
+      },
+    );
+  } catch {
+    throw new HostingSmokeError('Firebase Auth no respondió durante el smoke de Hosting.');
+  }
+
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    // La respuesta inválida se informa sin incluir contenido potencialmente sensible.
+  }
+
+  if (response.status !== 200 || typeof body?.idToken !== 'string' || !body.idToken) {
+    throw new HostingSmokeError(
+      `Firebase Auth rechazó el login del smoke de Hosting (HTTP ${response.status}).`,
+    );
+  }
+
+  return { authenticated: true, httpStatus: response.status };
 }
 
 async function fetchJson(fetchImplementation, url) {
   try {
     const response = await fetchImplementation(url, {
-      headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' }
+      headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
     });
     let body = null;
     try {
@@ -73,7 +110,7 @@ async function fetchJson(fetchImplementation, url) {
 async function fetchText(fetchImplementation, url) {
   try {
     const response = await fetchImplementation(url, {
-      headers: { Accept: 'text/html', 'Cache-Control': 'no-cache' }
+      headers: { Accept: 'text/html', 'Cache-Control': 'no-cache' },
     });
     return { status: response.status, body: await response.text() };
   } catch {
@@ -86,6 +123,12 @@ function requireHttpsUrl(value) {
     if (new URL(value).protocol !== 'https:') throw new Error('protocol');
   } catch {
     throw new HostingSmokeError('WEB_BASE_URL debe ser una URL HTTPS absoluta.');
+  }
+}
+
+function requireValue(value, name) {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new HostingSmokeError(`${name} es obligatorio para validar Firebase Auth.`);
   }
 }
 

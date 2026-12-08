@@ -48,6 +48,9 @@ jobs:
           FIREBASE_WEB_CONFIG_JSON: ${{ vars.FIREBASE_WEB_CONFIG_JSON }}
           WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
+          SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "$API_BASE_URL" || { echo "Missing environment variable API_BASE_URL"; exit 1; }
@@ -56,6 +59,9 @@ jobs:
           test -n "$FIREBASE_WEB_CONFIG_JSON" || { echo "Missing environment variable FIREBASE_WEB_CONFIG_JSON"; exit 1; }
           test -n "$WEB_BASE_URL" || { echo "Missing environment variable WEB_BASE_URL"; exit 1; }
           test -n "$FIREBASE_SERVICE_ACCOUNT" || { echo "Missing environment secret FIREBASE_SERVICE_ACCOUNT"; exit 1; }
+          test -n "$FIREBASE_WEB_API_KEY" || { echo "Missing environment secret FIREBASE_WEB_API_KEY"; exit 1; }
+          test -n "$SMOKE_USER_EMAIL" || { echo "Missing environment secret SMOKE_USER_EMAIL"; exit 1; }
+          test -n "$SMOKE_USER_PASSWORD" || { echo "Missing environment secret SMOKE_USER_PASSWORD"; exit 1; }
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -82,6 +88,7 @@ jobs:
           APP_ENV: ${{ env.DEPLOY_ENV }}
           BACKEND_API_URL: ${{ vars.BACKEND_API_URL }}
           FIREBASE_WEB_CONFIG_JSON: ${{ vars.FIREBASE_WEB_CONFIG_JSON }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
         run: node scripts/materialize-deploy-environment.mjs
 
       - name: Build exact commit
@@ -89,6 +96,8 @@ jobs:
         env:
           GIT_COMMIT_SHA: ${{ env.DEPLOY_SHA }}
           EXPECTED_BACKEND_API_URL: ${{ vars.BACKEND_API_URL }}
+          EXPECTED_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          EXPECTED_FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
         run: npm run ${{ env.DEPLOY_ENV == 'production' && 'build' || 'build:staging' }}
 
       - name: Deploy live channel in isolated Firebase project
@@ -99,12 +108,15 @@ jobs:
           channelId: live
           firebaseToolsVersion: 15.34.0
 
-      - name: Validate exact Hosting SHA
+      - name: Validate exact Hosting SHA and Firebase login
         working-directory: frontend
         env:
           WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
           EXPECTED_COMMIT_SHA: ${{ env.DEPLOY_SHA }}
           EXPECTED_APP_ENV: ${{ env.DEPLOY_ENV }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
+          SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
         run: |
           set -o pipefail
           npm run smoke:hosting 2>&1 | tee hosting-smoke.log

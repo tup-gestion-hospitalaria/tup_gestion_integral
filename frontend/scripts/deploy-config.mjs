@@ -4,7 +4,7 @@ const REQUIRED_FIREBASE_FIELDS = [
   'projectId',
   'storageBucket',
   'messagingSenderId',
-  'appId'
+  'appId',
 ];
 
 export function parseDeploymentConfig(environment) {
@@ -28,6 +28,11 @@ export function parseDeploymentConfig(environment) {
     }
   }
 
+  const firebaseWebApiKey = environment.FIREBASE_WEB_API_KEY?.trim();
+  if (firebaseWebApiKey && firebaseConfig.apiKey !== firebaseWebApiKey) {
+    throw new Error('FIREBASE_WEB_CONFIG_JSON.apiKey no coincide con FIREBASE_WEB_API_KEY.');
+  }
+
   if (appEnv === 'staging') {
     if (firebaseConfig.projectId === 'tup-gestion-integral') {
       throw new Error('Staging no puede usar el proyecto Firebase de producción.');
@@ -47,10 +52,10 @@ export function renderEnvironmentModule(config) {
       appEnv: config.appEnv,
       backendApiUrl: config.backendApiUrl,
       useAuthEmulator: false,
-      firebaseConfig: config.firebaseConfig
+      firebaseConfig: config.firebaseConfig,
     },
     null,
-    2
+    2,
   )} as const;\n`;
 }
 

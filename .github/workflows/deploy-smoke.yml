@@ -6,6 +6,13 @@ on:
       - 19-deploy
       - develop
       - main
+    # Render uses backend/ as its Root Directory, so commits that only touch the
+    # frontend or documentation are intentionally not deployed by Render.
+    paths:
+      - "backend/**"
+      - "render.yaml"
+      - ".node-version"
+      - ".nvmrc"
   workflow_dispatch:
 
 concurrency:

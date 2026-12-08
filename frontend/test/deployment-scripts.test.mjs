@@ -3,7 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 import { parseDeploymentConfig, renderEnvironmentModule } from '../scripts/deploy-config.mjs';
-import { HostingSmokeError, waitForHostingDeployment } from '../scripts/hosting-smoke.mjs';
+import {
+  HostingSmokeError,
+  validateFirebaseAuthentication,
+  waitForHostingDeployment,
+} from '../scripts/hosting-smoke.mjs';
 
 const sha = '1234567890abcdef1234567890abcdef12345678';
 
@@ -24,6 +28,13 @@ test('materializa una configuración aislada sin perder campos', () => {
   assert.match(moduleText, /tup-gestion-integral-staging/);
   assert.match(moduleText, /gestion-hospitalaria-api-staging/);
   assert.doesNotMatch(moduleText, /tup-gestion-integral\.onrender\.com/);
+});
+
+test('rechaza diferencias entre la API key del bundle y la usada por el smoke', () => {
+  const environment = deployEnvironment('tup-gestion-integral-staging');
+  environment.FIREBASE_WEB_API_KEY = 'different-public-api-key';
+
+  assert.throws(() => parseDeploymentConfig(environment), /no coincide/);
 });
 
 test('Hosting espera el SHA exacto y valida el HTML publicado', async () => {
@@ -68,6 +79,36 @@ test('Hosting no acepta una versión anterior como falso positivo', async () => 
   );
 });
 
+test('Hosting valida un inicio de sesión Firebase real sin devolver el token', async () => {
+  let request;
+  const result = await validateFirebaseAuthentication({
+    firebaseWebApiKey: 'staging-public-api-key',
+    email: 'smoke@example.test',
+    password: 'not-a-real-password',
+    fetchImplementation: async (url, options) => {
+      request = { url, options };
+      return jsonResponse(200, { idToken: 'sensitive-token' });
+    },
+  });
+
+  assert.deepEqual(result, { authenticated: true, httpStatus: 200 });
+  assert.match(request.url, /accounts:signInWithPassword\?key=/);
+  assert.equal(request.options.method, 'POST');
+  assert.doesNotMatch(JSON.stringify(result), /sensitive-token/);
+});
+
+test('Hosting falla cuando Firebase rechaza la API key', async () => {
+  await assert.rejects(
+    validateFirebaseAuthentication({
+      firebaseWebApiKey: 'invalid-public-api-key',
+      email: 'smoke@example.test',
+      password: 'not-a-real-password',
+      fetchImplementation: async () => jsonResponse(400, { error: 'API_KEY_INVALID' }),
+    }),
+    /HTTP 400/,
+  );
+});
+
 test('los workflows pre-merge despliegan 19-deploy sólo en staging', async () => {
   const hostingWorkflow = await readFile(
     new URL('../../.github/workflows/deploy-hosting.yml', import.meta.url),
@@ -89,7 +130,26 @@ test('los workflows pre-merge despliegan 19-deploy sólo en staging', async () =
   assert.match(hostingWorkflow, /google-github-actions\/auth@v3/);
   assert.match(hostingWorkflow, /--only firestore --non-interactive/);
   assert.match(hostingWorkflow, /EXPECTED_BACKEND_API_URL: \$\{\{ vars\.BACKEND_API_URL \}\}/);
+  assert.match(
+    hostingWorkflow,
+    /EXPECTED_FIREBASE_WEB_API_KEY: \$\{\{ secrets\.FIREBASE_WEB_API_KEY \}\}/,
+  );
   assert.match(hostingWorkflow, /EXPECTED_COMMIT_SHA: \$\{\{ env\.DEPLOY_SHA \}\}/);
+  assert.match(hostingWorkflow, /SMOKE_USER_EMAIL: \$\{\{ secrets\.SMOKE_USER_EMAIL \}\}/);
+  assert.match(renderWorkflow, /paths:\s+[\s\S]*- "backend\/\*\*"/);
+});
+
+test('los templates no versionan una configuración Firebase real', async () => {
+  const templates = await Promise.all([
+    readFile(new URL('../src/environments/environment.example.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/environments/environment.development.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/environments/environment.staging.ts', import.meta.url), 'utf8'),
+  ]);
+
+  for (const template of templates) {
+    assert.doesNotMatch(template, /AIza[0-9A-Za-z_-]+/);
+    assert.match(template, /replace-with-/);
+  }
 });
 
 test('el materializador crea el environment canónico requerido por Angular', async () => {
@@ -107,6 +167,7 @@ function deployEnvironment(projectId) {
   return {
     APP_ENV: 'staging',
     BACKEND_API_URL: 'https://gestion-hospitalaria-api-staging.onrender.com/api',
+    FIREBASE_WEB_API_KEY: 'staging-public-api-key',
     FIREBASE_WEB_CONFIG_JSON: JSON.stringify({
       apiKey: 'staging-public-api-key',
       authDomain: `${projectId}.firebaseapp.com`,

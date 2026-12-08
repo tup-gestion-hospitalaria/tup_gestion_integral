@@ -4,10 +4,10 @@ Este runbook reemplaza el diseño inicial de GI-19. Ningún despliegue real, pru
 
 ## Contrato de entornos
 
-| Entorno | Rama | Render | Firebase | `APP_ENV` |
-| --- | --- | --- | --- | --- |
-| Staging | `develop` | `gestion-hospitalaria-api-staging` | proyecto independiente | `staging` |
-| Producción | `main` | `gestion-hospitalaria-api` | `tup-gestion-integral` | `production` |
+| Entorno    | Rama      | Render                             | Firebase               | `APP_ENV`    |
+| ---------- | --------- | ---------------------------------- | ---------------------- | ------------ |
+| Staging    | `develop` | `gestion-hospitalaria-api-staging` | proyecto independiente | `staging`    |
+| Producción | `main`    | `gestion-hospitalaria-api`         | `tup-gestion-integral` | `production` |
 
 Staging no puede compartir Auth, Firestore, Hosting, service accounts, usuarios de smoke ni secretos con producción. El build de staging falla si encuentra la API o el proyecto Firebase productivos. `render.yaml` fija las ramas explícitamente.
 
@@ -71,7 +71,7 @@ Cuando `main` ya contenga el commit validado: Render → `gestion-hospitalaria-a
 
 - PR: `CI` ejecuta lint/tests/build/smoke anteriores, regresiones de despliegue y build de staging con aislamiento.
 - Push a `develop`/`main`: `Deploy and validate Firebase Hosting` materializa la configuración, construye, publica el canal live del proyecto correspondiente y espera el SHA exacto en `/version.json`.
-- Push a `develop`/`main`: `Validate Render deploy` espera el mismo SHA en la API y ejecuta la validación autenticada de Healthsites.
+- Push con cambios relevantes para Render (`backend/**`, `render.yaml` o las versiones de Node) a `develop`/`main`: `Validate Render deploy` espera el mismo SHA en la API y ejecuta la validación autenticada de Healthsites. Render tiene `backend/` como Root Directory y no autodespliega commits exclusivamente de frontend o documentación; esos commits tampoco deben exigir un SHA nuevo a la API. `workflow_dispatch` queda disponible para un despliegue manual ya iniciado.
 
 ## Rollback — ensayar primero en staging
 
