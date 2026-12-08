@@ -1,0 +1,128 @@
+name: Validate staging rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: Componente que ya fue revertido manualmente
+        required: true
+        type: choice
+        options:
+          - render
+          - hosting
+          - both
+      expected_commit_sha:
+        description: SHA completo que debe estar publicado tras el rollback
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    if: inputs.component == 'render' || inputs.component == 'both'
+    name: Validate rolled-back Render SHA
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.1"
+
+      - name: Validate rollback input and configuration
+        shell: bash
+        env:
+          EXPECTED_COMMIT_SHA: ${{ inputs.expected_commit_sha }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
+          SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "expected_commit_sha must be a full lowercase SHA"; exit 1; }
+          test -n "$API_BASE_URL" || { echo "Missing environment variable API_BASE_URL"; exit 1; }
+          test -n "$FIREBASE_WEB_API_KEY" || { echo "Missing environment secret FIREBASE_WEB_API_KEY"; exit 1; }
+          test -n "$SMOKE_USER_EMAIL" || { echo "Missing environment secret SMOKE_USER_EMAIL"; exit 1; }
+          test -n "$SMOKE_USER_PASSWORD" || { echo "Missing environment secret SMOKE_USER_PASSWORD"; exit 1; }
+
+      - name: Validate exact rollback SHA and Healthsites
+        env:
+          BASE_URL: ${{ vars.API_BASE_URL }}
+          EXPECTED_COMMIT_SHA: ${{ inputs.expected_commit_sha }}
+          EXPECTED_APP_ENV: staging
+          SMOKE_HEALTHSITES: "true"
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
+          SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
+          SMOKE_MAX_ATTEMPTS: "20"
+          SMOKE_RETRY_DELAY_MS: "15000"
+        run: |
+          set -o pipefail
+          npm run smoke:deploy 2>&1 | tee rollback-render-smoke.log
+
+      - name: Upload Render rollback evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rollback-render-${{ inputs.expected_commit_sha }}
+          path: backend/rollback-render-smoke.log
+          if-no-files-found: warn
+
+  hosting:
+    if: inputs.component == 'hosting' || inputs.component == 'both'
+    name: Validate rolled-back Hosting SHA
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.1"
+
+      - name: Validate rollback input and configuration
+        shell: bash
+        env:
+          EXPECTED_COMMIT_SHA: ${{ inputs.expected_commit_sha }}
+          WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
+          SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "expected_commit_sha must be a full lowercase SHA"; exit 1; }
+          test -n "$WEB_BASE_URL" || { echo "Missing environment variable WEB_BASE_URL"; exit 1; }
+          test -n "$FIREBASE_WEB_API_KEY" || { echo "Missing environment secret FIREBASE_WEB_API_KEY"; exit 1; }
+          test -n "$SMOKE_USER_EMAIL" || { echo "Missing environment secret SMOKE_USER_EMAIL"; exit 1; }
+          test -n "$SMOKE_USER_PASSWORD" || { echo "Missing environment secret SMOKE_USER_PASSWORD"; exit 1; }
+
+      - name: Validate exact rollback SHA and Firebase login
+        env:
+          WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
+          EXPECTED_COMMIT_SHA: ${{ inputs.expected_commit_sha }}
+          EXPECTED_APP_ENV: staging
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
+          SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
+        run: |
+          set -o pipefail
+          npm run smoke:hosting 2>&1 | tee rollback-hosting-smoke.log
+
+      - name: Upload Hosting rollback evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rollback-hosting-${{ inputs.expected_commit_sha }}
+          path: frontend/rollback-hosting-smoke.log
+          if-no-files-found: warn

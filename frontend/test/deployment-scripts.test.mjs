@@ -118,6 +118,10 @@ test('los workflows pre-merge despliegan 19-deploy sólo en staging', async () =
     new URL('../../.github/workflows/deploy-smoke.yml', import.meta.url),
     'utf8',
   );
+  const rollbackWorkflow = await readFile(
+    new URL('../../.github/workflows/validate-staging-rollback.yml', import.meta.url),
+    'utf8',
+  );
 
   for (const workflow of [hostingWorkflow, renderWorkflow]) {
     assert.match(workflow, /branches:\s+\- 19-deploy\s+\- develop\s+\- main/);
@@ -145,6 +149,11 @@ test('los workflows pre-merge despliegan 19-deploy sólo en staging', async () =
   assert.match(hostingWorkflow, /EXPECTED_COMMIT_SHA: \$\{\{ env\.DEPLOY_SHA \}\}/);
   assert.match(hostingWorkflow, /SMOKE_USER_EMAIL: \$\{\{ secrets\.SMOKE_USER_EMAIL \}\}/);
   assert.match(renderWorkflow, /paths:\s+[\s\S]*- "backend\/\*\*"/);
+  assert.match(rollbackWorkflow, /environment: staging/);
+  assert.match(rollbackWorkflow, /expected_commit_sha/);
+  assert.match(rollbackWorkflow, /SMOKE_HEALTHSITES: "true"/);
+  assert.match(rollbackWorkflow, /npm run smoke:hosting/);
+  assert.doesNotMatch(rollbackWorkflow, /firebase deploy|deploys create|deploy hook/i);
 });
 
 test('los templates no versionan una configuración Firebase real', async () => {

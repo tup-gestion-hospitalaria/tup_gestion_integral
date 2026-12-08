@@ -77,9 +77,9 @@ Cuando `main` ya contenga el commit validado: Render → `gestion-hospitalaria-a
 
 1. Guardar SHA actual, ID de deploy Render y versión Firebase Hosting en `docs/evidence/GI-19-rollback-staging.md`.
 2. Render staging → **Events** → deploy estable anterior → **Rollback**.
-3. Validar `/live`, `/ready` y Healthsites contra el SHA destino con `smoke:deploy`.
+3. GitHub Actions → **Validate staging rollback** → **Run workflow** → componente `render` y SHA completo destino. El job valida `/live`, `/ready` y Healthsites sin desplegar nada.
 4. Firebase Console de staging → **Hosting** → release anterior → menú **Rollback**. Firebase Hosting no ofrece `firebase hosting:rollback` en la CLI.
-5. Validar `/version.json` contra el SHA destino con `npm run smoke:hosting`.
+5. GitHub Actions → **Validate staging rollback** → **Run workflow** → componente `hosting` y SHA completo destino. El job valida `/version.json`, el HTML y el login Firebase real sin desplegar nada.
 6. Restaurar el release actual mediante redeploy y repetir ambos smokes.
 
 Si el rollback es por código, usar un commit `git revert`; no reescribir historial ni ejecutar el ensayo en producción. GI-19 sólo puede cerrarse cuando queden registrados CI verde, URL/SHA del despliegue real de staging, Healthsites autenticado y rollback de Render y Hosting en staging.
