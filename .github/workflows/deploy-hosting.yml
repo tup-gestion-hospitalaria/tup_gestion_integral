@@ -18,6 +18,9 @@ env:
 
 jobs:
   deploy:
+    # Permite registrar/validar rollbacks de otros componentes sin publicar una
+    # nueva release de Hosting. La exclusión queda auditada en el mensaje Git.
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip hosting]')
     name: Firebase ${{ github.ref_name }} SHA
     runs-on: ubuntu-latest
     timeout-minutes: 20

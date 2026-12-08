@@ -148,6 +148,8 @@ test('los workflows pre-merge despliegan 19-deploy sólo en staging', async () =
   );
   assert.match(hostingWorkflow, /EXPECTED_COMMIT_SHA: \$\{\{ env\.DEPLOY_SHA \}\}/);
   assert.match(hostingWorkflow, /SMOKE_USER_EMAIL: \$\{\{ secrets\.SMOKE_USER_EMAIL \}\}/);
+  assert.match(hostingWorkflow, /\[skip hosting\]/);
+  assert.match(hostingWorkflow, /github\.event_name != 'push'/);
   assert.match(renderWorkflow, /paths:\s+[\s\S]*- "backend\/\*\*"/);
   assert.match(rollbackWorkflow, /environment: staging/);
   assert.match(rollbackWorkflow, /expected_commit_sha/);
