@@ -4,17 +4,18 @@ Estado actual: **despliegue real validado; ensayo de rollback pendiente**.
 
 No incluir tokens, contraseñas ni service accounts en esta evidencia. La aprobación final sigue bloqueada hasta ejecutar y restaurar ambos rollbacks en staging.
 
-| Campo                                        | Valor                                                                                                           |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Fecha y responsable                          | 2026-12-08, validación GI-19                                                                                    |
-| SHA esperado en la rama temporal `19-deploy` | `a78d17df8311634d976a021d1289c6a536404e2e`                                                                      |
-| URL Render staging                           | `https://gestion-hospitalaria-api-staging-0dpl.onrender.com`                                                    |
-| ID deploy Render inicial                     | Pendiente                                                                                                       |
-| `/live` SHA/branch/appEnv                    | HTTP 200; `a78d17df8311634d976a021d1289c6a536404e2e`; `19-deploy`; `staging`                                    |
-| `/ready` HTTP/SHA                            | HTTP 200; `a78d17df8311634d976a021d1289c6a536404e2e`                                                            |
-| Healthsites autenticado HTTP/cantidad        | HTTP 200; array validado; 300 registros; Actions run `47998381668`, artefacto `16139754389`                     |
-| URL Firebase Hosting staging                 | `https://tup-gestion-integral-staging.web.app`                                                                  |
-| `/version.json` SHA/appEnv                   | `a78d17df8311634d976a021d1289c6a536404e2e`; `staging`; login Firebase real pendiente de la corrección del smoke |
+| Campo                                 | Valor                                                                                              |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Fecha y responsable                   | 2026-12-08, validación GI-19                                                                       |
+| SHA Render validado                   | `a78d17df8311634d976a021d1289c6a536404e2e`                                                         |
+| URL Render staging                    | `https://gestion-hospitalaria-api-staging-0dpl.onrender.com`                                       |
+| ID deploy Render inicial              | Pendiente                                                                                          |
+| `/live` SHA/branch/appEnv             | HTTP 200; `a78d17df8311634d976a021d1289c6a536404e2e`; `19-deploy`; `staging`                       |
+| `/ready` HTTP/SHA                     | HTTP 200; `a78d17df8311634d976a021d1289c6a536404e2e`                                               |
+| Healthsites autenticado HTTP/cantidad | HTTP 200; array validado; 300 registros; Actions run `47998381668`, artefacto `16139754389`        |
+| URL Firebase Hosting staging          | `https://tup-gestion-integral-staging.web.app`                                                     |
+| `/version.json` SHA/appEnv            | HTTP 200; `111c73e0c20cc57e6e7105d84b71367f623de823`; `staging`; build `2026-12-08T06:20:08.419Z`  |
+| Login Firebase desde smoke de Hosting | HTTP 200; autenticado; Actions run `48000923330`, artefacto `16140598831`; ningún token registrado |
 
 ## Ensayo de rollback
 
