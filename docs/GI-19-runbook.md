@@ -58,8 +58,8 @@ GitHub → repository **Settings** → **Environments**:
 
 1. Crear `staging`; limitar deployment branches a `develop`.
 2. Crear `production`; limitar deployment branches a `main` y, si está disponible, exigir aprobación manual.
-3. En cada entorno crear variables: `API_BASE_URL` (Render sin `/api`), `BACKEND_API_URL` (con `/api`), `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_CONFIG_JSON` y `WEB_BASE_URL`.
-4. En cada entorno crear secretos: `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_WEB_API_KEY`, `SMOKE_USER_EMAIL`, `SMOKE_USER_PASSWORD`.
+3. En cada entorno crear variables: `API_BASE_URL` (Render sin `/api`), `BACKEND_API_URL` (con `/api`), `FIREBASE_PROJECT_ID` y `WEB_BASE_URL`.
+4. En cada entorno crear secretos: `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_WEB_CONFIG_JSON`, `FIREBASE_WEB_API_KEY`, `SMOKE_USER_EMAIL` y `SMOKE_USER_PASSWORD`. Aunque la configuración de una app web Firebase no otorga acceso administrativo, se guarda como secreto para que su JSON multilínea no aparezca en el encabezado de los steps de Actions.
 
 No pegar secretos en comentarios, logs ni variables de repositorio. Al ejecutar un workflow, el job debe indicar el environment correcto y no mostrar valores.
 

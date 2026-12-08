@@ -134,6 +134,14 @@ test('los workflows pre-merge despliegan 19-deploy sólo en staging', async () =
     hostingWorkflow,
     /EXPECTED_FIREBASE_WEB_API_KEY: \$\{\{ secrets\.FIREBASE_WEB_API_KEY \}\}/,
   );
+  assert.match(
+    hostingWorkflow,
+    /FIREBASE_WEB_CONFIG_JSON: \$\{\{ secrets\.FIREBASE_WEB_CONFIG_JSON \}\}/,
+  );
+  assert.doesNotMatch(
+    hostingWorkflow,
+    /FIREBASE_WEB_CONFIG_JSON: \$\{\{ vars\.FIREBASE_WEB_CONFIG_JSON \}\}/,
+  );
   assert.match(hostingWorkflow, /EXPECTED_COMMIT_SHA: \$\{\{ env\.DEPLOY_SHA \}\}/);
   assert.match(hostingWorkflow, /SMOKE_USER_EMAIL: \$\{\{ secrets\.SMOKE_USER_EMAIL \}\}/);
   assert.match(renderWorkflow, /paths:\s+[\s\S]*- "backend\/\*\*"/);
