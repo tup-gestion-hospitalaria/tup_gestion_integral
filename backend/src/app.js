@@ -10,6 +10,8 @@ import {
   validateVersionBody
 } from './patient-schema.js';
 import { UserStore, validateUserStatusUpdate } from './user-store.js';
+import { InstitutionSettingsStore } from './institution-settings-store.js';
+import { validateInstitutionSettings } from './institution-settings-schema.js';
 import { authenticate } from './middleware/authenticate.js';
 import { authorizeUser } from './middleware/authorize-user.js';
 import {
@@ -43,6 +45,8 @@ export function createApp(store = new PatientStore(), options = {}) {
   app.set('trust proxy', trustProxyHops);
   const patientService = options.patientService ?? new PatientService(store);
   const userStore = options.userStore ?? new UserStore();
+  const institutionSettingsStore =
+    options.institutionSettingsStore ?? new InstitutionSettingsStore();
   const referralStore = options.referralStore ?? new ReferralStore();
   const referralService =
     options.referralService ??
@@ -225,6 +229,27 @@ export function createApp(store = new PatientStore(), options = {}) {
   app.patch('/api/users/:uid/status', allowAdmins, updateUserStatusHandler);
   app.patch('/api/v1/users/:uid/role', allowAdmins, updateUserStatusHandler);
   app.patch('/api/users/:uid/role', allowAdmins, updateUserStatusHandler);
+
+  // Consultar configuración institucional (cualquier usuario autenticado y aprobado)
+  const getInstitutionSettingsHandler = async (_request, response) => {
+    const settings = await institutionSettingsStore.get();
+    response.json(settings);
+  };
+  app.get('/api/v1/settings/institution', allowAuthenticatedUsers, getInstitutionSettingsHandler);
+  app.get('/api/settings/institution', allowAuthenticatedUsers, getInstitutionSettingsHandler);
+
+  // Actualizar configuración institucional (solo administradores)
+  const putInstitutionSettingsHandler = async (request, response) => {
+    const validation = validateInstitutionSettings(request.body);
+    if (!validation.ok) {
+      return response.status(400).json({ message: validation.message });
+    }
+
+    const saved = await institutionSettingsStore.save(validation.value, request.user.uid);
+    response.json(saved);
+  };
+  app.put('/api/v1/settings/institution', allowAdmins, putInstitutionSettingsHandler);
+  app.put('/api/settings/institution', allowAdmins, putInstitutionSettingsHandler);
 
   const handlePatientServiceError = (error, response) => {
     if (error instanceof PatientServiceError) {

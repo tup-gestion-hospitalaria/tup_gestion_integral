@@ -185,3 +185,120 @@ button {
     font-size: 0.7rem;
   }
 }
+
+.institution-card {
+  padding: 1.5rem;
+  border-radius: 1rem;
+  text-align: left;
+}
+
+.institution-header .eyebrow {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.institution-header h2,
+.schedule-heading h3 {
+  margin: 0;
+}
+
+.institution-description,
+.schedule-heading p {
+  margin: 0.35rem 0 0;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.institution-form {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.institution-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.schedule-section {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.day-row {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 0.65rem;
+  background: rgba(0, 0, 0, 0.02);
+}
+
+.day-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.closed-label {
+  font-size: 0.85rem;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.slots-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.slot-item {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(8rem, 1fr)) auto;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.slot-error,
+.day-error,
+.institution-save-error {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.4rem;
+  border-left: 4px solid #c62b3c;
+  background: #fff0f1;
+  color: #841521;
+  font-size: 0.85rem;
+}
+
+.slot-error {
+  grid-column: 1 / -1;
+}
+
+.institution-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.institution-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0;
+}
+
+@media (max-width: 768px) {
+  .institution-fields,
+  .slot-item {
+    grid-template-columns: 1fr;
+  }
+
+  .institution-actions button {
+    width: 100%;
+    justify-content: center;
+  }
+}

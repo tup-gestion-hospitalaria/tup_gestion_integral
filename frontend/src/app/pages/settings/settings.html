@@ -51,6 +51,198 @@
     </mat-card>
   </ng-template>
 
+  <mat-card class="institution-card" *ngIf="canManageInstitution">
+    <div class="institution-header">
+      <p class="eyebrow">{{ 'SETTINGS.INSTITUTION.EYEBROW' | translate }}</p>
+      <h2>{{ 'SETTINGS.INSTITUTION.TITLE' | translate }}</h2>
+      <p class="institution-description">{{ 'SETTINGS.INSTITUTION.DESCRIPTION' | translate }}</p>
+    </div>
+
+    <app-ui-state
+      [loading]="isLoadingInstitution"
+      [loadingKey]="'SETTINGS.INSTITUTION.LOADING'"
+      [errorKey]="institutionLoadError ? 'SETTINGS.INSTITUTION.LOAD_ERROR' : ''"
+      [retryKey]="'SETTINGS.INSTITUTION.RETRY'"
+      (retry)="retryLoadInstitution()"
+    >
+      <form
+        class="institution-form"
+        [formGroup]="institutionForm"
+        (ngSubmit)="saveInstitutionSettings()"
+        novalidate
+      >
+        <div class="institution-fields">
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'SETTINGS.INSTITUTION.NAME' | translate }}</mat-label>
+            <input matInput formControlName="name" maxlength="120" required />
+            <mat-error *ngIf="institutionForm.controls.name.hasError('required')">
+              {{ 'SETTINGS.INSTITUTION.NAME_REQUIRED' | translate }}
+            </mat-error>
+            <mat-error
+              *ngIf="
+                institutionForm.controls.name.hasError('minlength') ||
+                institutionForm.controls.name.hasError('maxlength')
+              "
+            >
+              {{ 'SETTINGS.INSTITUTION.NAME_INVALID' | translate }}
+            </mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'SETTINGS.INSTITUTION.ADDRESS' | translate }}</mat-label>
+            <input matInput formControlName="address" maxlength="200" required />
+            <mat-error *ngIf="institutionForm.controls.address.hasError('required')">
+              {{ 'SETTINGS.INSTITUTION.ADDRESS_REQUIRED' | translate }}
+            </mat-error>
+            <mat-error
+              *ngIf="
+                institutionForm.controls.address.hasError('minlength') ||
+                institutionForm.controls.address.hasError('maxlength')
+              "
+            >
+              {{ 'SETTINGS.INSTITUTION.ADDRESS_INVALID' | translate }}
+            </mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'SETTINGS.INSTITUTION.PHONE' | translate }}</mat-label>
+            <input matInput formControlName="phone" inputmode="tel" maxlength="30" required />
+            <mat-error *ngIf="institutionForm.controls.phone.hasError('required')">
+              {{ 'SETTINGS.INSTITUTION.PHONE_REQUIRED' | translate }}
+            </mat-error>
+            <mat-error *ngIf="institutionForm.controls.phone.hasError('pattern')">
+              {{ 'SETTINGS.INSTITUTION.PHONE_INVALID' | translate }}
+            </mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'SETTINGS.INSTITUTION.EMAIL' | translate }}</mat-label>
+            <input matInput formControlName="email" type="email" maxlength="254" required />
+            <mat-error *ngIf="institutionForm.controls.email.hasError('required')">
+              {{ 'SETTINGS.INSTITUTION.EMAIL_REQUIRED' | translate }}
+            </mat-error>
+            <mat-error
+              *ngIf="
+                institutionForm.controls.email.hasError('email') ||
+                institutionForm.controls.email.hasError('maxlength')
+              "
+            >
+              {{ 'SETTINGS.INSTITUTION.EMAIL_INVALID' | translate }}
+            </mat-error>
+          </mat-form-field>
+        </div>
+
+        <div class="schedule-section" formGroupName="schedule">
+          <div class="schedule-heading">
+            <h3>{{ 'SETTINGS.INSTITUTION.SCHEDULE_TITLE' | translate }}</h3>
+            <p>{{ 'SETTINGS.INSTITUTION.SCHEDULE_HINT' | translate }}</p>
+          </div>
+
+          <div
+            class="day-row"
+            *ngFor="let day of daysOfWeek"
+            [formGroupName]="day"
+          >
+            <div class="day-header">
+              <mat-slide-toggle
+                formControlName="enabled"
+                (change)="onDayToggle(day, $event.checked)"
+              >
+                {{ 'SETTINGS.INSTITUTION.DAY_' + day.toUpperCase() | translate }}
+              </mat-slide-toggle>
+
+              <button
+                *ngIf="dayGroup(day).controls.enabled.value"
+                mat-stroked-button
+                type="button"
+                (click)="addSlot(day)"
+                [disabled]="daySlots(day).length >= maxSlotsPerDay"
+              >
+                {{ 'SETTINGS.INSTITUTION.ADD_SLOT' | translate }}
+              </button>
+              <span class="closed-label" *ngIf="!dayGroup(day).controls.enabled.value">
+                {{ 'SETTINGS.INSTITUTION.DAY_CLOSED' | translate }}
+              </span>
+            </div>
+
+            <div
+              class="slots-list"
+              formArrayName="slots"
+              *ngIf="dayGroup(day).controls.enabled.value"
+            >
+              <div
+                class="slot-item"
+                *ngFor="let slot of daySlots(day).controls; let i = index"
+                [formGroupName]="i"
+              >
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'SETTINGS.INSTITUTION.OPEN_TIME' | translate }}</mat-label>
+                  <input matInput type="time" formControlName="open" required />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'SETTINGS.INSTITUTION.CLOSE_TIME' | translate }}</mat-label>
+                  <input matInput type="time" formControlName="close" required />
+                </mat-form-field>
+
+                <button
+                  mat-stroked-button
+                  color="warn"
+                  type="button"
+                  (click)="removeSlot(day, i)"
+                >
+                  {{ 'SETTINGS.INSTITUTION.REMOVE_SLOT' | translate }}
+                </button>
+
+                <p
+                  class="slot-error"
+                  role="alert"
+                  *ngIf="slot.touched && slot.hasError('invalidRange')"
+                >
+                  {{ 'SETTINGS.INSTITUTION.ERROR_INVALID_RANGE' | translate }}
+                </p>
+              </div>
+
+              <p
+                class="day-error"
+                role="alert"
+                *ngIf="dayGroup(day).touched && dayGroup(day).hasError('emptySlots')"
+              >
+                {{ 'SETTINGS.INSTITUTION.ERROR_EMPTY_SLOTS' | translate }}
+              </p>
+              <p
+                class="day-error"
+                role="alert"
+                *ngIf="dayGroup(day).hasError('overlappingSlots')"
+              >
+                {{ 'SETTINGS.INSTITUTION.ERROR_OVERLAP' | translate }}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <p class="institution-save-error" *ngIf="institutionSaveError" role="alert">
+          {{ institutionSaveError | translate }}
+        </p>
+
+        <div class="institution-actions">
+          <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            [disabled]="isSavingInstitution"
+          >
+            <mat-spinner *ngIf="isSavingInstitution" diameter="20" aria-hidden="true"></mat-spinner>
+            <span>{{
+              (isSavingInstitution ? 'SETTINGS.INSTITUTION.SAVING' : 'SETTINGS.INSTITUTION.SAVE')
+                | translate
+            }}</span>
+          </button>
+        </div>
+      </form>
+    </app-ui-state>
+  </mat-card>
+
   <mat-card class="app-info">
     <img src="/logo-proyect.png" alt="{{ 'APP.TITLE' | translate }}" class="logo" />
 
