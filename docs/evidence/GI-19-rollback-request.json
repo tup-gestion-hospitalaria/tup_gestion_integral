@@ -1,6 +1,6 @@
 {
   "component": "hosting",
-  "expectedCommitSha": "8cc00f118e58ef67f07d7995d325b502e2348193",
-  "requestedAt": "2026-12-08T07:04:00Z",
-  "reason": "Validar el rollback pre-merge de Firebase Hosting staging antes de restaurar la release actual"
+  "expectedCommitSha": "8b76f3f26b1a58282aab17d28d9b3e103627d967",
+  "requestedAt": "2026-12-08T07:13:37Z",
+  "reason": "Validar la restauración final pre-merge de Firebase Hosting staging después del ensayo de rollback"
 }
