@@ -1,5 +1,7 @@
 # GI-12 — Matriz de resultados esperados
 
+> Nota de evolución: GI-22 amplía la matriz a `admin`, `administrative` y `professional`; `user` queda como rol legado equivalente a `professional`. La suite vigente cubre los cuatro valores y cuentas sin rol.
+
 Las pruebas de integración se ejecutan contra Firebase Authentication y
 Firestore Emulator con el proyecto local `demo-tup-gestion-integral`. Las
 cuentas y los documentos son fixtures descartables; no se usan credenciales ni

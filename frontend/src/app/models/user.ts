@@ -1,4 +1,5 @@
-export type UserRole = 'user' | 'admin';
+export type UserRole = 'admin' | 'administrative' | 'professional';
+export type StoredUserRole = UserRole | 'user';
 export type UserStatus = 'pending' | 'approved' | 'rejected' | 'disabled';
 
 export interface UserProfile {
@@ -6,7 +7,7 @@ export interface UserProfile {
   email: string;
   displayName: string | null;
   photoUrl: string | null;
-  role: UserRole | null;
+  role: StoredUserRole | null;
   status: UserStatus;
   active: boolean;
   createdAt?: string;

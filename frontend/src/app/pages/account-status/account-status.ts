@@ -66,10 +66,9 @@ export class AccountStatus {
 
   roleLabel(): string {
     const role = this.authService.accountProfile?.role;
-    if (role === 'admin') {
-      return this.translate.instant('ACCOUNT_STATUS.ROLE_ADMIN');
-    }
-    return this.translate.instant('ACCOUNT_STATUS.ROLE_USER');
+    return this.translate.instant(
+      role ? `ACCOUNT_STATUS.ROLE_${role.toUpperCase()}` : 'ACCOUNT_STATUS.ROLE_UNASSIGNED',
+    );
   }
 
   async checkStatus(): Promise<void> {

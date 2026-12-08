@@ -1,5 +1,7 @@
 # GI-01 — Alcance, roles y modelo Firestore
 
+> Nota de evolución: la definición inicial `user`/`admin` fue reemplazada por la matriz estatutaria de GI-22 (`admin`, `administrative`, `professional`). `user` se conserva únicamente como compatibilidad legado con permisos de `professional`. La matriz vigente está en `GI-22-gestion-visual-usuarios-roles-perfil.md`.
+
 **Estado:** propuesta lista para revisión  
 **Responsable:** Lucas Lautaro Luciano  
 **Revisión requerida:** Julian Tesoreiro y Lautaro Esposito  

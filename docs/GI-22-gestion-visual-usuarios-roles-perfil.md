@@ -19,10 +19,37 @@ Completar en Angular la interfaz del contrato de usuarios ya disponible en `/api
 - La ruta lazy `/usuarios` está protegida con `adminAccountGuard` y sólo se muestra en la navegación de administradores aprobados.
 - El panel resume usuarios totales, pendientes, aprobados y administradores.
 - Se puede buscar por nombre, correo o UID y filtrar por estado y rol.
-- Cada cuenta permite cambiar el rol entre `user` y `admin`, y el estado entre `pending`, `approved`, `rejected` y `disabled`.
+- Cada cuenta permite asignar los roles canónicos `admin`, `administrative` y `professional`, y cambiar el estado entre `pending`, `approved`, `rejected` y `disabled`.
 - Al aprobar una cuenta sin rol se envía en la misma operación el rol seleccionado, evitando una cuenta aprobada sin permisos operativos.
 - Todo cambio requiere confirmación accesible; las operaciones muestran progreso y avisos de éxito o error.
 - La cuenta administrativa actual queda protegida en el listado para evitar una baja o pérdida accidental del propio rol. Su nombre y foto se administran desde Configuración.
+
+### Roles del Estatuto y compatibilidad
+
+La equivalencia usada por todo el sistema es directa y no depende de etiquetas de interfaz:
+
+| Perfil del Estatuto | Valor canónico | Permisos operativos |
+| --- | --- | --- |
+| Administrador | `admin` | Usuarios, roles y estados; pacientes; derivaciones globales y transiciones administrativas |
+| Personal administrativo | `administrative` | Lectura y gestión de pacientes; derivaciones propias; sin administración de usuarios |
+| Profesional de salud | `professional` | Lectura de pacientes y gestión de derivaciones propias; sin escritura de pacientes ni administración de usuarios |
+
+El valor histórico `user` se acepta únicamente al autenticar cuentas existentes y se evalúa con los mismos permisos restringidos que `professional`. No aparece entre los roles asignables y el backend rechaza nuevas asignaciones `user`. Esto evita elevar privilegios durante la migración: cada cuenta legado debe migrarse explícitamente a `administrative` o `professional` según corresponda.
+
+El rol del ID token y el rol persistido en `users/{uid}` deben coincidir. Ante una diferencia, el backend responde `403 ROLE_CLAIM_MISMATCH`; un cambio administrativo actualiza el Custom Claim, revoca tokens y persiste el mismo rol. Las cuentas sin rol, pendientes, rechazadas o desactivadas no obtienen acceso operativo.
+
+### Matriz de acceso
+
+| Acción | `admin` | `administrative` | `professional` / `user` legado |
+| --- | --- | --- | --- |
+| Abrir `/usuarios` y administrar cuentas | Sí | No | No |
+| Leer pacientes | Sí | Sí | Sí |
+| Crear, editar, dar de baja o restaurar pacientes | Sí | Sí | No |
+| Editar nombre y foto propios | Sí | Sí | Sí |
+| Crear y gestionar derivaciones propias | Sí | Sí | Sí |
+| Ver todas las derivaciones y ejecutar transiciones administrativas | Sí | No | No |
+
+La autorización efectiva se aplica en el backend. Las reglas de Firestore niegan todo acceso directo del cliente para todos los roles.
 
 ### Experiencia y accesibilidad
 
@@ -38,6 +65,9 @@ Completar en Angular la interfaz del contrato de usuarios ya disponible en `/api
 - `frontend/src/app/services/user.service.ts`: integración HTTP de usuarios.
 - `frontend/src/app/app.routes.ts`: ruta protegida `/usuarios`.
 - `frontend/src/app/pages/layout/*`: acceso de navegación exclusivo para administradores.
+- `backend/src/user-roles.js`: catálogo canónico, compatibilidad legado y comparación de permisos.
+- `backend/src/middleware/authorize-user.js`: estado de cuenta, consistencia Claim/Firestore y autorización.
+- `backend/test/integration/permissions-emulator.test.js`: matriz de permisos y protección contra escalamiento con emuladores.
 
 ## Verificación
 

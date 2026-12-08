@@ -58,11 +58,11 @@ describe('UserService', () => {
   });
 
   it('aprueba una cuenta sin rol asignando el rol elegido en la misma operación', async () => {
-    const result = firstValueFrom(service.updateStatus('pending-1', 'approved', 'user'));
+    const result = firstValueFrom(service.updateStatus('pending-1', 'approved', 'professional'));
     const request = httpMock.expectOne(`${environment.backendApiUrl}/users/pending-1/status`);
 
     expect(request.request.method).toBe('PATCH');
-    expect(request.request.body).toEqual({ status: 'approved', role: 'user' });
+    expect(request.request.body).toEqual({ status: 'approved', role: 'professional' });
     request.flush({ ...user, uid: 'pending-1' });
     expect((await result).status).toBe('approved');
   });

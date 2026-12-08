@@ -63,7 +63,7 @@ describe('Users', () => {
   it('aprueba un pendiente asignándole el rol seleccionado', () => {
     const approved = {
       ...pending,
-      role: 'user' as const,
+      role: 'professional' as const,
       status: 'approved' as const,
       active: true,
     };
@@ -73,7 +73,7 @@ describe('Users', () => {
     component.draftStatus[pending.uid] = 'approved';
     component.saveStatus(pending);
 
-    expect(updateStatus).toHaveBeenCalledWith('pending-1', 'approved', 'user');
+    expect(updateStatus).toHaveBeenCalledWith('pending-1', 'approved', 'professional');
     expect(component.users.find((user) => user.uid === pending.uid)).toEqual(approved);
   });
 
@@ -84,7 +84,7 @@ describe('Users', () => {
     component.draftRole[pending.uid] = 'admin';
     component.saveRole(pending);
 
-    expect(component.draftRole[pending.uid]).toBe('user');
+    expect(component.draftRole[pending.uid]).toBe('professional');
     expect(component.updating.has(pending.uid)).toBe(false);
   });
 });

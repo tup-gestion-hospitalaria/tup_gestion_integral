@@ -14,6 +14,20 @@ export const emulatorUsers = [
     password: 'Admin1234!',
     displayName: 'Administrador de prueba',
     role: 'admin'
+  },
+  {
+    uid: 'administrative-1',
+    email: 'administrative@example.test',
+    password: 'Administrative1234!',
+    displayName: 'Personal administrativo de prueba',
+    role: 'administrative'
+  },
+  {
+    uid: 'professional-1',
+    email: 'professional@example.test',
+    password: 'Professional1234!',
+    displayName: 'Profesional de prueba',
+    role: 'professional'
   }
 ];
 

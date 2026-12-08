@@ -50,8 +50,11 @@
       <mat-label>{{ 'USERS.FILTER_ROLE' | translate }}</mat-label>
       <mat-select [(ngModel)]="roleFilter" (selectionChange)="applyFilters()">
         <mat-option value="all">{{ 'USERS.FILTER_ALL' | translate }}</mat-option>
-        <mat-option value="user">{{ 'USERS.ROLE_USER' | translate }}</mat-option>
         <mat-option value="admin">{{ 'USERS.ROLE_ADMIN' | translate }}</mat-option>
+        <mat-option value="administrative">{{
+          'USERS.ROLE_ADMINISTRATIVE' | translate
+        }}</mat-option>
+        <mat-option value="professional">{{ 'USERS.ROLE_PROFESSIONAL' | translate }}</mat-option>
         <mat-option value="unassigned">{{ 'USERS.ROLE_UNASSIGNED' | translate }}</mat-option>
       </mat-select>
     </mat-form-field>
@@ -100,8 +103,13 @@
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'USERS.ROLE_LABEL' | translate }}</mat-label>
               <mat-select [(ngModel)]="draftRole[user.uid]" [disabled]="updating.has(user.uid)">
-                <mat-option value="user">{{ 'USERS.ROLE_USER' | translate }}</mat-option>
                 <mat-option value="admin">{{ 'USERS.ROLE_ADMIN' | translate }}</mat-option>
+                <mat-option value="administrative">{{
+                  'USERS.ROLE_ADMINISTRATIVE' | translate
+                }}</mat-option>
+                <mat-option value="professional">{{
+                  'USERS.ROLE_PROFESSIONAL' | translate
+                }}</mat-option>
               </mat-select>
             </mat-form-field>
             <button

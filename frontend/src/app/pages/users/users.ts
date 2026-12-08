@@ -10,7 +10,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
-import { UserProfile, UserRole, UserStatus } from '../../models/user';
+import { StoredUserRole, UserProfile, UserRole, UserStatus } from '../../models/user';
 import { AuthService } from '../../services/auth.service';
 import { UserService } from '../../services/user.service';
 import { AppToastService } from '../../shared/app-toast.service';
@@ -87,7 +87,11 @@ export class Users implements OnInit {
       const matchesStatus = this.statusFilter === 'all' || user.status === this.statusFilter;
       const matchesRole =
         this.roleFilter === 'all' ||
-        (this.roleFilter === 'unassigned' ? user.role === null : user.role === this.roleFilter);
+        (this.roleFilter === 'unassigned'
+          ? user.role === null
+          : this.roleFilter === 'professional'
+            ? user.role === 'professional' || user.role === 'user'
+            : user.role === this.roleFilter);
       return Boolean(matchesText && matchesStatus && matchesRole);
     });
   }
@@ -100,7 +104,7 @@ export class Users implements OnInit {
     return user.uid === this.authService.accountProfile?.uid;
   }
 
-  roleLabel(role: UserRole | null): string {
+  roleLabel(role: StoredUserRole | null): string {
     return this.translate.instant(
       role ? `USERS.ROLE_${role.toUpperCase()}` : 'USERS.ROLE_UNASSIGNED',
     );
@@ -187,7 +191,8 @@ export class Users implements OnInit {
           );
         });
         for (const user of this.users) {
-          this.draftRole[user.uid] = user.role ?? 'user';
+          this.draftRole[user.uid] =
+            user.role === 'user' ? 'professional' : (user.role ?? 'professional');
           this.draftStatus[user.uid] = user.status;
         }
         this.applyFilters();
@@ -211,7 +216,8 @@ export class Users implements OnInit {
     request.subscribe({
       next: (updated) => {
         this.users = this.users.map((item) => (item.uid === updated.uid ? updated : item));
-        this.draftRole[updated.uid] = updated.role ?? 'user';
+        this.draftRole[updated.uid] =
+          updated.role === 'user' ? 'professional' : (updated.role ?? 'professional');
         this.draftStatus[updated.uid] = updated.status;
         this.updating.delete(user.uid);
         this.applyFilters();
@@ -219,7 +225,8 @@ export class Users implements OnInit {
       },
       error: () => {
         this.updating.delete(user.uid);
-        this.draftRole[user.uid] = user.role ?? 'user';
+        this.draftRole[user.uid] =
+          user.role === 'user' ? 'professional' : (user.role ?? 'professional');
         this.draftStatus[user.uid] = user.status;
         this.toast.show(this.translate.instant('USERS.UPDATE_ERROR'), 'err');
       },

@@ -15,7 +15,7 @@
 
 - **Frontend:** SPA/PWA en Angular 21 alojada en **Firebase Hosting** (`frontend/dist/frontend/browser`).
 - **Backend:** API REST Node.js (>=22) + Express 5 alojada en **Render** (`backend/src/server.js`), con health check en `GET /health`.
-- **Autenticación y autorización:** Firebase Authentication emite ID tokens con custom claims (`role`: `user` | `admin`). El backend valida el token y el estado de la cuenta en cada request protegido.
+- **Autenticación y autorización:** Firebase Authentication emite ID tokens con custom claims (`role`: `admin` | `administrative` | `professional`). El backend valida token, estado y coincidencia con el rol persistido en cada request protegido. `user` queda aceptado sólo como legado con permisos de `professional`.
 - **Base de datos:** Cloud Firestore con reglas de seguridad (`firestore.rules`) e índices (`firestore.indexes.json`).
 
 ## 2. Modelo Firestore y Roles

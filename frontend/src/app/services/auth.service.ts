@@ -145,6 +145,10 @@ export class AuthService {
     return this.accountProfile?.role === 'admin';
   }
 
+  canManagePatients(): boolean {
+    return ['admin', 'administrative'].includes(this.accountProfile?.role ?? '');
+  }
+
   getCurrentUser(): User | null {
     return this.user;
   }

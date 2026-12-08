@@ -8,7 +8,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 
-import { auth } from '../../src/firebase.js';
+import { auth, db } from '../../src/firebase.js';
 import { startServer } from '../../src/start-server.js';
 import {
   EMULATOR_PROJECT_ID,
@@ -44,6 +44,14 @@ before(async () => {
 
   tokens.user = await signIn('user@example.test', 'User1234!');
   tokens.admin = await signIn('admin@example.test', 'Admin1234!');
+  tokens.administrative = await signIn(
+    'administrative@example.test',
+    'Administrative1234!'
+  );
+  tokens.professional = await signIn(
+    'professional@example.test',
+    'Professional1234!'
+  );
 
   const pendingUser = await auth.createUser({
     uid: 'pending-emulator-user',
@@ -61,8 +69,24 @@ before(async () => {
   });
   await auth.setCustomUserClaims(peer.uid, { role: 'user' });
 
+  const noRole = await auth.createUser({
+    uid: 'no-role-emulator-user',
+    email: 'norole@example.test',
+    password: 'NoRole1234!',
+    displayName: 'Cuenta sin rol'
+  });
+  await db.collection('users').doc(noRole.uid).set({
+    uid: noRole.uid,
+    email: noRole.email,
+    displayName: noRole.displayName,
+    role: null,
+    status: 'approved',
+    active: true
+  });
+
   tokens.pending = await signIn('pending@example.test', 'Pending1234!');
   tokens.peer = await signIn('peer@example.test', 'Peer1234!');
+  tokens.noRole = await signIn('norole@example.test', 'NoRole1234!');
 
   const started = await startServer({ host: '127.0.0.1', port: 0 });
   server = started.server;
@@ -110,14 +134,19 @@ test('una cuenta pending solo puede consultar su perfil hasta ser aprobada', asy
     {
       token: tokens.admin,
       method: 'PATCH',
-      body: { status: 'approved', role: 'user' }
+      body: { status: 'approved', role: 'professional' }
     }
   );
   assert.equal(approvalResponse.status, 200);
   const approved = await approvalResponse.json();
   assert.equal(approved.status, 'approved');
   assert.equal(approved.active, true);
-  assert.equal(approved.role, 'user');
+  assert.equal(approved.role, 'professional');
+
+  const authUser = await auth.getUser(pendingUid);
+  const storedUser = await db.collection('users').doc(pendingUid).get();
+  assert.equal(authUser.customClaims.role, 'professional');
+  assert.equal(storedUser.data().role, authUser.customClaims.role);
 
   tokens.approvedPending = await signIn(
     'pending@example.test',
@@ -171,6 +200,103 @@ test('los usuarios no pueden administrar roles ni modificar pacientes', async ()
     token: tokens.admin
   });
   assert.equal(adminUsersResponse.status, 200);
+});
+
+test('cada rol estatutario aplica sus permisos sobre usuarios y pacientes', async () => {
+  await Promise.all([
+    request('/api/v1/users/me', { token: tokens.administrative }),
+    request('/api/v1/users/me', { token: tokens.professional })
+  ]);
+
+  const administrativeUsers = await request('/api/v1/users', {
+    token: tokens.administrative
+  });
+  assert.equal(administrativeUsers.status, 403);
+
+  const professionalUsers = await request('/api/v1/users', {
+    token: tokens.professional
+  });
+  assert.equal(professionalUsers.status, 403);
+
+  const { id: _patientId, ...patient } = emulatorPatients[1];
+  const administrativeCreate = await request('/api/v1/patients', {
+    token: tokens.administrative,
+    method: 'POST',
+    body: { ...patient, documentNumber: '39999111', email: 'role-admin@example.test' }
+  });
+  assert.equal(administrativeCreate.status, 201);
+
+  const professionalRead = await request('/api/v1/patients', {
+    token: tokens.professional
+  });
+  assert.equal(professionalRead.status, 200);
+
+  const professionalCreate = await request('/api/v1/patients', {
+    token: tokens.professional,
+    method: 'POST',
+    body: { ...patient, documentNumber: '39999222', email: 'role-prof@example.test' }
+  });
+  assert.equal(professionalCreate.status, 403);
+
+  const legacyRead = await request('/api/v1/patients', { token: tokens.user });
+  assert.equal(legacyRead.status, 200);
+  const legacyWrite = await request('/api/v1/patients', {
+    token: tokens.user,
+    method: 'POST',
+    body: { ...patient, documentNumber: '39999333', email: 'role-legacy@example.test' }
+  });
+  assert.equal(legacyWrite.status, 403);
+});
+
+test('una cuenta aprobada sin rol no obtiene acceso operativo', async () => {
+  const response = await request('/api/v1/patients', { token: tokens.noRole });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, 'NO_ROLE');
+});
+
+test('se bloquean escalamiento de perfil, roles legados y administración propia', async () => {
+  const ownProfileUpdate = await request('/api/v1/users/me', {
+    token: tokens.professional,
+    method: 'PATCH',
+    body: { displayName: 'Profesional actualizado', photoUrl: null }
+  });
+  assert.equal(ownProfileUpdate.status, 200);
+  assert.equal((await ownProfileUpdate.json()).displayName, 'Profesional actualizado');
+
+  const ownProfileEscalation = await request('/api/v1/users/me', {
+    token: tokens.professional,
+    method: 'PATCH',
+    body: { role: 'admin' }
+  });
+  assert.equal(ownProfileEscalation.status, 400);
+
+  const legacyAssignment = await request(`/api/v1/users/${pendingUid}/role`, {
+    token: tokens.admin,
+    method: 'PATCH',
+    body: { role: 'user' }
+  });
+  assert.equal(legacyAssignment.status, 400);
+
+  const ownAdminMutation = await request('/api/v1/users/admin-1/status', {
+    token: tokens.admin,
+    method: 'PATCH',
+    body: { status: 'disabled' }
+  });
+  assert.equal(ownAdminMutation.status, 409);
+  assert.equal((await ownAdminMutation.json()).code, 'SELF_ADMIN_MUTATION_FORBIDDEN');
+});
+
+test('una desalineación entre rol almacenado y Custom Claim falla cerrada', async () => {
+  await request('/api/v1/users/me', { token: tokens.professional });
+  await db.collection('users').doc('professional-1').update({ role: 'admin' });
+
+  const response = await request('/api/v1/users', {
+    token: tokens.professional
+  });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, 'ROLE_CLAIM_MISMATCH');
+
+  await db.collection('users').doc('professional-1').update({ role: 'professional' });
 });
 
 test('un usuario no puede leer ni modificar derivaciones de otro usuario', async () => {
@@ -290,6 +416,12 @@ test('las reglas Firestore rechazan lecturas y escrituras directas para todo rol
       .firestore(),
     rulesEnvironment
       .authenticatedContext('admin-1', { role: 'admin' })
+      .firestore(),
+    rulesEnvironment
+      .authenticatedContext('administrative-1', { role: 'administrative' })
+      .firestore(),
+    rulesEnvironment
+      .authenticatedContext('professional-1', { role: 'professional' })
       .firestore()
   ];
 

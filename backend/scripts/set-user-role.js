@@ -1,10 +1,11 @@
 import { auth, db } from '../src/firebase.js';
+import { ASSIGNABLE_ROLES } from '../src/user-roles.js';
 
 const [, , email, role] = process.argv;
-const allowedRoles = ['user', 'admin'];
-
-if (!email || !allowedRoles.includes(role)) {
-  console.error('Uso: npm run role:set -- usuario@example.com user|admin');
+if (!email || !ASSIGNABLE_ROLES.includes(role)) {
+  console.error(
+    `Uso: npm run role:set -- usuario@example.com ${ASSIGNABLE_ROLES.join('|')}`
+  );
   process.exitCode = 1;
 } else {
   try {
