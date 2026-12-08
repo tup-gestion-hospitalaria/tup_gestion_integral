@@ -38,8 +38,9 @@ Para asignar un rol desde un entorno administrativo configurado con las
 credenciales de Firebase:
 
 ```bash
-npm run role:set -- usuario@example.com user
 npm run role:set -- administrador@example.com admin
+npm run role:set -- administrativo@example.com administrative
+npm run role:set -- profesional@example.com professional
 ```
 
 Después de cambiar el rol, la persona debe renovar su token o volver a iniciar

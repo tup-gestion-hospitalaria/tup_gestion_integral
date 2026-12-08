@@ -59,7 +59,7 @@ export class Items implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.userService.getMe().subscribe({
       next: (profile) => {
-        this.isAdmin = profile.role === 'admin';
+        this.isAdmin = profile.role === 'admin' || profile.role === 'administrative';
       },
       error: () => {
         this.isAdmin = false;

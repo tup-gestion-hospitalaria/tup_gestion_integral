@@ -9,7 +9,12 @@ import {
   validatePatientInput,
   validateVersionBody
 } from './patient-schema.js';
-import { UserStore, validateUserStatusUpdate } from './user-store.js';
+import {
+  UserStore,
+  validateOwnProfileUpdate,
+  validateUserStatusUpdate
+} from './user-store.js';
+import { isKnownRole, roleIsAllowed } from './user-roles.js';
 import { authenticate } from './middleware/authenticate.js';
 import { authorizeUser } from './middleware/authorize-user.js';
 import {
@@ -69,18 +74,18 @@ export function createApp(store = new PatientStore(), options = {}) {
   // Carga o crea automáticamente el perfil en userStore al autenticar
   const attachUserProfile = async (request, _response, next) => {
     try {
-      const { uid, email, name, picture, role } = request.user;
+      const { uid, email, name, picture, role: claimRole } = request.user;
       let profile = await userStore.findById(uid);
 
       if (!profile) {
         // En registros nuevos, la cuenta queda con status: 'pending' y active: false
         // Si el token ya contenía un rol previo (ej. inicialización de admin), se respeta
-        const isPreApproved = role === 'admin' || role === 'user';
+        const isPreApproved = isKnownRole(claimRole);
         profile = await userStore.create(uid, {
           email: email || '',
           displayName: name || '',
           photoUrl: picture || null,
-          role: role || null,
+          role: claimRole || null,
           status: isPreApproved ? 'approved' : 'pending',
           active: isPreApproved
         });
@@ -90,7 +95,8 @@ export function createApp(store = new PatientStore(), options = {}) {
         ...request.user,
         status: profile.status,
         active: profile.active,
-        role: profile.role ?? null
+        role: claimRole ?? null,
+        profileRole: profile.role ?? null
       };
       request.userProfile = profile;
       next();
@@ -102,11 +108,18 @@ export function createApp(store = new PatientStore(), options = {}) {
   const authenticatedChain = [authenticateRequest, attachUserProfile];
   const allowAuthenticatedUsers = [
     ...authenticatedChain,
-    authorizeUser({ allowedRoles: ['user', 'admin'], requireApproved: true })
+    authorizeUser({
+      allowedRoles: ['admin', 'administrative', 'professional'],
+      requireApproved: true
+    })
   ];
   const allowAdmins = [
     ...authenticatedChain,
     authorizeUser({ allowedRoles: ['admin'], requireApproved: true })
+  ];
+  const allowPatientManagers = [
+    ...authenticatedChain,
+    authorizeUser({ allowedRoles: ['admin', 'administrative'], requireApproved: true })
   ];
   const healthsitesService =
     options.healthsitesService ?? createHealthsitesService();
@@ -158,6 +171,10 @@ export function createApp(store = new PatientStore(), options = {}) {
 
   // Modificar perfil propio (nombre o foto)
   const patchMeHandler = async (request, response) => {
+    const validationError = validateOwnProfileUpdate(request.body);
+    if (validationError) {
+      return response.status(400).json({ message: validationError });
+    }
     const { displayName, photoUrl } = request.body || {};
     const changes = {};
     if (displayName !== undefined) changes.displayName = String(displayName).trim();
@@ -201,6 +218,43 @@ export function createApp(store = new PatientStore(), options = {}) {
     const targetUser = await userStore.findById(targetUid);
     if (!targetUser) {
       return response.status(404).json({ message: 'Usuario no encontrado.' });
+    }
+
+    if (targetUid === request.user.uid) {
+      return response.status(409).json({
+        code: 'SELF_ADMIN_MUTATION_FORBIDDEN',
+        message: 'No podés cambiar el rol o estado de tu propia cuenta administrativa.'
+      });
+    }
+
+    const nextStatus = status ?? targetUser.status;
+    const nextRole = role ?? targetUser.role;
+    if (nextStatus === 'approved' && !nextRole) {
+      return response.status(400).json({
+        code: 'ROLE_REQUIRED_FOR_APPROVAL',
+        message: 'Una cuenta aprobada debe tener un rol asignado.'
+      });
+    }
+
+    const removesActiveAdmin =
+      targetUser.role === 'admin' &&
+      targetUser.status === 'approved' &&
+      targetUser.active !== false &&
+      (nextRole !== 'admin' || nextStatus !== 'approved');
+    if (removesActiveAdmin) {
+      const users = await userStore.findAll();
+      const activeAdmins = users.filter(
+        (user) =>
+          user.role === 'admin' &&
+          user.status === 'approved' &&
+          user.active !== false
+      );
+      if (activeAdmins.length <= 1) {
+        return response.status(409).json({
+          code: 'LAST_ADMIN_PROTECTED',
+          message: 'No se puede deshabilitar o quitar el rol al último administrador activo.'
+        });
+      }
     }
 
     const changes = {};
@@ -253,7 +307,10 @@ export function createApp(store = new PatientStore(), options = {}) {
   const getPatientsHandler = async (request, response, next) => {
     try {
       const includeDeletedRequested = request.query.includeDeleted === 'true';
-      if (includeDeletedRequested && request.user.role !== 'admin') {
+      if (
+        includeDeletedRequested &&
+        !roleIsAllowed(request.user.role, ['admin', 'administrative'])
+      ) {
         return response.status(403).json({
           message: 'Solo un administrador puede incluir pacientes dados de baja.'
         });
@@ -280,7 +337,8 @@ export function createApp(store = new PatientStore(), options = {}) {
 
   const getPatientByIdHandler = async (request, response) => {
     const includeDeleted =
-      request.query.includeDeleted === 'true' && request.user.role === 'admin';
+      request.query.includeDeleted === 'true' &&
+      roleIsAllowed(request.user.role, ['admin', 'administrative']);
     const patient = await patientService.getById(request.params.id, {
       includeDeleted
     });
@@ -314,8 +372,8 @@ export function createApp(store = new PatientStore(), options = {}) {
       }
     }
   };
-  app.post('/api/patients', allowAdmins, createPatientHandler);
-  app.post('/api/v1/patients', allowAdmins, createPatientHandler);
+  app.post('/api/patients', allowPatientManagers, createPatientHandler);
+  app.post('/api/v1/patients', allowPatientManagers, createPatientHandler);
 
   const replacePatientHandler = async (request, response, next) => {
     try {
@@ -342,8 +400,8 @@ export function createApp(store = new PatientStore(), options = {}) {
       }
     }
   };
-  app.put('/api/patients/:id', allowAdmins, replacePatientHandler);
-  app.put('/api/v1/patients/:id', allowAdmins, replacePatientHandler);
+  app.put('/api/patients/:id', allowPatientManagers, replacePatientHandler);
+  app.put('/api/v1/patients/:id', allowPatientManagers, replacePatientHandler);
 
   const patchPatientHandler = async (request, response, next) => {
     try {
@@ -370,8 +428,8 @@ export function createApp(store = new PatientStore(), options = {}) {
       }
     }
   };
-  app.patch('/api/patients/:id', allowAdmins, patchPatientHandler);
-  app.patch('/api/v1/patients/:id', allowAdmins, patchPatientHandler);
+  app.patch('/api/patients/:id', allowPatientManagers, patchPatientHandler);
+  app.patch('/api/v1/patients/:id', allowPatientManagers, patchPatientHandler);
 
   const deletePatientHandler = async (request, response, next) => {
     try {
@@ -398,8 +456,8 @@ export function createApp(store = new PatientStore(), options = {}) {
       }
     }
   };
-  app.delete('/api/patients/:id', allowAdmins, deletePatientHandler);
-  app.delete('/api/v1/patients/:id', allowAdmins, deletePatientHandler);
+  app.delete('/api/patients/:id', allowPatientManagers, deletePatientHandler);
+  app.delete('/api/v1/patients/:id', allowPatientManagers, deletePatientHandler);
 
   const restorePatientHandler = async (request, response, next) => {
     try {
@@ -426,8 +484,8 @@ export function createApp(store = new PatientStore(), options = {}) {
       }
     }
   };
-  app.post('/api/patients/:id/restore', allowAdmins, restorePatientHandler);
-  app.post('/api/v1/patients/:id/restore', allowAdmins, restorePatientHandler);
+  app.post('/api/patients/:id/restore', allowPatientManagers, restorePatientHandler);
+  app.post('/api/v1/patients/:id/restore', allowPatientManagers, restorePatientHandler);
 
   registerReferralRoutes(app, {
     referralService,

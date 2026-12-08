@@ -93,7 +93,7 @@ paths:
         '200':
           description: Lista paginada/filtrada de pacientes
     post:
-      summary: Crear paciente (solo admin)
+      summary: Crear paciente (admin o administrative)
       security:
         - bearerAuth: []
       responses:
@@ -116,7 +116,7 @@ paths:
         '404':
           description: Paciente no encontrado
     put:
-      summary: Reemplazar paciente (solo admin)
+      summary: Reemplazar paciente (admin o administrative)
       security:
         - bearerAuth: []
       parameters:
@@ -129,7 +129,7 @@ paths:
         '200':
           description: Paciente actualizado
     patch:
-      summary: Actualizar parcialmente paciente (solo admin)
+      summary: Actualizar parcialmente paciente (admin o administrative)
       security:
         - bearerAuth: []
       parameters:
@@ -142,7 +142,7 @@ paths:
         '200':
           description: Paciente actualizado
     delete:
-      summary: Desactivar paciente (soft delete, solo admin)
+      summary: Desactivar paciente (soft delete, admin o administrative)
       security:
         - bearerAuth: []
       parameters:
@@ -156,7 +156,7 @@ paths:
           description: Paciente desactivado
   /api/v1/patients/{id}/restore:
     post:
-      summary: Restaurar paciente desactivado (solo admin)
+      summary: Restaurar paciente desactivado (admin o administrative)
       security:
         - bearerAuth: []
       parameters:

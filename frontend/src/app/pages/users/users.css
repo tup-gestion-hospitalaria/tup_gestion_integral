@@ -1,0 +1,274 @@
+.users-page {
+  --users-ink: #1d2835;
+  --users-muted: #5c6877;
+  --users-line: #d8dee7;
+  --users-surface: #f4f6f9;
+  margin: -1.5rem;
+  min-height: calc(100vh - 4.5rem);
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  color: var(--users-ink);
+  background: var(--users-surface);
+}
+
+.users-header,
+.summary-grid,
+.filters,
+.users-list,
+app-ui-state {
+  display: block;
+  width: min(100%, 74rem);
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.users-header h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+}
+
+.users-header p:last-child {
+  max-width: 48rem;
+  margin: 0.5rem 0 0;
+  color: var(--users-muted);
+}
+
+.eyebrow {
+  margin: 0 0 0.35rem;
+  color: #315b83;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.15rem;
+  background: #fff;
+  border: 1px solid var(--users-line);
+  border-top: 4px solid #778291;
+  border-radius: 0.65rem;
+}
+
+.summary-card strong {
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.summary-card span {
+  margin-top: 0.4rem;
+  color: var(--users-muted);
+  font-size: 0.85rem;
+}
+
+.summary-card.pending {
+  border-top-color: #c38a00;
+}
+
+.summary-card.approved {
+  border-top-color: #268148;
+}
+
+.summary-card.admins {
+  border-top-color: #5d4fa3;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: minmax(16rem, 2fr) repeat(2, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.users-list {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 0.25rem;
+}
+
+.user-row {
+  display: grid;
+  grid-template-columns: minmax(15rem, 1.2fr) minmax(9rem, 0.55fr) minmax(22rem, 1.3fr);
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.15rem;
+  border-radius: 0.8rem;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 0.85rem;
+}
+
+.identity img {
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+  border: 1px solid var(--users-line);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.identity h2,
+.identity p,
+.identity small {
+  overflow-wrap: anywhere;
+}
+
+.identity h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.identity p {
+  margin: 0.2rem 0;
+  color: var(--users-muted);
+  font-size: 0.9rem;
+}
+
+.identity small {
+  color: var(--users-muted);
+  font-size: 0.7rem;
+}
+
+.name-line,
+.current-state,
+.management,
+.management-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.self-badge,
+.role-badge,
+.status-badge {
+  display: inline-flex;
+  width: fit-content;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.self-badge {
+  color: #3f347b;
+  background: #ebe7ff;
+}
+
+.current-state {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.role-badge {
+  color: #334b63;
+  background: #e6edf4;
+}
+
+.status-badge {
+  color: #725000;
+  background: #fff1bf;
+}
+
+.status-badge[data-status='approved'] {
+  color: #176531;
+  background: #dff3e5;
+}
+
+.status-badge[data-status='rejected'] {
+  color: #941f2c;
+  background: #f9dde1;
+}
+
+.status-badge[data-status='disabled'] {
+  color: #464d55;
+  background: #e4e6e8;
+}
+
+.management {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.management-group mat-form-field {
+  flex: 1 1 11rem;
+}
+
+.management-group button {
+  flex: 0 0 8.5rem;
+  min-height: 3.5rem;
+}
+
+.management > mat-spinner {
+  align-self: center;
+}
+
+.own-account-notice {
+  margin: 0;
+  padding: 0.8rem;
+  color: var(--users-muted);
+  background: var(--users-surface);
+  border: 1px solid var(--users-line);
+  border-radius: 0.5rem;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 68rem) {
+  .user-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .management,
+  .own-account-notice {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 48rem) {
+  .users-page {
+    margin: -1.5rem;
+    padding: 1rem;
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filters,
+  .user-row {
+    grid-template-columns: 1fr;
+  }
+
+  .current-state {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .management,
+  .own-account-notice {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 34rem) {
+  .management-group {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .management-group button {
+    flex-basis: auto;
+    width: 100%;
+  }
+}

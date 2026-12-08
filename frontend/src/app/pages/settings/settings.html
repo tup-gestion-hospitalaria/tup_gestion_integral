@@ -1,22 +1,21 @@
 <div class="settings-container">
   <mat-card class="user-card" *ngIf="authService.user as user; else notLogged">
-    <img
-      class="profile-img"
-      [src]="user.photoURL ? user.photoURL : '/foto-perfil.png'"
-      [alt]="
-        user.displayName
-          ? ('SETTINGS.PROFILE_ALT' | translate: { name: user.displayName })
-          : ('SETTINGS.PROFILE_ALT_FALLBACK' | translate)
-      "
-      width="96"
-      height="96"
-      decoding="async"
-      referrerpolicy="no-referrer"
-    />
-
-    <h2>{{ user.displayName || ('COMMON.UNNAMED_USER' | translate) }}</h2>
-
-    <p class="user-email">{{ user.email || ('COMMON.EMAIL_UNAVAILABLE' | translate) }}</p>
+    <div class="profile-heading">
+      <img
+        class="profile-img"
+        [src]="profilePhoto"
+        [alt]="'SETTINGS.PROFILE_ALT' | translate: { name: profileName }"
+        width="112"
+        height="112"
+        decoding="async"
+        referrerpolicy="no-referrer"
+      />
+      <div>
+        <p class="eyebrow">{{ 'SETTINGS.PROFILE_EYEBROW' | translate }}</p>
+        <h1>{{ profileName }}</h1>
+        <p class="user-email">{{ user.email || ('COMMON.EMAIL_UNAVAILABLE' | translate) }}</p>
+      </div>
+    </div>
 
     <div class="account-summary">
       <div class="summary-row">
@@ -25,7 +24,6 @@
           {{ accountStatusLabel }}
         </span>
       </div>
-
       <div class="summary-row">
         <span class="summary-label">{{ 'SETTINGS.ROLE_LABEL' | translate }}</span>
         <strong>{{ accountRoleLabel }}</strong>
@@ -36,15 +34,70 @@
       <p>{{ notice.textKey | translate }}</p>
     </div>
 
-    <button mat-raised-button color="warn" type="button" (click)="logout()">
-      {{ 'SETTINGS.LOGOUT' | translate }}
-    </button>
+    <form class="profile-form" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
+      <div class="form-heading">
+        <h2>{{ 'SETTINGS.PROFILE_EDIT_TITLE' | translate }}</h2>
+        <p>{{ 'SETTINGS.PROFILE_EDIT_DESCRIPTION' | translate }}</p>
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'SETTINGS.DISPLAY_NAME' | translate }}</mat-label>
+        <input
+          id="displayName"
+          matInput
+          formControlName="displayName"
+          autocomplete="name"
+          maxlength="120"
+          required
+        />
+        <mat-error *ngIf="profileForm.controls.displayName.hasError('required')">
+          {{ 'SETTINGS.NAME_REQUIRED' | translate }}
+        </mat-error>
+        <mat-error
+          *ngIf="
+            profileForm.controls.displayName.hasError('minlength') ||
+            profileForm.controls.displayName.hasError('maxlength')
+          "
+        >
+          {{ 'SETTINGS.NAME_INVALID' | translate }}
+        </mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'SETTINGS.PHOTO_URL' | translate }}</mat-label>
+        <input
+          id="photoUrl"
+          matInput
+          formControlName="photoUrl"
+          inputmode="url"
+          autocomplete="url"
+          maxlength="2048"
+        />
+        <mat-hint>{{ 'SETTINGS.PHOTO_URL_HINT' | translate }}</mat-hint>
+        <mat-error *ngIf="profileForm.controls.photoUrl.invalid">
+          {{ 'SETTINGS.PHOTO_URL_INVALID' | translate }}
+        </mat-error>
+      </mat-form-field>
+
+      <p class="form-error" *ngIf="saveError" role="alert">{{ saveError | translate }}</p>
+
+      <div class="profile-actions">
+        <button mat-flat-button color="primary" type="submit" [disabled]="isSaving">
+          <mat-spinner *ngIf="isSaving" diameter="20" aria-hidden="true"></mat-spinner>
+          <span>{{
+            (isSaving ? 'SETTINGS.SAVING_PROFILE' : 'SETTINGS.SAVE_PROFILE') | translate
+          }}</span>
+        </button>
+        <button mat-stroked-button color="warn" type="button" (click)="logout()">
+          {{ 'SETTINGS.LOGOUT' | translate }}
+        </button>
+      </div>
+    </form>
   </mat-card>
 
   <ng-template #notLogged>
-    <mat-card class="user-card">
-      <h2>{{ 'SETTINGS.NO_SESSION' | translate }}</h2>
-
+    <mat-card class="user-card empty-session">
+      <h1>{{ 'SETTINGS.NO_SESSION' | translate }}</h1>
       <button mat-raised-button color="primary" type="button" routerLink="/login">
         {{ 'SETTINGS.GO_TO_LOGIN' | translate }}
       </button>
@@ -52,14 +105,13 @@
   </ng-template>
 
   <mat-card class="app-info">
-    <img src="/logo-proyect.png" alt="{{ 'APP.TITLE' | translate }}" class="logo" />
-
-    <h3>{{ 'APP.TITLE' | translate }}</h3>
-
-    <p>{{ 'APP.VERSION' | translate }} {{ version }}</p>
-
-    <small class="user-agent" aria-label="{{ 'SETTINGS.USER_AGENT_LABEL' | translate }}">
-      {{ userAgent }}
-    </small>
+    <img src="/logo-proyect.png" alt="" aria-hidden="true" class="logo" />
+    <div>
+      <h2>{{ 'APP.TITLE' | translate }}</h2>
+      <p>{{ 'APP.VERSION' | translate }} {{ version }}</p>
+      <small class="user-agent" [attr.aria-label]="'SETTINGS.USER_AGENT_LABEL' | translate">{{
+        userAgent
+      }}</small>
+    </div>
   </mat-card>
 </div>

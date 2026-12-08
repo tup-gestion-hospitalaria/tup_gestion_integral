@@ -1,6 +1,6 @@
 import { routes } from './app.routes';
 
-describe('rutas de GI-11', () => {
+describe('rutas principales', () => {
   it('expone rutas recargables para paciente, alta y detalle de derivación', () => {
     const protectedShell = routes.find((route) => Array.isArray(route.children));
     const paths = protectedShell?.children?.map((route) => route.path);
@@ -8,5 +8,13 @@ describe('rutas de GI-11', () => {
     expect(paths).toContain('pacientes/:id');
     expect(paths).toContain('pacientes/:id/derivar');
     expect(paths).toContain('derivaciones/:id');
+  });
+
+  it('protege la gestión visual de usuarios con el guard de administrador', () => {
+    const protectedShell = routes.find((route) => Array.isArray(route.children));
+    const usersRoute = protectedShell?.children?.find((route) => route.path === 'usuarios');
+
+    expect(usersRoute).toBeDefined();
+    expect(usersRoute?.canActivate).toHaveLength(1);
   });
 });
