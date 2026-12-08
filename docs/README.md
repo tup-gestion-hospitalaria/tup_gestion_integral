@@ -5,6 +5,7 @@
 - [Contrato OpenAPI (`/api/v1`)](openapi.v1.yaml)
 - [Comandos de desarrollo y pruebas](DESARROLLO-Y-PRUEBAS.md)
 - [Despliegue, rollback y troubleshooting](DESPLIEGUE-Y-TROUBLESHOOTING.md)
+- [GI-19 — Runbook de despliegue reproducible](GI-19-runbook.md)
 - [Backup y restauración](BACKUP-Y-RESTAURACION.md)
 - [GI-12 — Matriz de permisos y emuladores](GI-12-matriz-permisos-emuladores.md)
 - [GI-14 — Seguridad API, errores y logs](GI-14-seguridad-api-errores-logs.md)

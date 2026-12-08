@@ -4,14 +4,16 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=24.14.1 <25",
+    "npm": ">=11.11.0 <12"
   },
+  "packageManager": "npm@11.11.0",
   "scripts": {
     "dev": "node --watch src/server.js",
     "dev:windows": "node --use-system-ca --watch src/server.js",
     "start": "node src/server.js",
     "start:windows": "node --use-system-ca src/server.js",
-    "test": "node --test test/api.test.js test/users.test.js test/healthsites-service.test.js test/firestore-patient-store.test.js test/referrals.test.js test/security-hardening.test.js",
+    "test": "node --test test/api.test.js test/users.test.js test/healthsites-service.test.js test/firestore-patient-store.test.js test/referrals.test.js test/security-hardening.test.js test/deploy-metadata.test.js test/deploy-smoke.test.js",
     "test:integration": "node --test --test-concurrency=1 test/integration/firebase-emulators.test.js test/integration/permissions-emulator.test.js test/integration/referrals-emulator.test.js test/integration/referrals-persistence.test.js",
     "test:emulators": "firebase emulators:exec --config ../firebase.json --project demo-tup-gestion-integral --only auth,firestore \"npm run test:integration\"",
     "test:e2e": "firebase emulators:exec --config ../firebase.json --project demo-tup-gestion-integral --only auth,firestore \"node --test --test-concurrency=1 test/e2e/critical-journey.test.js\"",
@@ -23,6 +25,7 @@
     "lint": "eslint .",
     "build": "node scripts/check-syntax.mjs",
     "smoke": "node scripts/smoke-health.mjs",
+    "smoke:deploy": "node scripts/smoke-deploy.mjs",
     "role:set": "node scripts/set-user-role.js"
   },
   "dependencies": {

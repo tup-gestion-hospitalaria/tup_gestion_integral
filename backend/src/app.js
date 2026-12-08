@@ -31,6 +31,7 @@ import { securityHeaders } from './middleware/security-headers.js';
 import { createRateLimiter } from './middleware/rate-limiter.js';
 import { requestId } from './middleware/request-id.js';
 import { createLogger, requestLogger } from './middleware/logger.js';
+import { getDeployMetadata } from './deploy-metadata.js';
 
 export function createApp(store = new PatientStore(), options = {}) {
   const app = express();
@@ -145,10 +146,28 @@ export function createApp(store = new PatientStore(), options = {}) {
     });
   app.use(corsMiddleware);
 
-  // Render consulta este endpoint para decidir si la instancia está disponible.
-  // Conserva seguridad, CORS, request ID y logging sin consumir cuota de API.
-  app.get('/health', (_request, response) => {
-    response.json({ status: 'ok' });
+  const readinessCheck =
+    options.readinessCheck ?? (async () => true);
+  const deploy = options.deployMetadata ?? getDeployMetadata();
+
+  const sendLiveness = (_request, response) => {
+    response.json({ status: 'ok', deploy });
+  };
+
+  // Antes del rate limiter (GI-14): liveness + readiness sin consumir cuota.
+  app.get('/live', sendLiveness);
+  app.get('/health', sendLiveness);
+  app.get('/ready', async (_request, response) => {
+    try {
+      const ready = await readinessCheck();
+      if (ready) {
+        response.json({ status: 'ok', deploy });
+        return;
+      }
+      response.status(503).json({ status: 'unavailable', deploy });
+    } catch {
+      response.status(503).json({ status: 'unavailable', deploy });
+    }
   });
 
   if (options.rateLimiter !== false) {

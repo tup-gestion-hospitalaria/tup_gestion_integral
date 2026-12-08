@@ -218,7 +218,7 @@ users/{uid} 1 --- N auditLogs/{auditLogId} mediante actorId
 
 - URL base local: `http://localhost:3000/api/v1`.
 - Toda ruta bajo `/api/v1` requiere `Authorization: Bearer <firebase-id-token>`.
-- `GET /health` es público y no se versiona porque verifica infraestructura.
+- `GET /health`, `GET /live` (liveness) y `GET /ready` (readiness de Firestore) son públicos y no se versionan porque verifican infraestructura. Render usa `/ready` como `healthCheckPath`.
 - Los cuerpos usan `Content-Type: application/json`.
 - Un error devuelve `{ "message": "Descripción legible" }`.
 - Códigos generales: `400` datos inválidos, `401` sin autenticación, `403` sin permiso, `404` inexistente, `409` transición o estado incompatible y `500` error interno.
@@ -227,7 +227,9 @@ users/{uid} 1 --- N auditLogs/{auditLogId} mediante actorId
 
 | Método | Ruta | Permiso | Resultado |
 | --- | --- | --- | --- |
-| GET | `/health` | Público | Estado del servicio |
+| GET | `/health` | Público | Liveness (alias de `/live`) |
+| GET | `/live` | Público | Proceso en ejecución |
+| GET | `/ready` | Público | Firestore alcanzable (`503` si no) |
 | GET | `/api/v1/users/me` | Autenticado | Perfil propio |
 | PATCH | `/api/v1/users/me` | Autenticado | Actualizar nombre o foto propios |
 | GET | `/api/v1/users` | `admin` | Listar usuarios |
