@@ -62,7 +62,9 @@ jobs:
           SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
           SMOKE_MAX_ATTEMPTS: "40"
           SMOKE_RETRY_DELAY_MS: "15000"
-        run: npm run smoke:deploy 2>&1 | tee deploy-smoke.log
+        run: |
+          set -o pipefail
+          npm run smoke:deploy 2>&1 | tee deploy-smoke.log
 
       - name: Upload evidence
         if: always()

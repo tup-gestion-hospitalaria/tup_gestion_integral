@@ -105,7 +105,9 @@ jobs:
           WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
           EXPECTED_COMMIT_SHA: ${{ env.DEPLOY_SHA }}
           EXPECTED_APP_ENV: ${{ env.DEPLOY_ENV }}
-        run: npm run smoke:hosting 2>&1 | tee hosting-smoke.log
+        run: |
+          set -o pipefail
+          npm run smoke:hosting 2>&1 | tee hosting-smoke.log
 
       - name: Upload evidence
         if: always()

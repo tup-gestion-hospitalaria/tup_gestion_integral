@@ -83,6 +83,7 @@ test('los workflows pre-merge despliegan 19-deploy sólo en staging', async () =
     assert.match(workflow, /DEPLOY_SHA: \$\{\{ github\.sha \}\}/);
     assert.match(workflow, /DEPLOY_ENV: \$\{\{ github\.ref_name == 'main'/);
     assert.doesNotMatch(workflow, /pull_request_target:/);
+    assert.match(workflow, /set -o pipefail\s+npm run smoke:/);
   }
 
   assert.match(hostingWorkflow, /google-github-actions\/auth@v3/);
