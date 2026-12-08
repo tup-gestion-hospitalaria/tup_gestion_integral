@@ -85,5 +85,17 @@
         </mat-card-content>
       </mat-card>
     </div>
+
+    <div class="pagination-bar" *ngIf="totalPages > 0">
+      <button mat-button type="button" (click)="goToPreviousPage()" [disabled]="page <= 1">
+        {{ 'PROFESSIONALS.PREVIOUS_PAGE' | translate }}
+      </button>
+      <span>
+        {{ 'PROFESSIONALS.PAGE_SUMMARY' | translate: { page, totalPages, total } }}
+      </span>
+      <button mat-button type="button" (click)="goToNextPage()" [disabled]="page >= totalPages">
+        {{ 'PROFESSIONALS.NEXT_PAGE' | translate }}
+      </button>
+    </div>
   </app-ui-state>
 </section>

@@ -7,6 +7,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { forkJoin } from 'rxjs';
 
 import { httpErrorMessageKey } from '../../core/http-error-message';
 import { Institution } from '../../models/institution';
@@ -66,6 +67,9 @@ export class ProfessionalFormPage implements OnInit {
 
   ngOnInit(): void {
     this.mode = this.route.snapshot.data['mode'] as FormMode;
+    if (this.mode === 'edit') {
+      this.professionalId = this.route.snapshot.paramMap.get('id') ?? '';
+    }
 
     this.specialtyService.listSpecialties(true).subscribe({
       next: (specialties) => {
@@ -73,9 +77,34 @@ export class ProfessionalFormPage implements OnInit {
       },
     });
 
-    this.userService.listUsers().subscribe({
-      next: (users) => {
-        this.linkableUsers = users.filter((user) => !user.institutionId || user.active);
+    forkJoin({
+      me: this.userService.getMe(),
+      users: this.userService.listUsers(),
+      professionals: this.professionalService.getProfessionals({ page: 1, limit: 50 }),
+    }).subscribe({
+      next: ({ me, users, professionals }) => {
+        const institutionId = me.institutionId ?? null;
+        const linkedUserIds = new Set(
+          professionals.items
+            .filter((item) => item.id !== this.professionalId && item.userId)
+            .map((item) => item.userId as string),
+        );
+
+        this.linkableUsers = users.filter((user) => {
+          if (user.status !== 'approved' || !user.active) {
+            return false;
+          }
+
+          if (institutionId && user.institutionId && user.institutionId !== institutionId) {
+            return false;
+          }
+
+          if (linkedUserIds.has(user.uid)) {
+            return false;
+          }
+
+          return true;
+        });
       },
       error: () => {
         this.linkableUsers = [];
@@ -89,7 +118,6 @@ export class ProfessionalFormPage implements OnInit {
     });
 
     if (this.mode === 'edit') {
-      this.professionalId = this.route.snapshot.paramMap.get('id') ?? '';
       this.loadProfessional();
     }
   }

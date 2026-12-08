@@ -66,6 +66,20 @@ const users = [
     updatedAt: '2024-01-01T00:00:00.000Z',
     createdBy: 'system',
     updatedBy: 'system'
+  },
+  {
+    uid: 'user-b',
+    email: 'user-b@example.com',
+    displayName: 'User B',
+    photoUrl: null,
+    role: 'user',
+    status: 'approved',
+    active: true,
+    institutionId: 'inst-b',
+    createdAt: '2024-01-01T00:00:00.000Z',
+    updatedAt: '2024-01-01T00:00:00.000Z',
+    createdBy: 'system',
+    updatedBy: 'system'
   }
 ];
 
@@ -99,7 +113,8 @@ const decodedTokens = {
   'admin-a-token': { uid: 'admin-a', email: 'admin-a@example.com', role: 'admin' },
   'admin-b-token': { uid: 'admin-b', email: 'admin-b@example.com', role: 'admin' },
   'admin-new-token': { uid: 'admin-new', email: 'admin-new@example.com', role: 'admin' },
-  'user-a-token': { uid: 'user-a', email: 'user-a@example.com', role: 'user' }
+  'user-a-token': { uid: 'user-a', email: 'user-a@example.com', role: 'user' },
+  'user-b-token': { uid: 'user-b', email: 'user-b@example.com', role: 'user' }
 };
 
 async function verifyIdToken(token) {
@@ -266,4 +281,243 @@ test('el cambio de horario institucional incompatible responde 409', async () =>
   });
 
   assert.equal(patchResponse.status, 409);
+});
+
+test('rechaza franjas solapadas del mismo profesional', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/professionals`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      firstName: 'Carla',
+      lastName: 'Solape',
+      licenseNumber: 'MAT-OVERLAP',
+      email: 'carla@example.com',
+      phone: '',
+      specialtyIds: [],
+      userId: null,
+      availability: [
+        { dayOfWeek: 2, startTime: '09:00', endTime: '12:00' },
+        { dayOfWeek: 2, startTime: '11:00', endTime: '13:00' }
+      ]
+    })
+  });
+
+  assert.equal(response.status, 400);
+});
+
+test('permite franjas contiguas del mismo profesional', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/professionals`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      firstName: 'Diego',
+      lastName: 'Contiguo',
+      licenseNumber: 'MAT-TOUCH',
+      email: 'diego@example.com',
+      phone: '',
+      specialtyIds: [],
+      userId: null,
+      availability: [
+        { dayOfWeek: 2, startTime: '09:00', endTime: '12:00' },
+        { dayOfWeek: 2, startTime: '12:00', endTime: '15:00' }
+      ]
+    })
+  });
+
+  assert.equal(response.status, 201);
+});
+
+test('rechaza matrícula duplicada en la misma institución', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/professionals`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      firstName: 'Otro',
+      lastName: 'Duplicado',
+      licenseNumber: 'MAT-1',
+      email: 'dup@example.com',
+      phone: '',
+      specialtyIds: [],
+      userId: null,
+      availability: []
+    })
+  });
+
+  assert.equal(response.status, 409);
+});
+
+test('rechaza especialidad de otra institución', async () => {
+  const foreignSpecialty = await fetch(`${baseUrl}/api/v1/specialties`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-b-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ name: 'Oftalmología B' })
+  });
+  assert.equal(foreignSpecialty.status, 201);
+  const { id: foreignId } = await foreignSpecialty.json();
+
+  const response = await fetch(`${baseUrl}/api/v1/professionals`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      firstName: 'Elena',
+      lastName: 'Foránea',
+      licenseNumber: 'MAT-FOREIGN-SPEC',
+      email: 'elena@example.com',
+      phone: '',
+      specialtyIds: [foreignId],
+      userId: null,
+      availability: []
+    })
+  });
+
+  assert.equal(response.status, 400);
+});
+
+test('rechaza especialidad inactiva de la institución', async () => {
+  const specialtyResponse = await fetch(`${baseUrl}/api/v1/specialties`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ name: 'Inactiva Test' })
+  });
+  assert.equal(specialtyResponse.status, 201);
+  const specialty = await specialtyResponse.json();
+
+  const deactivate = await fetch(`${baseUrl}/api/v1/specialties/${specialty.id}`, {
+    method: 'DELETE',
+    headers: authHeaders('admin-a-token')
+  });
+  assert.equal(deactivate.status, 200);
+
+  const response = await fetch(`${baseUrl}/api/v1/professionals`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      firstName: 'Fede',
+      lastName: 'Inactiva',
+      licenseNumber: 'MAT-INACTIVE-SPEC',
+      email: 'fede@example.com',
+      phone: '',
+      specialtyIds: [specialty.id],
+      userId: null,
+      availability: []
+    })
+  });
+
+  assert.equal(response.status, 400);
+});
+
+test('rechaza vincular un usuario ya asociado a otro profesional', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/professionals`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      firstName: 'Duplicado',
+      lastName: 'Usuario',
+      licenseNumber: 'MAT-DUP-USER',
+      email: 'dupuser@example.com',
+      phone: '',
+      specialtyIds: [],
+      userId: 'user-a',
+      availability: []
+    })
+  });
+
+  assert.equal(response.status, 409);
+});
+
+test('rechaza vincular usuario de otra institución', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/professionals`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      firstName: 'Foráneo',
+      lastName: 'Usuario',
+      licenseNumber: 'MAT-FOREIGN-USER',
+      email: 'foreignuser@example.com',
+      phone: '',
+      specialtyIds: [],
+      userId: 'user-b',
+      availability: []
+    })
+  });
+
+  assert.equal(response.status, 400);
+});
+
+test('el usuario sin rol admin no puede modificar profesionales', async () => {
+  const listResponse = await fetch(`${baseUrl}/api/v1/professionals`, {
+    headers: authHeaders('admin-a-token')
+  });
+  const page = await listResponse.json();
+  const professionalId = page.items[0].id;
+
+  const patchResponse = await fetch(`${baseUrl}/api/v1/professionals/${professionalId}`, {
+    method: 'PATCH',
+    headers: {
+      ...authHeaders('user-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ phone: '123456' })
+  });
+
+  assert.equal(patchResponse.status, 403);
+});
+
+test('solo admin puede reemplazar disponibilidad horaria', async () => {
+  const listResponse = await fetch(`${baseUrl}/api/v1/professionals`, {
+    headers: authHeaders('admin-a-token')
+  });
+  const page = await listResponse.json();
+  const professionalId = page.items[0].id;
+
+  const forbidden = await fetch(`${baseUrl}/api/v1/professionals/${professionalId}/availability`, {
+    method: 'PUT',
+    headers: {
+      ...authHeaders('user-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      availability: [{ dayOfWeek: 1, startTime: '10:00', endTime: '11:00' }]
+    })
+  });
+  assert.equal(forbidden.status, 403);
+
+  const allowed = await fetch(`${baseUrl}/api/v1/professionals/${professionalId}/availability`, {
+    method: 'PUT',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      availability: [{ dayOfWeek: 1, startTime: '10:00', endTime: '11:00' }]
+    })
+  });
+  assert.equal(allowed.status, 200);
 });

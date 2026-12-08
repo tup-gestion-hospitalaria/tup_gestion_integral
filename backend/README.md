@@ -86,6 +86,15 @@ npm run dev:windows
 | GET | `/health` | Liveness (alias de `/live`) |
 | GET | `/live` | Liveness del proceso |
 | GET | `/ready` | Readiness (Firestore; usa Render `healthCheckPath`) |
+| GET | `/api/v1/institutions/me` | Institución del usuario (aprobado con `institutionId`) |
+| PATCH | `/api/v1/institutions/me` | Actualizar nombre y horario de apertura (`admin`) |
+| GET | `/api/v1/specialties` | Listar especialidades de la institución |
+| POST | `/api/v1/specialties` | Crear especialidad (`admin`) |
+| GET/PUT/PATCH/DELETE | `/api/v1/specialties/:id` | Consultar, reemplazar, modificar o desactivar (`admin` escribe) |
+| GET | `/api/v1/professionals` | Listar profesionales (`q`, `specialtyId`, `active`, `page`, `limit`) |
+| POST | `/api/v1/professionals` | Crear profesional (`admin`) |
+| GET/PUT/PATCH/DELETE | `/api/v1/professionals/:id` | Consultar, reemplazar, modificar o desactivar (`admin` escribe) |
+| PUT | `/api/v1/professionals/:id/availability` | Reemplazar disponibilidad horaria (`admin`) |
 
 Ejemplos completos para probar cada operación:
 

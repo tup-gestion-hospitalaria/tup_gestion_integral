@@ -7,14 +7,16 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { httpErrorMessageKey } from '../../core/http-error-message';
 import { Professional } from '../../models/professional';
 import { Specialty } from '../../models/specialty';
+import { AuthService } from '../../services/auth.service';
 import { ProfessionalService } from '../../services/professional.service';
 import { SpecialtyService } from '../../services/specialty.service';
 import { UserService } from '../../services/user.service';
+import { AppToastService } from '../../shared/app-toast.service';
 import { UiState } from '../../shared/ui-state';
 
 @Component({
@@ -37,7 +39,10 @@ export class Professionals implements OnInit, OnDestroy {
   private readonly professionalService = inject(ProfessionalService);
   private readonly specialtyService = inject(SpecialtyService);
   private readonly userService = inject(UserService);
+  private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
+  private readonly translate = inject(TranslateService);
 
   professionals: Professional[] = [];
   specialties: Specialty[] = [];
@@ -58,9 +63,10 @@ export class Professionals implements OnInit, OnDestroy {
   private searchDebounceId: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
+    this.isAdmin = this.authService.isAdmin();
     this.userService.getMe().subscribe({
-      next: (profile) => {
-        this.isAdmin = profile.role === 'admin';
+      next: () => {
+        this.isAdmin = this.authService.isAdmin();
       },
     });
 
@@ -106,6 +112,20 @@ export class Professionals implements OnInit, OnDestroy {
     this.loadProfessionals();
   }
 
+  goToPreviousPage(): void {
+    if (this.page > 1) {
+      this.page -= 1;
+      this.loadProfessionals();
+    }
+  }
+
+  goToNextPage(): void {
+    if (this.page < this.totalPages) {
+      this.page += 1;
+      this.loadProfessionals();
+    }
+  }
+
   createProfessional(): void {
     this.router.navigate(['/profesionales/nuevo']);
   }
@@ -125,6 +145,9 @@ export class Professionals implements OnInit, OnDestroy {
         this.specialties = [...this.specialties, specialty];
         this.newSpecialtyName = '';
       },
+      error: () => {
+        this.toast.show(this.translate.instant('PROFESSIONALS.SPECIALTY_SAVE_ERROR'), 'err');
+      },
     });
   }
 
@@ -138,6 +161,9 @@ export class Professionals implements OnInit, OnDestroy {
         this.specialties = this.specialties.map((item) =>
           item.id === updated.id ? updated : item,
         );
+      },
+      error: () => {
+        this.toast.show(this.translate.instant('PROFESSIONALS.SPECIALTY_DEACTIVATE_ERROR'), 'err');
       },
     });
   }

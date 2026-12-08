@@ -253,15 +253,31 @@ paths:
       responses:
         '200':
           description: Institución encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Institution'
+        '403':
+          description: Sin institución asignada (NO_INSTITUTION)
         '404':
-          description: Sin institución asignada
+          description: Institución no encontrada
     patch:
       summary: Actualizar nombre u horario de apertura de la institución (solo admin)
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstitutionPatch'
       responses:
         '200':
           description: Institución actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Institution'
         '409':
           description: Horario incompatible con profesionales existentes
   /api/v1/specialties:
@@ -269,16 +285,40 @@ paths:
       summary: Listar especialidades de la institución del usuario
       security:
         - bearerAuth: []
+      parameters:
+        - name: active
+          in: query
+          schema:
+            type: string
+            enum: ['true', 'false']
       responses:
         '200':
           description: Lista de especialidades
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Specialty'
+        '403':
+          description: Sin institución asignada
     post:
       summary: Crear especialidad (solo admin)
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpecialtyWrite'
       responses:
         '201':
           description: Especialidad creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Specialty'
   /api/v1/specialties/{id}:
     get:
       summary: Obtener especialidad por id
@@ -293,6 +333,10 @@ paths:
       responses:
         '200':
           description: Especialidad encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Specialty'
         '404':
           description: No encontrada en la institución
     put:
@@ -305,9 +349,19 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpecialtyWrite'
       responses:
         '200':
           description: Especialidad actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Specialty'
     patch:
       summary: Modificar especialidad (solo admin)
       security:
@@ -318,9 +372,24 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                active:
+                  type: boolean
       responses:
         '200':
           description: Especialidad actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Specialty'
     delete:
       summary: Desactivar especialidad (solo admin)
       security:
@@ -339,16 +408,67 @@ paths:
       summary: Listar profesionales de la institución
       security:
         - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: specialtyId
+          in: query
+          schema:
+            type: string
+        - name: active
+          in: query
+          schema:
+            type: string
+            enum: ['true', 'false']
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [lastName, firstName, licenseNumber, email, createdAt]
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
       responses:
         '200':
           description: Lista paginada de profesionales
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalPage'
+        '403':
+          description: Sin institución asignada
     post:
       summary: Crear profesional (solo admin)
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfessionalWrite'
       responses:
         '201':
           description: Profesional creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professional'
   /api/v1/professionals/{id}:
     get:
       summary: Obtener profesional por id
@@ -363,6 +483,10 @@ paths:
       responses:
         '200':
           description: Profesional encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professional'
         '404':
           description: No encontrado en la institución
     put:
@@ -375,9 +499,19 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfessionalWrite'
       responses:
         '200':
           description: Profesional actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professional'
     patch:
       summary: Modificar profesional (solo admin)
       security:
@@ -388,9 +522,20 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
       responses:
         '200':
           description: Profesional actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professional'
     delete:
       summary: Desactivar profesional (solo admin)
       security:
@@ -415,12 +560,175 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfessionalAvailability'
       responses:
         '200':
           description: Disponibilidad actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professional'
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  schemas:
+    ScheduleSlot:
+      type: object
+      required: [dayOfWeek, startTime, endTime]
+      properties:
+        dayOfWeek:
+          type: integer
+          minimum: 1
+          maximum: 7
+        startTime:
+          type: string
+          pattern: '^\\d{2}:\\d{2}$'
+        endTime:
+          type: string
+          pattern: '^\\d{2}:\\d{2}$'
+    Institution:
+      type: object
+      required: [id, name, active, openingHours]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        active:
+          type: boolean
+        openingHours:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlot'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    InstitutionPatch:
+      type: object
+      properties:
+        name:
+          type: string
+        openingHours:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlot'
+    Specialty:
+      type: object
+      required: [id, institutionId, name, active]
+      properties:
+        id:
+          type: string
+        institutionId:
+          type: string
+        name:
+          type: string
+        active:
+          type: boolean
+    SpecialtyWrite:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    Professional:
+      type: object
+      required:
+        - id
+        - institutionId
+        - firstName
+        - lastName
+        - licenseNumber
+        - email
+        - specialtyIds
+        - availability
+        - active
+      properties:
+        id:
+          type: string
+        institutionId:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        licenseNumber:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        specialtyIds:
+          type: array
+          items:
+            type: string
+        userId:
+          type: string
+          nullable: true
+        availability:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlot'
+        active:
+          type: boolean
+    ProfessionalWrite:
+      type: object
+      required: [firstName, lastName, licenseNumber, email]
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        licenseNumber:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        specialtyIds:
+          type: array
+          items:
+            type: string
+        userId:
+          type: string
+          nullable: true
+        availability:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlot'
+        active:
+          type: boolean
+    ProfessionalAvailability:
+      type: object
+      required: [availability]
+      properties:
+        availability:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlot'
+    ProfessionalPage:
+      type: object
+      required: [items, page, limit, total, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Professional'
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
