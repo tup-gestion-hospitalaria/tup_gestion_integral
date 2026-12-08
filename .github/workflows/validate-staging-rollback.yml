@@ -1,6 +1,11 @@
 name: Validate staging rollback
 
 on:
+  push:
+    branches:
+      - 19-deploy
+    paths:
+      - "docs/evidence/GI-19-rollback-request.json"
   workflow_dispatch:
     inputs:
       component:
@@ -20,8 +25,41 @@ permissions:
   contents: read
 
 jobs:
+  prepare:
+    name: Validate rollback request
+    runs-on: ubuntu-latest
+    outputs:
+      component: ${{ steps.request.outputs.component }}
+      expected_commit_sha: ${{ steps.request.outputs.expected_commit_sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate versioned or manual request
+        id: request
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_COMPONENT: ${{ inputs.component }}
+          DISPATCH_EXPECTED_COMMIT_SHA: ${{ inputs.expected_commit_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            component="$DISPATCH_COMPONENT"
+            expected_commit_sha="$DISPATCH_EXPECTED_COMMIT_SHA"
+          else
+            component="$(node --print "require('./docs/evidence/GI-19-rollback-request.json').component")"
+            expected_commit_sha="$(node --print "require('./docs/evidence/GI-19-rollback-request.json').expectedCommitSha")"
+          fi
+
+          [[ "$component" =~ ^(render|hosting|both)$ ]] || { echo "component must be render, hosting or both"; exit 1; }
+          [[ "$expected_commit_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "expectedCommitSha must be a full lowercase SHA"; exit 1; }
+
+          echo "component=$component" >> "$GITHUB_OUTPUT"
+          echo "expected_commit_sha=$expected_commit_sha" >> "$GITHUB_OUTPUT"
+
   render:
-    if: inputs.component == 'render' || inputs.component == 'both'
+    needs: prepare
+    if: needs.prepare.outputs.component == 'render' || needs.prepare.outputs.component == 'both'
     name: Validate rolled-back Render SHA
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -39,7 +77,7 @@ jobs:
       - name: Validate rollback input and configuration
         shell: bash
         env:
-          EXPECTED_COMMIT_SHA: ${{ inputs.expected_commit_sha }}
+          EXPECTED_COMMIT_SHA: ${{ needs.prepare.outputs.expected_commit_sha }}
           API_BASE_URL: ${{ vars.API_BASE_URL }}
           FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
           SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
@@ -55,7 +93,7 @@ jobs:
       - name: Validate exact rollback SHA and Healthsites
         env:
           BASE_URL: ${{ vars.API_BASE_URL }}
-          EXPECTED_COMMIT_SHA: ${{ inputs.expected_commit_sha }}
+          EXPECTED_COMMIT_SHA: ${{ needs.prepare.outputs.expected_commit_sha }}
           EXPECTED_APP_ENV: staging
           SMOKE_HEALTHSITES: "true"
           FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
@@ -71,12 +109,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rollback-render-${{ inputs.expected_commit_sha }}
+          name: rollback-render-${{ needs.prepare.outputs.expected_commit_sha }}
           path: backend/rollback-render-smoke.log
           if-no-files-found: warn
 
   hosting:
-    if: inputs.component == 'hosting' || inputs.component == 'both'
+    needs: prepare
+    if: needs.prepare.outputs.component == 'hosting' || needs.prepare.outputs.component == 'both'
     name: Validate rolled-back Hosting SHA
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -94,7 +133,7 @@ jobs:
       - name: Validate rollback input and configuration
         shell: bash
         env:
-          EXPECTED_COMMIT_SHA: ${{ inputs.expected_commit_sha }}
+          EXPECTED_COMMIT_SHA: ${{ needs.prepare.outputs.expected_commit_sha }}
           WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
           FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
           SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
@@ -110,7 +149,7 @@ jobs:
       - name: Validate exact rollback SHA and Firebase login
         env:
           WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
-          EXPECTED_COMMIT_SHA: ${{ inputs.expected_commit_sha }}
+          EXPECTED_COMMIT_SHA: ${{ needs.prepare.outputs.expected_commit_sha }}
           EXPECTED_APP_ENV: staging
           FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
           SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
@@ -123,6 +162,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rollback-hosting-${{ inputs.expected_commit_sha }}
+          name: rollback-hosting-${{ needs.prepare.outputs.expected_commit_sha }}
           path: frontend/rollback-hosting-smoke.log
           if-no-files-found: warn

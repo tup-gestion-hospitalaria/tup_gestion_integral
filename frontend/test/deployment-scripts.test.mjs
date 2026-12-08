@@ -151,6 +151,10 @@ test('los workflows pre-merge despliegan 19-deploy sólo en staging', async () =
   assert.match(renderWorkflow, /paths:\s+[\s\S]*- "backend\/\*\*"/);
   assert.match(rollbackWorkflow, /environment: staging/);
   assert.match(rollbackWorkflow, /expected_commit_sha/);
+  assert.match(rollbackWorkflow, /branches:\s+[\s\S]*- 19-deploy/);
+  assert.match(rollbackWorkflow, /docs\/evidence\/GI-19-rollback-request\.json/);
+  assert.match(rollbackWorkflow, /\^\[0-9a-f\]\{40\}\$/);
+  assert.match(rollbackWorkflow, /needs\.prepare\.outputs\.expected_commit_sha/);
   assert.match(rollbackWorkflow, /SMOKE_HEALTHSITES: "true"/);
   assert.match(rollbackWorkflow, /npm run smoke:hosting/);
   assert.doesNotMatch(rollbackWorkflow, /firebase deploy|deploys create|deploy hook/i);

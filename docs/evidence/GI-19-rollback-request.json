@@ -1,0 +1,6 @@
+{
+  "component": "render",
+  "expectedCommitSha": "1e653314e05f6fe5af08f8ae64dc6e9dcb7a0915",
+  "requestedAt": "2026-12-08T06:30:00Z",
+  "reason": "Validar el rollback pre-merge de Render staging antes de restaurar la release actual"
+}
