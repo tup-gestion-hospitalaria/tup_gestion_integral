@@ -48,7 +48,10 @@ El Blueprint propone plan `free`. Render puede aplicar límites de horas, suspen
 2. Crear sólo `gestion-hospitalaria-api-staging` y confirmar `branch: develop`, `plan: free`, health check `/ready`, Node `24.14.1` y `APP_ENV=staging`.
 3. Service → **Environment** → cargar los valores Firebase de staging: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`.
 4. Cargar `HEALTHSITES_API_KEY` y `CORS_ALLOWED_ORIGINS=https://<staging-project-id>.web.app`.
-5. Settings → **Build & Deploy** → verificar Auto-Deploy `On Commit` y rama `develop`.
+5. Configurar `INSTITUTION_ID` con el ID de un documento `institutions/{id}` creado
+   exclusivamente en Firestore staging. No copiar el ID de producción ni usar una ruta
+   (`institutions/...`); el valor es sólo el ID del documento.
+6. Settings → **Build & Deploy** → verificar Auto-Deploy `On Commit` y rama `develop`.
 
 Verificación: `/live` debe mostrar `branch: "develop"`, `appEnv: "staging"` y el SHA actual de `develop`.
 

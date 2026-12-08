@@ -18,12 +18,24 @@
     >
       <mat-form-field appearance="outline">
         <mat-label>{{ 'SCHEDULE.START' | translate }}</mat-label>
-        <input matInput type="time" [(ngModel)]="slot.startTime" [readonly]="readonly" />
+        <input
+          matInput
+          type="time"
+          [(ngModel)]="slot.startTime"
+          [readonly]="readonly"
+          (ngModelChange)="notifyChange()"
+        />
       </mat-form-field>
 
       <mat-form-field appearance="outline">
         <mat-label>{{ 'SCHEDULE.END' | translate }}</mat-label>
-        <input matInput type="time" [(ngModel)]="slot.endTime" [readonly]="readonly" />
+        <input
+          matInput
+          type="time"
+          [(ngModel)]="slot.endTime"
+          [readonly]="readonly"
+          (ngModelChange)="notifyChange()"
+        />
       </mat-form-field>
 
       <button

@@ -11,25 +11,67 @@
     [errorKey]="errorMessage"
     [empty]="false"
     [loadingKey]="'COMMON.LOADING'"
+    [retryKey]="'COMMON.RETRY'"
+    (retry)="loadInstitution()"
   >
     <p *ngIf="!hasInstitution" class="not-configured">
       {{ 'INSTITUTION.NOT_CONFIGURED' | translate }}
     </p>
 
     <ng-container *ngIf="isAdmin && hasInstitution">
-      <div class="institution-form">
+      <form class="institution-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>{{ 'INSTITUTION.NAME' | translate }}</mat-label>
-          <input matInput [(ngModel)]="name" />
+          <input matInput formControlName="name" autocomplete="organization" />
+          <mat-error *ngIf="form.controls.name.invalid">
+            {{ 'INSTITUTION.NAME_ERROR' | translate }}
+          </mat-error>
         </mat-form-field>
 
-        <h2>{{ 'INSTITUTION.OPENING_HOURS' | translate }}</h2>
-        <app-schedule-editor [slots]="openingHours" />
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>{{ 'INSTITUTION.ADDRESS' | translate }}</mat-label>
+          <input matInput formControlName="address" autocomplete="street-address" />
+          <mat-error *ngIf="form.controls.address.invalid">
+            {{ 'INSTITUTION.ADDRESS_ERROR' | translate }}
+          </mat-error>
+        </mat-form-field>
 
-        <button mat-flat-button type="button" [disabled]="isSaving" (click)="save()">
-          {{ 'INSTITUTION.SAVE' | translate }}
+        <div class="contact-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'INSTITUTION.PHONE' | translate }}</mat-label>
+            <input matInput formControlName="phone" type="tel" autocomplete="tel" />
+            <mat-error *ngIf="form.controls.phone.invalid">
+              {{ 'INSTITUTION.PHONE_ERROR' | translate }}
+            </mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>{{ 'INSTITUTION.EMAIL' | translate }}</mat-label>
+            <input matInput formControlName="email" type="email" autocomplete="email" />
+            <mat-error *ngIf="form.controls.email.invalid">
+              {{ 'INSTITUTION.EMAIL_ERROR' | translate }}
+            </mat-error>
+          </mat-form-field>
+        </div>
+
+        <h2>{{ 'INSTITUTION.OPENING_HOURS' | translate }}</h2>
+        <app-schedule-editor
+          [slots]="openingHours"
+          (slotsChange)="onOpeningHoursChange($event)"
+        />
+
+        <p *ngIf="openingHoursError" class="validation-error" role="alert">
+          {{ openingHoursError | translate }}
+        </p>
+
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="isSaving || form.invalid || !!openingHoursError"
+        >
+          {{ (isSaving ? 'INSTITUTION.SAVING' : 'INSTITUTION.SAVE') | translate }}
         </button>
-      </div>
+      </form>
     </ng-container>
   </app-ui-state>
 
@@ -38,6 +80,20 @@
     <p>
       <strong>{{ institution.name }}</strong>
     </p>
+    <dl class="institution-contact">
+      <div>
+        <dt>{{ 'INSTITUTION.ADDRESS' | translate }}</dt>
+        <dd>{{ institution.address || ('COMMON.NOT_AVAILABLE' | translate) }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'INSTITUTION.PHONE' | translate }}</dt>
+        <dd>{{ institution.phone || ('COMMON.NOT_AVAILABLE' | translate) }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'INSTITUTION.EMAIL' | translate }}</dt>
+        <dd>{{ institution.email || ('COMMON.NOT_AVAILABLE' | translate) }}</dd>
+      </div>
+    </dl>
     <app-schedule-editor [slots]="institution.openingHours" [readonly]="true" />
   </ng-container>
 </section>
