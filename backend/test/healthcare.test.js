@@ -86,6 +86,9 @@ const users = [
 const institutions = [
   {
     id: 'inst-a',
+    address: 'Calle A 123',
+    phone: '+54 221 555-0101',
+    email: 'contacto-a@example.com',
     name: 'Institución A',
     active: true,
     openingHours: institutionHours,
@@ -96,6 +99,9 @@ const institutions = [
   },
   {
     id: 'inst-b',
+    address: 'Calle B 456',
+    phone: '+54 221 555-0202',
+    email: 'contacto-b@example.com',
     name: 'Institución B',
     active: true,
     openingHours: institutionHours,
@@ -266,6 +272,75 @@ test('la instalación asocia automáticamente la institución del deploy al aute
   });
   assert.equal(institutionResponse.status, 200);
   assert.equal((await institutionResponse.json()).id, 'inst-a');
+});
+
+test('la institución exige autenticación y restringe PATCH a administradores', async () => {
+  const unauthenticated = await fetch(`${baseUrl}/api/v1/institutions/me`);
+  assert.equal(unauthenticated.status, 401);
+
+  const forbidden = await fetch(`${baseUrl}/api/v1/institutions/me`, {
+    method: 'PATCH',
+    headers: {
+      ...authHeaders('user-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ address: 'Calle sin permiso 123' })
+  });
+  assert.equal(forbidden.status, 403);
+});
+
+test('el admin persiste y recupera los datos de contacto de su institución', async () => {
+  const patchResponse = await fetch(`${baseUrl}/api/v1/institutions/me`, {
+    method: 'PATCH',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      name: 'Institución A actualizada',
+      address: 'Avenida Siempre Viva 742',
+      phone: '+54 221 555-0199',
+      email: 'CONTACTO@INSTITUCION-A.EXAMPLE'
+    })
+  });
+
+  assert.equal(patchResponse.status, 200);
+  const patched = await patchResponse.json();
+  assert.equal(patched.email, 'contacto@institucion-a.example');
+
+  const getResponse = await fetch(`${baseUrl}/api/v1/institutions/me`, {
+    headers: authHeaders('admin-a-token')
+  });
+  assert.equal(getResponse.status, 200);
+  const recovered = await getResponse.json();
+  assert.equal(recovered.address, 'Avenida Siempre Viva 742');
+  assert.equal(recovered.phone, '+54 221 555-0199');
+
+  const otherInstitutionResponse = await fetch(`${baseUrl}/api/v1/institutions/me`, {
+    headers: authHeaders('admin-b-token')
+  });
+  const otherInstitution = await otherInstitutionResponse.json();
+  assert.equal(otherInstitution.id, 'inst-b');
+  assert.equal(otherInstitution.address, 'Calle B 456');
+});
+
+test('PATCH institucional rechaza datos de contacto inválidos', async () => {
+  for (const invalidPatch of [
+    { name: 'A' },
+    { address: 'X' },
+    { phone: 'abc' },
+    { email: 'correo-invalido' }
+  ]) {
+    const response = await fetch(`${baseUrl}/api/v1/institutions/me`, {
+      method: 'PATCH',
+      headers: {
+        ...authHeaders('admin-a-token'),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(invalidPatch)
+    });
+    assert.equal(response.status, 400);
+  }
 });
 
 test('el cambio de horario institucional incompatible responde 409', async () => {

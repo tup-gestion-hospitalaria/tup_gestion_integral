@@ -25,6 +25,11 @@ con el id del documento en Firestore (`institutions/{id}`). El alta del document
 se hace desde el backoffice; al iniciar sesión, la API asocia automáticamente
 esa institución a los usuarios que aún no tengan `institutionId`.
 
+El ID admite únicamente caracteres alfanuméricos, guion y guion bajo (máximo 128),
+no es una credencial y debe apuntar a un documento del mismo proyecto Firebase del
+entorno. En staging configurá un ID y un proyecto exclusivos de staging; nunca
+reutilices el documento institucional productivo.
+
 El proxy consulta la API v3 documentada en [healthsites.io](https://healthsites.io/api/docs/).
 Por defecto usa `HEALTHSITES_SOURCE_URL=https://healthsites.io/api/v3/facilities/`.
 **No** usar el host `api.healthsites.io`: no existe en DNS y el catálogo responde

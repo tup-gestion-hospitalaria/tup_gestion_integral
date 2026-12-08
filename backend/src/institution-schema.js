@@ -1,6 +1,16 @@
 import { normalizeScheduleSlots } from './schedule-utils.js';
 
-export const INSTITUTION_BUSINESS_FIELDS = ['name', 'active', 'openingHours'];
+export const INSTITUTION_BUSINESS_FIELDS = [
+  'name',
+  'address',
+  'phone',
+  'email',
+  'active',
+  'openingHours'
+];
+
+const PHONE_PATTERN = /^[+\d\s().-]{5,30}$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function createAuditFields(actorId, now = new Date().toISOString()) {
   return {
@@ -18,6 +28,18 @@ export function normalizeInstitutionInput(data) {
     result.name = String(data.name).trim().replace(/\s+/g, ' ');
   }
 
+  if (data.address !== undefined) {
+    result.address = typeof data.address === 'string' ? data.address.trim().replace(/\s+/g, ' ') : data.address;
+  }
+
+  if (data.phone !== undefined) {
+    result.phone = typeof data.phone === 'string' ? data.phone.trim() : data.phone;
+  }
+
+  if (data.email !== undefined) {
+    result.email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : data.email;
+  }
+
   if (data.active !== undefined) {
     result.active = data.active;
   }
@@ -31,6 +53,32 @@ export function normalizeInstitutionInput(data) {
   }
 
   return { ok: true, value: result };
+}
+
+function validateContactFields(data) {
+  if (data.address !== undefined) {
+    if (typeof data.address !== 'string' || data.address.length < 3 || data.address.length > 200) {
+      return { ok: false, message: 'La propiedad "address" debe tener entre 3 y 200 caracteres.' };
+    }
+  }
+
+  if (data.phone !== undefined) {
+    if (typeof data.phone !== 'string' || !PHONE_PATTERN.test(data.phone)) {
+      return { ok: false, message: 'La propiedad "phone" debe ser un teléfono válido de 5 a 30 caracteres.' };
+    }
+  }
+
+  if (data.email !== undefined) {
+    if (
+      typeof data.email !== 'string' ||
+      data.email.length > 254 ||
+      !EMAIL_PATTERN.test(data.email)
+    ) {
+      return { ok: false, message: 'La propiedad "email" debe ser un correo electrónico válido.' };
+    }
+  }
+
+  return { ok: true };
 }
 
 export function validateInstitutionCreate(data) {
@@ -48,10 +96,19 @@ export function validateInstitutionCreate(data) {
     return { ok: false, message: schedule.message };
   }
 
+  const normalized = normalizeInstitutionInput(data);
+  const contacts = validateContactFields(normalized.value);
+  if (!contacts.ok) {
+    return contacts;
+  }
+
   return {
     ok: true,
     value: {
       name,
+      ...(normalized.value.address === undefined ? {} : { address: normalized.value.address }),
+      ...(normalized.value.phone === undefined ? {} : { phone: normalized.value.phone }),
+      ...(normalized.value.email === undefined ? {} : { email: normalized.value.email }),
       active: true,
       openingHours: schedule.value
     }
@@ -93,6 +150,11 @@ export function validateInstitutionPatch(data) {
     return { ok: false, message: 'La propiedad "active" debe ser booleana.' };
   }
 
+  const contacts = validateContactFields(value);
+  if (!contacts.ok) {
+    return contacts;
+  }
+
   return { ok: true, value };
 }
 
@@ -103,6 +165,9 @@ export function normalizeStoredInstitution(institution) {
 
   return {
     ...institution,
+    address: typeof institution.address === 'string' ? institution.address : '',
+    phone: typeof institution.phone === 'string' ? institution.phone : '',
+    email: typeof institution.email === 'string' ? institution.email : '',
     openingHours: Array.isArray(institution.openingHours) ? institution.openingHours : [],
     active: institution.active !== false
   };

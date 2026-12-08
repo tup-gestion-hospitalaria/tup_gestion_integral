@@ -81,6 +81,8 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Los datos y horarios institucionales se exponen sólo mediante la API autenticada.
+    // Incluye name, address, phone, email y openingHours; Admin SDK omite estas reglas.
     match /institutions/{institutionId} {
       allow read, write: if false;
     }

@@ -56,6 +56,9 @@ export function buildPatientBusinessFields(overrides = {}) {
 export const emulatorInstitutions = [
   {
     id: 'inst-hospital-italiano',
+    address: 'Calle 51 1725, La Plata',
+    phone: '+54 221 453-5000',
+    email: 'contacto@hospital-italiano.example',
     name: 'Hospital Italiano de La Plata',
     active: true,
     openingHours: [
@@ -72,6 +75,9 @@ export const emulatorInstitutions = [
   },
   {
     id: 'inst-san-martin',
+    address: 'Avenida 1 1600, La Plata',
+    phone: '+54 221 425-1717',
+    email: 'contacto@hospital-san-martin.example',
     name: 'Hospital San Martín',
     active: true,
     openingHours: [
