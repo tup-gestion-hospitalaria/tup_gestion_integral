@@ -1,3 +1,5 @@
+import { ASSIGNABLE_ROLES } from './user-roles.js';
+
 export const USER_FIELDS = [
   'email',
   'displayName',
@@ -13,7 +15,7 @@ export const USER_FIELDS = [
 ];
 
 export const ALLOWED_STATUSES = ['pending', 'approved', 'rejected', 'disabled'];
-export const ALLOWED_ROLES = ['user', 'admin'];
+export { ALLOWED_ROLES, ASSIGNABLE_ROLES } from './user-roles.js';
 
 export class UserStore {
   constructor(initialUsers = []) {
@@ -116,8 +118,43 @@ export function validateUserStatusUpdate(data) {
     return `Estado no válido. Valores permitidos: ${ALLOWED_STATUSES.join(', ')}.`;
   }
 
-  if (role !== undefined && role !== null && !ALLOWED_ROLES.includes(role)) {
-    return `Rol no válido. Valores permitidos: ${ALLOWED_ROLES.join(', ')}.`;
+  if (role !== undefined && !ASSIGNABLE_ROLES.includes(role)) {
+    return `Rol no válido. Valores permitidos: ${ASSIGNABLE_ROLES.join(', ')}.`;
+  }
+
+  return null;
+}
+
+export function validateOwnProfileUpdate(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return 'El cuerpo debe ser un objeto JSON.';
+  }
+
+  const allowedFields = ['displayName', 'photoUrl'];
+  const fields = Object.keys(data);
+  if (fields.length === 0 || fields.some((field) => !allowedFields.includes(field))) {
+    return 'Solo se pueden actualizar displayName y photoUrl.';
+  }
+
+  if (data.displayName !== undefined) {
+    const name = String(data.displayName).trim();
+    if (name.length < 2 || name.length > 120) {
+      return 'displayName debe tener entre 2 y 120 caracteres.';
+    }
+  }
+
+  if (data.photoUrl !== undefined && data.photoUrl !== null) {
+    if (typeof data.photoUrl !== 'string' || data.photoUrl.length > 2048) {
+      return 'photoUrl debe ser null o una URL http/https válida.';
+    }
+    try {
+      const url = new URL(data.photoUrl);
+      if (!['http:', 'https:'].includes(url.protocol)) {
+        return 'photoUrl debe ser null o una URL http/https válida.';
+      }
+    } catch {
+      return 'photoUrl debe ser null o una URL http/https válida.';
+    }
   }
 
   return null;

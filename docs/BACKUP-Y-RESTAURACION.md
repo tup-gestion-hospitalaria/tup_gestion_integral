@@ -48,4 +48,4 @@ firebase emulators:start --config firebase.json --project demo-tup-gestion-integ
 La restauración en entorno no productivo se valida mediante:
 1. Arranque limpio de emuladores Auth + Firestore (`demo-tup-gestion-integral`).
 2. Carga/importación de datos (`npm run emulators:seed` o `--import`) y ejecución de la suite de integración y E2E (`npm run test:emulators` / `npm run test:e2e`).
-3. Verificación de integridad de usuarios, roles (`user`/`admin`), pacientes y derivaciones tras la restauración.
+3. Verificación de integridad de usuarios, roles (`admin`/`administrative`/`professional` y `user` legado), pacientes y derivaciones tras la restauración.

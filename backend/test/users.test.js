@@ -41,6 +41,12 @@ const decodedTokens = {
     email: 'deshabilitado@hospital.com',
     name: 'Usuario Deshabilitado',
     role: 'user'
+  },
+  'mismatched-admin-token': {
+    uid: 'mismatched-1',
+    email: 'mismatch@hospital.com',
+    name: 'Claim desalineado',
+    role: 'admin'
   }
 };
 
@@ -85,6 +91,16 @@ before(async () => {
       role: 'user',
       status: 'disabled',
       active: false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    },
+    {
+      uid: 'mismatched-1',
+      email: 'mismatch@hospital.com',
+      displayName: 'Claim desalineado',
+      role: 'professional',
+      status: 'approved',
+      active: true,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     }
@@ -225,17 +241,17 @@ test('7. Un administrador aprueba un usuario pendiente y le asigna rol', async (
   const response = await fetch(`${baseUrl}/api/v1/users/user-new-1/status`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...authHeader('admin-token') },
-    body: JSON.stringify({ status: 'approved', role: 'user' })
+    body: JSON.stringify({ status: 'approved', role: 'professional' })
   });
 
   assert.equal(response.status, 200);
   const updatedUser = await response.json();
   assert.equal(updatedUser.status, 'approved');
   assert.equal(updatedUser.active, true);
-  assert.equal(updatedUser.role, 'user');
+  assert.equal(updatedUser.role, 'professional');
 
   // Verifica que se invocó setCustomUserClaims
-  assert.deepEqual(assignedClaims['user-new-1'], { role: 'user' });
+  assert.deepEqual(assignedClaims['user-new-1'], { role: 'professional' });
 });
 
 test('8. Un administrador puede deshabilitar un usuario y revocar sus tokens', async () => {
@@ -254,8 +270,8 @@ test('8. Un administrador puede deshabilitar un usuario y revocar sus tokens', a
   assert.ok(revokedTokens.includes('user-approved-1'));
 });
 
-test('un rol eliminado no se recupera desde un token anterior', async () => {
-  const removeRoleResponse = await fetch(
+test('un administrador no puede cambiar su propio rol o estado', async () => {
+  const response = await fetch(
     `${baseUrl}/api/v1/users/admin-1/role`,
     {
       method: 'PATCH',
@@ -263,19 +279,29 @@ test('un rol eliminado no se recupera desde un token anterior', async () => {
         'Content-Type': 'application/json',
         ...authHeader('admin-token')
       },
-      body: JSON.stringify({ role: null })
+      body: JSON.stringify({ role: 'professional' })
     }
   );
 
-  assert.equal(removeRoleResponse.status, 200);
-  assert.equal((await removeRoleResponse.json()).role, null);
-  assert.deepEqual(assignedClaims['admin-1'], { role: null });
-  assert.ok(revokedTokens.includes('admin-1'));
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, 'SELF_ADMIN_MUTATION_FORBIDDEN');
+});
 
-  const oldTokenResponse = await fetch(`${baseUrl}/api/v1/users`, {
-    headers: authHeader('admin-token')
+test('una inconsistencia entre Custom Claim y perfil falla cerrada', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/users`, {
+    headers: authHeader('mismatched-admin-token')
   });
 
-  assert.equal(oldTokenResponse.status, 403);
-  assert.equal((await oldTokenResponse.json()).code, 'NO_ROLE');
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, 'ROLE_CLAIM_MISMATCH');
+});
+
+test('el perfil propio rechaza campos que permitan escalar privilegios', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/users/me`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...authHeader('approved-user-token') },
+    body: JSON.stringify({ role: 'admin' })
+  });
+
+  assert.equal(response.status, 400);
 });

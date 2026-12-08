@@ -1,0 +1,158 @@
+<section class="users-page">
+  <header class="users-header">
+    <div>
+      <p class="eyebrow">{{ 'USERS.EYEBROW' | translate }}</p>
+      <h1>{{ 'USERS.TITLE' | translate }}</h1>
+      <p>{{ 'USERS.DESCRIPTION' | translate }}</p>
+    </div>
+  </header>
+
+  <div class="summary-grid" *ngIf="!isLoading && !hasLoadError" aria-live="polite">
+    <div class="summary-card">
+      <strong>{{ users.length }}</strong>
+      <span>{{ 'USERS.TOTAL' | translate }}</span>
+    </div>
+    <div class="summary-card pending">
+      <strong>{{ pendingCount }}</strong>
+      <span>{{ 'USERS.PENDING' | translate }}</span>
+    </div>
+    <div class="summary-card approved">
+      <strong>{{ approvedCount }}</strong>
+      <span>{{ 'USERS.APPROVED' | translate }}</span>
+    </div>
+    <div class="summary-card admins">
+      <strong>{{ adminCount }}</strong>
+      <span>{{ 'USERS.ADMINS' | translate }}</span>
+    </div>
+  </div>
+
+  <div class="filters" *ngIf="!isLoading && !hasLoadError">
+    <mat-form-field appearance="outline" class="search-field">
+      <mat-label>{{ 'USERS.SEARCH' | translate }}</mat-label>
+      <input
+        matInput
+        [(ngModel)]="filterText"
+        (input)="applyFilters()"
+        [placeholder]="'USERS.SEARCH_PLACEHOLDER' | translate"
+      />
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'USERS.FILTER_STATUS' | translate }}</mat-label>
+      <mat-select [(ngModel)]="statusFilter" (selectionChange)="applyFilters()">
+        <mat-option value="all">{{ 'USERS.FILTER_ALL' | translate }}</mat-option>
+        <mat-option value="pending">{{ 'USERS.STATUS_PENDING' | translate }}</mat-option>
+        <mat-option value="approved">{{ 'USERS.STATUS_APPROVED' | translate }}</mat-option>
+        <mat-option value="rejected">{{ 'USERS.STATUS_REJECTED' | translate }}</mat-option>
+        <mat-option value="disabled">{{ 'USERS.STATUS_DISABLED' | translate }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'USERS.FILTER_ROLE' | translate }}</mat-label>
+      <mat-select [(ngModel)]="roleFilter" (selectionChange)="applyFilters()">
+        <mat-option value="all">{{ 'USERS.FILTER_ALL' | translate }}</mat-option>
+        <mat-option value="admin">{{ 'USERS.ROLE_ADMIN' | translate }}</mat-option>
+        <mat-option value="administrative">{{
+          'USERS.ROLE_ADMINISTRATIVE' | translate
+        }}</mat-option>
+        <mat-option value="professional">{{ 'USERS.ROLE_PROFESSIONAL' | translate }}</mat-option>
+        <mat-option value="unassigned">{{ 'USERS.ROLE_UNASSIGNED' | translate }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+  </div>
+
+  <app-ui-state
+    [loading]="isLoading"
+    [loadingKey]="'USERS.LOADING'"
+    [errorKey]="hasLoadError ? 'USERS.LOAD_ERROR' : ''"
+    [retryKey]="'USERS.RETRY'"
+    [empty]="!isLoading && !hasLoadError && filteredUsers.length === 0"
+    [emptyKey]="emptyStateKey()"
+    (retry)="retryLoad()"
+  >
+    <div class="users-list">
+      <mat-card class="user-row" *ngFor="let user of filteredUsers; trackBy: trackByUid">
+        <div class="identity">
+          <img
+            [src]="user.photoUrl || '/foto-perfil.png'"
+            [alt]="'USERS.PROFILE_ALT' | translate: { name: user.displayName || user.email }"
+            width="64"
+            height="64"
+            referrerpolicy="no-referrer"
+          />
+          <div>
+            <div class="name-line">
+              <h2>{{ user.displayName || ('COMMON.UNNAMED_USER' | translate) }}</h2>
+              <span class="self-badge" *ngIf="isOwnAccount(user)">{{
+                'USERS.YOU' | translate
+              }}</span>
+            </div>
+            <p>{{ user.email }}</p>
+            <small>UID: {{ user.uid }}</small>
+          </div>
+        </div>
+
+        <div class="current-state">
+          <span class="status-badge" [attr.data-status]="user.status">{{
+            statusLabel(user.status)
+          }}</span>
+          <span class="role-badge">{{ roleLabel(user.role) }}</span>
+        </div>
+
+        <div class="management" *ngIf="!isOwnAccount(user); else ownAccountNotice">
+          <div class="management-group">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'USERS.ROLE_LABEL' | translate }}</mat-label>
+              <mat-select [(ngModel)]="draftRole[user.uid]" [disabled]="updating.has(user.uid)">
+                <mat-option value="admin">{{ 'USERS.ROLE_ADMIN' | translate }}</mat-option>
+                <mat-option value="administrative">{{
+                  'USERS.ROLE_ADMINISTRATIVE' | translate
+                }}</mat-option>
+                <mat-option value="professional">{{
+                  'USERS.ROLE_PROFESSIONAL' | translate
+                }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="saveRole(user)"
+              [disabled]="updating.has(user.uid) || draftRole[user.uid] === user.role"
+            >
+              {{ 'USERS.SAVE_ROLE' | translate }}
+            </button>
+          </div>
+
+          <div class="management-group">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'USERS.STATUS_LABEL' | translate }}</mat-label>
+              <mat-select [(ngModel)]="draftStatus[user.uid]" [disabled]="updating.has(user.uid)">
+                <mat-option value="pending">{{ 'USERS.STATUS_PENDING' | translate }}</mat-option>
+                <mat-option value="approved">{{ 'USERS.STATUS_APPROVED' | translate }}</mat-option>
+                <mat-option value="rejected">{{ 'USERS.STATUS_REJECTED' | translate }}</mat-option>
+                <mat-option value="disabled">{{ 'USERS.STATUS_DISABLED' | translate }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              (click)="saveStatus(user)"
+              [disabled]="updating.has(user.uid) || draftStatus[user.uid] === user.status"
+            >
+              {{ 'USERS.APPLY_STATUS' | translate }}
+            </button>
+          </div>
+          <mat-spinner
+            *ngIf="updating.has(user.uid)"
+            diameter="24"
+            [attr.aria-label]="'USERS.UPDATING' | translate"
+          ></mat-spinner>
+        </div>
+
+        <ng-template #ownAccountNotice>
+          <p class="own-account-notice">{{ 'USERS.OWN_ACCOUNT_NOTICE' | translate }}</p>
+        </ng-template>
+      </mat-card>
+    </div>
+  </app-ui-state>
+</section>

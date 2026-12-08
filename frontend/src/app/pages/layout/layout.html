@@ -61,6 +61,16 @@
           <a
             *ngIf="isAdmin"
             mat-list-item
+            routerLink="/usuarios"
+            routerLinkActive="active"
+            [attr.aria-current]="isRouteActive('/usuarios') ? 'page' : null"
+          >
+            {{ 'NAV.USERS' | translate }}
+          </a>
+
+          <a
+            *ngIf="isAdmin"
+            mat-list-item
             routerLink="/institucion"
             routerLinkActive="active"
             [attr.aria-current]="isRouteActive('/institucion') ? 'page' : null"
@@ -121,6 +131,15 @@
         [attr.aria-current]="isRouteActive('/profesionales') ? 'page' : null"
       >
         {{ 'NAV.PROFESSIONALS' | translate }}
+      </a>
+
+      <a
+        *ngIf="isAdmin"
+        routerLink="/usuarios"
+        routerLinkActive="active"
+        [attr.aria-current]="isRouteActive('/usuarios') ? 'page' : null"
+      >
+        {{ 'NAV.USERS' | translate }}
       </a>
 
       <a

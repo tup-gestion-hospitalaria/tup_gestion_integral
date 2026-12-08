@@ -46,12 +46,14 @@ Las ramas de funcionalidad parten de `develop` y vuelven mediante un pull reques
 
 ## Inicio rápido local
 
+Requiere **Node.js 24** (ver `.nvmrc` en la raíz del repo).
+
 ### 1. Backend
 
 ```bash
 cd backend
 cp .env.example .env
-npm install
+npm ci
 npm run dev
 ```
 
@@ -63,7 +65,7 @@ La API queda disponible en `http://localhost:3000` (health check en `GET /health
 cd frontend
 cp src/environments/environment.example.ts src/environments/environment.ts
 cp src/app/firebase.example.ts src/app/firebase.ts
-npm install
+npm ci
 npm start
 ```
 

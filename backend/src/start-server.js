@@ -1,3 +1,4 @@
+import { getAppEnv } from './app-env.js';
 import { createApp } from './app.js';
 import { auth, db } from './firebase.js';
 import { FirestorePatientStore } from './firestore-patient-store.js';
@@ -23,6 +24,21 @@ export async function startServer(options = {}) {
     ((uid, claims) => auth.setCustomUserClaims(uid, claims));
   const revokeRefreshTokens =
     options.revokeRefreshTokens ?? ((uid) => auth.revokeRefreshTokens(uid));
+  const readinessCheck =
+    options.readinessCheck ??
+    (async () => {
+      const timeoutMs = 3000;
+      const probe = db.collection('users').limit(1).get();
+      const timeout = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('readiness timeout')), timeoutMs);
+      });
+      try {
+        await Promise.race([probe, timeout]);
+        return true;
+      } catch {
+        return false;
+      }
+    });
   const app = createApp(store, {
     userStore,
     referralStore,
@@ -31,7 +47,8 @@ export async function startServer(options = {}) {
     professionalStore,
     verifyIdToken,
     setCustomUserClaims,
-    revokeRefreshTokens
+    revokeRefreshTokens,
+    readinessCheck
   });
   const server = app.listen(port, host);
 
@@ -41,6 +58,16 @@ export async function startServer(options = {}) {
   });
 
   const address = server.address();
+  const listenPort = typeof address === 'object' && address ? address.port : port;
+  console.log(
+    JSON.stringify({
+      level: 'info',
+      message: 'SERVER_LISTENING',
+      appEnv: getAppEnv(),
+      host,
+      port: listenPort
+    })
+  );
 
   return {
     app,

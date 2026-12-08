@@ -7,22 +7,11 @@ import type { User } from 'firebase/auth';
 
 import { environment } from '../../environments/environment';
 import { getFirebaseAuth } from '../firebase';
+import { UserProfile, UserRole, UserStatus } from '../models/user';
 
-export type UserAccountStatus = 'pending' | 'approved' | 'rejected' | 'disabled';
-export type UserRole = 'user' | 'admin';
-
-export interface AccountProfile {
-  uid: string;
-  email: string;
-  displayName: string | null;
-  photoUrl: string | null;
-  role: UserRole | null;
-  status: UserAccountStatus | null;
-  active: boolean;
-  institutionId?: string | null;
-  createdAt?: string;
-  updatedAt?: string;
-}
+export type UserAccountStatus = UserStatus;
+export type { UserRole };
+export type AccountProfile = UserProfile;
 
 @Injectable({
   providedIn: 'root',
@@ -154,6 +143,10 @@ export class AuthService {
 
   isAdmin(): boolean {
     return this.accountProfile?.role === 'admin';
+  }
+
+  canManagePatients(): boolean {
+    return ['admin', 'administrative'].includes(this.accountProfile?.role ?? '');
   }
 
   getCurrentUser(): User | null {

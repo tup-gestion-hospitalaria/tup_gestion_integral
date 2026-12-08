@@ -1,0 +1,133 @@
+name: Deploy and validate Firebase Hosting
+
+on:
+  push:
+    branches:
+      - 19-deploy
+      - develop
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: firebase-hosting-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DEPLOY_SHA: ${{ github.sha }}
+  DEPLOY_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+
+jobs:
+  deploy:
+    # Permite registrar/validar rollbacks de otros componentes sin publicar una
+    # nueva release de Hosting. La exclusión queda auditada en el mensaje Git.
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip hosting]')
+    name: Firebase ${{ github.ref_name }} SHA
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      url: ${{ vars.WEB_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.1"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Pin npm
+        run: npm install --global npm@11.11.0
+
+      - name: Pin Firebase CLI
+        run: npm install --global firebase-tools@15.34.0
+
+      - name: Validate required deployment configuration
+        shell: bash
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          BACKEND_API_URL: ${{ vars.BACKEND_API_URL }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_WEB_CONFIG_JSON: ${{ secrets.FIREBASE_WEB_CONFIG_JSON }}
+          WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
+          SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$API_BASE_URL" || { echo "Missing environment variable API_BASE_URL"; exit 1; }
+          test -n "$BACKEND_API_URL" || { echo "Missing environment variable BACKEND_API_URL"; exit 1; }
+          test -n "$FIREBASE_PROJECT_ID" || { echo "Missing environment variable FIREBASE_PROJECT_ID"; exit 1; }
+          test -n "$FIREBASE_WEB_CONFIG_JSON" || { echo "Missing environment variable FIREBASE_WEB_CONFIG_JSON"; exit 1; }
+          test -n "$WEB_BASE_URL" || { echo "Missing environment variable WEB_BASE_URL"; exit 1; }
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || { echo "Missing environment secret FIREBASE_SERVICE_ACCOUNT"; exit 1; }
+          test -n "$FIREBASE_WEB_API_KEY" || { echo "Missing environment secret FIREBASE_WEB_API_KEY"; exit 1; }
+          test -n "$SMOKE_USER_EMAIL" || { echo "Missing environment secret SMOKE_USER_EMAIL"; exit 1; }
+          test -n "$SMOKE_USER_PASSWORD" || { echo "Missing environment secret SMOKE_USER_PASSWORD"; exit 1; }
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        env:
+          HUSKY: "0"
+        run: npm ci
+
+      - name: Authenticate staging Firestore deploy
+        if: env.DEPLOY_ENV == 'staging'
+        uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.FIREBASE_PROJECT_ID }}
+
+      - name: Deploy staging Firestore rules and indexes
+        if: env.DEPLOY_ENV == 'staging'
+        env:
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: firebase deploy --project "$FIREBASE_PROJECT_ID" --only firestore --non-interactive
+
+      - name: Materialize isolated environment
+        working-directory: frontend
+        env:
+          APP_ENV: ${{ env.DEPLOY_ENV }}
+          BACKEND_API_URL: ${{ vars.BACKEND_API_URL }}
+          FIREBASE_WEB_CONFIG_JSON: ${{ secrets.FIREBASE_WEB_CONFIG_JSON }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+        run: node scripts/materialize-deploy-environment.mjs
+
+      - name: Build exact commit
+        working-directory: frontend
+        env:
+          GIT_COMMIT_SHA: ${{ env.DEPLOY_SHA }}
+          EXPECTED_BACKEND_API_URL: ${{ vars.BACKEND_API_URL }}
+          EXPECTED_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          EXPECTED_FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+        run: npm run ${{ env.DEPLOY_ENV == 'production' && 'build' || 'build:staging' }}
+
+      - name: Deploy live channel in isolated Firebase project
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: live
+          firebaseToolsVersion: 15.34.0
+
+      - name: Validate exact Hosting SHA and Firebase login
+        working-directory: frontend
+        env:
+          WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
+          EXPECTED_COMMIT_SHA: ${{ env.DEPLOY_SHA }}
+          EXPECTED_APP_ENV: ${{ env.DEPLOY_ENV }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
+          SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
+        run: |
+          set -o pipefail
+          npm run smoke:hosting 2>&1 | tee hosting-smoke.log
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firebase-hosting-${{ env.DEPLOY_ENV }}-${{ env.DEPLOY_SHA }}
+          path: frontend/hosting-smoke.log
+          if-no-files-found: warn

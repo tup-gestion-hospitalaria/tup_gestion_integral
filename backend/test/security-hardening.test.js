@@ -370,13 +370,24 @@ test('GI-14: /health permanece disponible aunque la cuota general esté agotada'
         const blockedApiRequest = await fetch(`${url}/api/rate-limit-probe`);
         const firstHealth = await fetch(`${url}/health`);
         const secondHealth = await fetch(`${url}/health`);
+        const firstLive = await fetch(`${url}/live`);
+        const firstReady = await fetch(`${url}/ready`);
 
         assert.equal(apiRequest.status, 404);
         assert.equal(blockedApiRequest.status, 429);
         assert.equal(firstHealth.status, 200);
         assert.equal(secondHealth.status, 200);
+        assert.equal(firstLive.status, 200);
+        assert.equal(firstReady.status, 200);
         assert.equal(firstHealth.headers.get('ratelimit-limit'), null);
-        assert.deepEqual(await secondHealth.json(), { status: 'ok' });
+        assert.deepEqual(await secondHealth.json(), {
+          status: 'ok',
+          deploy: {
+            commitSha: 'unknown',
+            branch: 'unknown',
+            appEnv: 'development'
+          }
+        });
       }
     );
   } finally {

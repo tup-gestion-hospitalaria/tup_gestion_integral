@@ -1,0 +1,69 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
+
+import { environment } from '../../environments/environment';
+import { UserProfile } from '../models/user';
+import { UserService } from './user.service';
+
+describe('UserService', () => {
+  let service: UserService;
+  let httpMock: HttpTestingController;
+
+  const user: UserProfile = {
+    uid: 'user/1',
+    email: 'ana@example.com',
+    displayName: 'Ana',
+    photoUrl: null,
+    role: 'user',
+    status: 'approved',
+    active: true,
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(UserService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('actualiza el perfil propio', async () => {
+    const payload = { displayName: 'Ana Pérez', photoUrl: null };
+    const result = firstValueFrom(service.updateMe(payload));
+    const request = httpMock.expectOne(`${environment.backendApiUrl}/users/me`);
+
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual(payload);
+    request.flush({ ...user, ...payload });
+    expect((await result).displayName).toBe('Ana Pérez');
+  });
+
+  it('lista usuarios y codifica el uid al actualizar el rol', async () => {
+    const listResult = firstValueFrom(service.getUsers());
+    const listRequest = httpMock.expectOne(`${environment.backendApiUrl}/users`);
+    expect(listRequest.request.method).toBe('GET');
+    listRequest.flush([user]);
+    expect(await listResult).toEqual([user]);
+
+    const roleResult = firstValueFrom(service.updateRole(user.uid, 'admin'));
+    const roleRequest = httpMock.expectOne(`${environment.backendApiUrl}/users/user%2F1/role`);
+    expect(roleRequest.request.method).toBe('PATCH');
+    expect(roleRequest.request.body).toEqual({ role: 'admin' });
+    roleRequest.flush({ ...user, role: 'admin' });
+    expect((await roleResult).role).toBe('admin');
+  });
+
+  it('aprueba una cuenta sin rol asignando el rol elegido en la misma operación', async () => {
+    const result = firstValueFrom(service.updateStatus('pending-1', 'approved', 'professional'));
+    const request = httpMock.expectOne(`${environment.backendApiUrl}/users/pending-1/status`);
+
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ status: 'approved', role: 'professional' });
+    request.flush({ ...user, uid: 'pending-1' });
+    expect((await result).status).toBe('approved');
+  });
+});

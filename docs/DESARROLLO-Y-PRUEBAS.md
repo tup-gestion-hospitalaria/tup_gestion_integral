@@ -35,7 +35,7 @@
 | `npm run emulators:start` | Inicia Firebase Emulators en puertos `9099` (Auth), `8080` (Firestore) y `4000` (UI) |
 | `npm run emulators:seed` | Carga datos iniciales en los emuladores |
 | `npm run emulators:dev` | Inicia emuladores con UI, ejecuta seed y levanta el backend en modo watch |
-| `npm run role:set -- <email> <user\|admin>` | Asigna custom claim de rol a un usuario en Firebase Auth |
+| `npm run role:set -- <email> <admin\|administrative\|professional>` | Asigna el rol canónico en Firebase Auth y Firestore |
 
 ## Integración continua (CI)
 

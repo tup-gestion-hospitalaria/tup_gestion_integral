@@ -1,0 +1,82 @@
+name: Validate Render deploy
+
+on:
+  push:
+    branches:
+      - 19-deploy
+      - develop
+      - main
+    # Render uses backend/ as its Root Directory, so commits that only touch the
+    # frontend or documentation are intentionally not deployed by Render.
+    paths:
+      - "backend/**"
+      - "render.yaml"
+      - ".node-version"
+      - ".nvmrc"
+  workflow_dispatch:
+
+concurrency:
+  group: render-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEPLOY_SHA: ${{ github.sha }}
+  DEPLOY_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+
+jobs:
+  smoke:
+    name: Render ${{ github.ref_name }} SHA + Healthsites
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      url: ${{ vars.API_BASE_URL }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.1"
+
+      - name: Pin npm
+        run: npm install --global npm@11.11.0
+
+      - name: Validate required deployment configuration
+        shell: bash
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
+          SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$API_BASE_URL" || { echo "Missing environment variable API_BASE_URL"; exit 1; }
+          test -n "$FIREBASE_WEB_API_KEY" || { echo "Missing environment secret FIREBASE_WEB_API_KEY"; exit 1; }
+          test -n "$SMOKE_USER_EMAIL" || { echo "Missing environment secret SMOKE_USER_EMAIL"; exit 1; }
+          test -n "$SMOKE_USER_PASSWORD" || { echo "Missing environment secret SMOKE_USER_PASSWORD"; exit 1; }
+
+      - name: Wait for exact Render SHA and run authenticated smoke
+        env:
+          BASE_URL: ${{ vars.API_BASE_URL }}
+          EXPECTED_COMMIT_SHA: ${{ env.DEPLOY_SHA }}
+          EXPECTED_APP_ENV: ${{ env.DEPLOY_ENV }}
+          SMOKE_HEALTHSITES: "true"
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
+          SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
+          SMOKE_MAX_ATTEMPTS: "40"
+          SMOKE_RETRY_DELAY_MS: "15000"
+        run: |
+          set -o pipefail
+          npm run smoke:deploy 2>&1 | tee deploy-smoke.log
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-smoke-${{ env.DEPLOY_ENV }}-${{ env.DEPLOY_SHA }}
+          path: backend/deploy-smoke.log
+          if-no-files-found: warn

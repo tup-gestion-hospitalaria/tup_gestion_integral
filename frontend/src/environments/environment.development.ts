@@ -3,11 +3,11 @@ export const environment = {
   backendApiUrl: 'http://localhost:3000/api',
 
   firebaseConfig: {
-    apiKey: 'AIzaSyCafv5Un8ifToHe5-I40LM7KG-e9yReRB0',
-    authDomain: 'tup-gestion-integral.firebaseapp.com',
-    projectId: 'tup-gestion-integral',
-    storageBucket: 'tup-gestion-integral.firebasestorage.app',
-    messagingSenderId: '579474454979',
-    appId: '1:579474454979:web:7314883f287536111c6576',
+    apiKey: 'replace-with-development-web-api-key',
+    authDomain: 'replace-with-development-auth-domain',
+    projectId: 'replace-with-development-project-id',
+    storageBucket: 'replace-with-development-storage-bucket',
+    messagingSenderId: 'replace-with-development-sender-id',
+    appId: 'replace-with-development-app-id',
   },
 };

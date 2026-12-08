@@ -76,7 +76,7 @@ export class Layout {
   }
 
   get isAdmin(): boolean {
-    return this.authService.accountProfile?.role === 'admin';
+    return this.authService.isAdmin();
   }
 
   isRouteActive(path: string): boolean {

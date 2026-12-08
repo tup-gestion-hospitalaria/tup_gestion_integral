@@ -70,6 +70,11 @@ export const routes: Routes = [
         canActivate: [approvedAccountGuard],
       },
       {
+        path: 'usuarios',
+        loadComponent: () => import('./pages/users/users').then((m) => m.Users),
+        canActivate: [adminAccountGuard],
+      },
+      {
         path: 'institucion',
         loadComponent: () =>
           import('./pages/institution/institution').then((m) => m.InstitutionPage),

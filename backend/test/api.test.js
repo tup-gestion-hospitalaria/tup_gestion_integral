@@ -40,6 +40,12 @@ const healthsites = [
   }
 ];
 
+const deployMetadata = {
+  commitSha: '1234567890abcdef1234567890abcdef12345678',
+  branch: 'test',
+  appEnv: 'development'
+};
+
 let baseUrl;
 let server;
 
@@ -75,6 +81,7 @@ function authHeaders(role = 'admin') {
 before(async () => {
   const app = createApp(new PatientStore([initialPatient]), {
     verifyIdToken,
+    deployMetadata,
     healthsitesService: {
       getHealthsites: async () => healthsites
     }
@@ -425,11 +432,68 @@ test('el store rechaza persistir un paciente inválido', async () => {
   );
 });
 
-test('health permanece público', async () => {
-  const response = await fetch(`${baseUrl}/health`);
+test('health y live permanecen públicos', async () => {
+  for (const path of ['/health', '/live']) {
+    const response = await fetch(`${baseUrl}${path}`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: 'ok', deploy: deployMetadata });
+  }
+});
 
+test('ready responde ok cuando el probe de readiness está sano', async () => {
+  const response = await fetch(`${baseUrl}/ready`);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { status: 'ok' });
+  assert.deepEqual(await response.json(), { status: 'ok', deploy: deployMetadata });
+});
+
+test('ready responde 503 cuando el probe falla', async () => {
+  const failingApp = createApp(new PatientStore([initialPatient]), {
+    verifyIdToken,
+    readinessCheck: async () => false,
+    deployMetadata,
+    healthsitesService: {
+      getHealthsites: async () => healthsites
+    }
+  });
+  const failingServer = failingApp.listen(0);
+  await new Promise((resolve) => failingServer.once('listening', resolve));
+  const { port } = failingServer.address();
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/ready`);
+      assert.equal(response.status, 503);
+      assert.deepEqual(await response.json(), {
+        status: 'unavailable',
+        deploy: deployMetadata
+      });
+  } finally {
+    failingServer.close();
+  }
+});
+
+test('ready no consulta Healthsites ni depende del proveedor externo', async () => {
+  let healthsitesCalled = false;
+  const isolatedApp = createApp(new PatientStore([initialPatient]), {
+    verifyIdToken,
+    readinessCheck: async () => true,
+    deployMetadata,
+    healthsitesService: {
+      getHealthsites: async () => {
+        healthsitesCalled = true;
+        throw new Error('proveedor externo caído');
+      }
+    }
+  });
+  const isolatedServer = isolatedApp.listen(0);
+  await new Promise((resolve) => isolatedServer.once('listening', resolve));
+  const { port } = isolatedServer.address();
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/ready`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: 'ok', deploy: deployMetadata });
+    assert.equal(healthsitesCalled, false);
+  } finally {
+    isolatedServer.close();
+  }
 });
 
 test('GET /api/v1/healthsites devuelve centros normalizados', async () => {
