@@ -4,6 +4,7 @@ import { auth, db } from './firebase.js';
 import { FirestorePatientStore } from './firestore-patient-store.js';
 import { FirestoreReferralStore } from './firestore-referral-store.js';
 import { FirestoreUserStore } from './firestore-user-store.js';
+import { FirestoreInstitutionStore } from './firestore-institution-store.js';
 
 export async function startServer(options = {}) {
   const port = Number(options.port ?? process.env.PORT ?? 3000);
@@ -11,6 +12,7 @@ export async function startServer(options = {}) {
   const store = options.store ?? new FirestorePatientStore(db);
   const referralStore = options.referralStore ?? new FirestoreReferralStore(db);
   const userStore = options.userStore ?? new FirestoreUserStore(db);
+  const institutionStore = options.institutionStore ?? new FirestoreInstitutionStore(db);
   const verifyIdToken =
     options.verifyIdToken ?? ((token) => auth.verifyIdToken(token, true));
   const setCustomUserClaims =
@@ -35,6 +37,7 @@ export async function startServer(options = {}) {
     });
   const app = createApp(store, {
     userStore,
+    institutionStore,
     referralStore,
     verifyIdToken,
     setCustomUserClaims,

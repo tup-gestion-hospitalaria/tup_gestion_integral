@@ -10,6 +10,7 @@ export interface UserProfile {
   role: StoredUserRole | null;
   status: UserStatus;
   active: boolean;
+  institutionId?: string | null;
   createdAt?: string;
   createdBy?: string;
   updatedAt?: string;

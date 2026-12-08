@@ -74,6 +74,12 @@ export const routes: Routes = [
         canActivate: [adminAccountGuard],
       },
       {
+        path: 'institucion',
+        loadComponent: () =>
+          import('./pages/institution/institution').then((m) => m.InstitutionPage),
+        canActivate: [adminAccountGuard],
+      },
+      {
         path: 'cuenta-estado',
         loadComponent: () =>
           import('./pages/account-status/account-status').then((m) => m.AccountStatus),

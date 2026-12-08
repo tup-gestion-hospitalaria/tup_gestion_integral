@@ -245,9 +245,120 @@ paths:
       responses:
         '200':
           description: Transición aplicada
+  /api/v1/institutions/me:
+    get:
+      summary: Obtener la institución del usuario autenticado
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Institución encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Institution'
+        '401':
+          description: Token ausente o inválido
+        '403':
+          description: Cuenta no aprobada o asociada a otra institución
+        '404':
+          description: Usuario sin institución o documento inexistente
+    patch:
+      summary: Actualizar datos y horarios institucionales (solo admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstitutionPatch'
+      responses:
+        '200':
+          description: Institución actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Institution'
+        '400':
+          description: Datos u horarios inválidos
+        '401':
+          description: Token ausente o inválido
+        '403':
+          description: Requiere administrador de la institución configurada
+        '404':
+          description: Usuario sin institución o documento inexistente
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  schemas:
+    ScheduleSlot:
+      type: object
+      required: [dayOfWeek, startTime, endTime]
+      properties:
+        dayOfWeek:
+          type: integer
+          minimum: 1
+          maximum: 7
+        startTime:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+        endTime:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+    Institution:
+      type: object
+      required: [id, name, address, phone, email, active, openingHours]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        address:
+          type: string
+          maxLength: 200
+        phone:
+          type: string
+          maxLength: 30
+        email:
+          type: string
+        active:
+          type: boolean
+        openingHours:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlot'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    InstitutionPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        address:
+          type: string
+          minLength: 3
+          maxLength: 200
+        phone:
+          type: string
+          pattern: '^[+0-9 .()\-]{5,30}$'
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        openingHours:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlot'

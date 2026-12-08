@@ -7,6 +7,7 @@ export type HttpErrorContext =
   | 'referralCenters'
   | 'referralCreate'
   | 'referralTransition'
+  | 'institution'
   | 'generic';
 
 export function httpErrorMessageKey(error: HttpErrorResponse, context: HttpErrorContext): string {
@@ -47,6 +48,8 @@ export function httpErrorMessageKey(error: HttpErrorResponse, context: HttpError
       return 'REFERRAL.TRANSITION_ERROR';
     case 'referral':
       return 'REFERRAL.LOAD_ERROR';
+    case 'institution':
+      return 'INSTITUTION.LOAD_ERROR';
     default:
       return 'ERRORS.GENERIC';
   }

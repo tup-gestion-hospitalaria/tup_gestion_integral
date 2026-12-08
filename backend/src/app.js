@@ -21,6 +21,9 @@ import {
   createReferralService,
   registerReferralRoutes
 } from './referral-routes.js';
+import { InstitutionService } from './institution-service.js';
+import { InstitutionStore } from './institution-store.js';
+import { registerInstitutionRoutes } from './institution-routes.js';
 import { ReferralStore } from './referral-store.js';
 import {
   createHealthsitesService,
@@ -31,6 +34,7 @@ import { securityHeaders } from './middleware/security-headers.js';
 import { createRateLimiter } from './middleware/rate-limiter.js';
 import { requestId } from './middleware/request-id.js';
 import { createLogger, requestLogger } from './middleware/logger.js';
+import { getDeploymentInstitutionId } from './deployment-institution.js';
 import { getDeployMetadata } from './deploy-metadata.js';
 
 export function createApp(store = new PatientStore(), options = {}) {
@@ -49,6 +53,9 @@ export function createApp(store = new PatientStore(), options = {}) {
   app.set('trust proxy', trustProxyHops);
   const patientService = options.patientService ?? new PatientService(store);
   const userStore = options.userStore ?? new UserStore();
+  const institutionStore = options.institutionStore ?? new InstitutionStore();
+  const institutionService =
+    options.institutionService ?? new InstitutionService(institutionStore);
   const referralStore = options.referralStore ?? new ReferralStore();
   const referralService =
     options.referralService ??
@@ -71,6 +78,8 @@ export function createApp(store = new PatientStore(), options = {}) {
     });
 
   const authenticateRequest = authenticate(verifyIdToken);
+  const deploymentInstitutionId =
+    options.deploymentInstitutionId ?? getDeploymentInstitutionId();
 
   // Carga o crea automáticamente el perfil en userStore al autenticar
   const attachUserProfile = async (request, _response, next) => {
@@ -92,12 +101,24 @@ export function createApp(store = new PatientStore(), options = {}) {
         });
       }
 
+      if (deploymentInstitutionId && !profile.institutionId) {
+        const deploymentInstitution = await institutionStore.findById(deploymentInstitutionId);
+        if (deploymentInstitution && deploymentInstitution.active !== false) {
+          profile = await userStore.update(
+            uid,
+            { institutionId: deploymentInstitutionId },
+            uid
+          );
+        }
+      }
+
       request.user = {
         ...request.user,
         status: profile.status,
         active: profile.active,
         role: claimRole ?? null,
-        profileRole: profile.role ?? null
+        profileRole: profile.role ?? null,
+        institutionId: profile.institutionId ?? null
       };
       request.userProfile = profile;
       next();
@@ -509,6 +530,13 @@ export function createApp(store = new PatientStore(), options = {}) {
   registerReferralRoutes(app, {
     referralService,
     allowAuthenticatedUsers
+  });
+
+  registerInstitutionRoutes(app, {
+    institutionService,
+    deploymentInstitutionId,
+    allowAuthenticatedUsers,
+    allowAdmins
   });
 
   app.use((_request, response) => {
