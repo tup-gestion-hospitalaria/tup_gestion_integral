@@ -87,6 +87,7 @@ test('los workflows pre-merge despliegan 19-deploy sólo en staging', async () =
 
   assert.match(hostingWorkflow, /google-github-actions\/auth@v3/);
   assert.match(hostingWorkflow, /--only firestore --non-interactive/);
+  assert.match(hostingWorkflow, /EXPECTED_BACKEND_API_URL: \$\{\{ vars\.BACKEND_API_URL \}\}/);
   assert.match(hostingWorkflow, /EXPECTED_COMMIT_SHA: \$\{\{ env\.DEPLOY_SHA \}\}/);
 });
 

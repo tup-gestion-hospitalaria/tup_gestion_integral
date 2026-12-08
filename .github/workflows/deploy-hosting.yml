@@ -88,6 +88,7 @@ jobs:
         working-directory: frontend
         env:
           GIT_COMMIT_SHA: ${{ env.DEPLOY_SHA }}
+          EXPECTED_BACKEND_API_URL: ${{ vars.BACKEND_API_URL }}
         run: npm run ${{ env.DEPLOY_ENV == 'production' && 'build' || 'build:staging' }}
 
       - name: Deploy live channel in isolated Firebase project

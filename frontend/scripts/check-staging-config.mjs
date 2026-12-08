@@ -11,17 +11,28 @@ const forbidden = [
   '127.0.0.1:9099',
   'demo-tup-gestion-integral',
   'https://tup-gestion-integral.onrender.com/api',
-  'tup-gestion-integral.firebaseapp.com'
+  'tup-gestion-integral.firebaseapp.com',
 ];
 
 const invalidValue = forbidden.find((value) => bundle.includes(value));
+const expectedBackendApiUrl =
+  process.env.EXPECTED_BACKEND_API_URL ??
+  'https://gestion-hospitalaria-api-staging.onrender.com/api';
+
+if (
+  !expectedBackendApiUrl.startsWith('https://') ||
+  !expectedBackendApiUrl.includes('staging') ||
+  expectedBackendApiUrl.includes('tup-gestion-integral.onrender.com')
+) {
+  throw new Error('EXPECTED_BACKEND_API_URL no identifica una API staging aislada.');
+}
 if (invalidValue) {
   throw new Error(`Configuración de emulador en build staging: ${invalidValue}`);
 }
 if (!bundle.includes('staging')) {
   throw new Error('El build staging no contiene el marcador appEnv staging.');
 }
-if (!bundle.includes('gestion-hospitalaria-api-staging.onrender.com/api')) {
+if (!bundle.includes(expectedBackendApiUrl)) {
   throw new Error('El build staging no contiene una API aislada de producción.');
 }
 if (!bundle.includes('tup-gestion-integral-staging')) {
