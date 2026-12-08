@@ -1,0 +1,97 @@
+<section class="appointments-page">
+  <header>
+    <h2>{{ 'APPOINTMENTS.TITLE' | translate }}</h2>
+    <p>{{ 'APPOINTMENTS.SUBTITLE' | translate }}</p>
+  </header>
+
+  <div class="toolbar">
+    <label>
+      <span>{{ 'APPOINTMENTS.FIELD_PROFESSIONAL' | translate }}</span>
+      <select [(ngModel)]="professionalId" (ngModelChange)="loadAppointments()">
+        <option *ngFor="let professional of professionals" [value]="professional.id">
+          {{ professional.lastName }}, {{ professional.firstName }}
+        </option>
+      </select>
+    </label>
+
+    <label>
+      <span>{{ 'APPOINTMENTS.FIELD_DATE' | translate }}</span>
+      <input type="date" [(ngModel)]="selectedDate" (ngModelChange)="loadAppointments()" />
+    </label>
+
+    <div class="view-toggle" role="group" [attr.aria-label]="'APPOINTMENTS.VIEW_MODE' | translate">
+      <button type="button" [class.active]="viewMode === 'day'" (click)="setView('day')">
+        {{ 'APPOINTMENTS.VIEW_DAY' | translate }}
+      </button>
+      <button type="button" [class.active]="viewMode === 'week'" (click)="setView('week')">
+        {{ 'APPOINTMENTS.VIEW_WEEK' | translate }}
+      </button>
+    </div>
+
+    <a class="btn" routerLink="/turnos/nuevo" [queryParams]="{ professionalId }">
+      {{ 'APPOINTMENTS.NEW' | translate }}
+    </a>
+  </div>
+
+  <app-ui-state
+    [loading]="isLoading"
+    [errorKey]="errorMessageKey"
+    loadingKey="APPOINTMENTS.LOADING"
+  >
+    <div *ngIf="viewMode === 'day'" class="agenda-day">
+      <h3>{{ selectedDate | date: 'fullDate' : undefined : 'es-AR' }}</h3>
+      <p *ngIf="dayAvailabilitySlots.length" class="availability-band">
+        {{ 'APPOINTMENTS.AVAILABILITY' | translate }}:
+        <ng-container *ngFor="let slot of dayAvailabilitySlots; let last = last">
+          {{ slot.startTime }}–{{ slot.endTime }}<span *ngIf="!last">, </span>
+        </ng-container>
+      </p>
+      <p *ngIf="!dayAvailabilitySlots.length" class="empty-state">
+        {{ 'APPOINTMENTS.NO_AVAILABILITY' | translate }}
+      </p>
+
+      <div class="slot-grid" *ngIf="dayAppointments.length; else emptyDay">
+        <a
+          *ngFor="let appointment of dayAppointments"
+          class="appointment-chip"
+          [routerLink]="['/turnos', appointment.id]"
+          [attr.data-status]="appointment.status"
+        >
+          <strong
+            >{{ appointment.startsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE }}–{{
+              appointment.endsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE
+            }}</strong
+          >
+          <small>{{ statusLabel(appointment.status) }}</small>
+        </a>
+      </div>
+      <ng-template #emptyDay>
+        <p class="empty-state">{{ 'APPOINTMENTS.EMPTY_DAY' | translate }}</p>
+      </ng-template>
+    </div>
+
+    <div *ngIf="viewMode === 'week'" class="agenda-week">
+      <div class="week-columns">
+        <div *ngFor="let day of weekDays" class="week-day">
+          <h4>{{ day.date | date: 'EEE d/M' : undefined : 'es-AR' }}</h4>
+          <a
+            *ngFor="let appointment of appointmentsForDay(day.date)"
+            class="appointment-chip"
+            [routerLink]="['/turnos', appointment.id]"
+            [attr.data-status]="appointment.status"
+          >
+            <strong
+              >{{ appointment.startsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE }}–{{
+                appointment.endsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE
+              }}</strong
+            >
+            <small>{{ statusLabel(appointment.status) }}</small>
+          </a>
+          <p *ngIf="!appointmentsForDay(day.date).length" class="empty-state">
+            {{ 'APPOINTMENTS.EMPTY_DAY' | translate }}
+          </p>
+        </div>
+      </div>
+    </div>
+  </app-ui-state>
+</section>

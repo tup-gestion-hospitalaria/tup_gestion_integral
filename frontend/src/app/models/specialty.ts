@@ -2,6 +2,7 @@ export interface Specialty {
   id: string;
   institutionId: string;
   name: string;
+  category?: string;
   active: boolean;
   createdAt: string;
   createdBy: string;
@@ -11,5 +12,6 @@ export interface Specialty {
 
 export interface SpecialtyWritePayload {
   name: string;
+  category?: string;
   active?: boolean;
 }

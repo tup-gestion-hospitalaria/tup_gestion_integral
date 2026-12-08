@@ -1,0 +1,48 @@
+<section class="appointment-flow">
+  <header>
+    <h2>{{ 'APPOINTMENTS.TITLE_RESCHEDULE' | translate }}</h2>
+  </header>
+
+  <app-ui-state
+    [loading]="isLoading"
+    [errorKey]="errorMessageKey"
+    loadingKey="APPOINTMENTS.LOADING"
+  >
+    <form *ngIf="appointment && professional" [formGroup]="form" (ngSubmit)="submit()">
+      <label>
+        <span>{{ 'APPOINTMENTS.FIELD_DATE' | translate }}</span>
+        <input type="date" formControlName="date" />
+      </label>
+
+      <p class="slot-duration-hint">
+        {{ 'APPOINTMENTS.SLOT_DURATION' | translate }}:
+        <strong>{{ appointmentDurationMinutes }} min</strong>
+      </p>
+
+      <app-appointment-day-chart
+        [dateYmd]="form.controls.date.value"
+        [availability]="professional.availability"
+        [appointments]="dayAppointments"
+        [durationMinutes]="appointmentDurationMinutes"
+        [selectedStartTime]="form.controls.startTime.value"
+        [excludeAppointmentId]="appointment.id"
+        [loading]="isLoadingDaySchedule"
+        (startTimeSelected)="onBookableStartSelected($event)"
+      />
+
+      <p *ngIf="form.controls.startTime.value" class="selected-slot">
+        {{ 'APPOINTMENTS.SELECTED_SLOT' | translate }}:
+        <strong>{{ form.controls.startTime.value }}</strong>
+      </p>
+
+      <div class="actions">
+        <button type="submit" [disabled]="form.invalid || isSubmitting || !hasValidBookableStart">
+          {{ 'APPOINTMENTS.SAVE' | translate }}
+        </button>
+        <a class="btn" [routerLink]="['/turnos', appointment.id]">{{
+          'COMMON.CANCEL' | translate
+        }}</a>
+      </div>
+    </form>
+  </app-ui-state>
+</section>

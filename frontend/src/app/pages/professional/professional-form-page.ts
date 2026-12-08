@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -19,7 +19,10 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+
+import { HasUnsavedChanges } from '../../core/has-unsaved-changes';
+import { PROFESSIONAL_APPOINTMENT_DURATION_OPTIONS } from '../../core/professional-appointment-duration';
 
 import { wireBirthDatePickerControls } from '../../core/birth-date-picker.bridge';
 import { normalizeBirthDateInput, parseBirthDateToDate } from '../../core/birth-date.util';
@@ -52,6 +55,7 @@ import { UserService } from '../../services/user.service';
 import { AppToastService } from '../../shared/app-toast.service';
 import { ScheduleEditor } from '../../shared/schedule-editor';
 import { UiState } from '../../shared/ui-state';
+import { UnsavedChangesDialogService } from '../../shared/unsaved-changes-dialog.service';
 
 type FormMode = 'create' | 'edit';
 
@@ -87,7 +91,7 @@ const STEP_FIELDS: Record<number, string[]> = {
   templateUrl: './professional-form-page.html',
   styleUrl: './professional-form-page.css',
 })
-export class ProfessionalFormPage implements OnInit {
+export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
@@ -98,8 +102,10 @@ export class ProfessionalFormPage implements OnInit {
   private readonly userService = inject(UserService);
   private readonly translate = inject(TranslateService);
   private readonly toast = inject(AppToastService);
+  private readonly unsavedChangesDialog = inject(UnsavedChangesDialogService);
 
   readonly totalSteps = TOTAL_STEPS;
+  readonly appointmentDurationOptions = PROFESSIONAL_APPOINTMENT_DURATION_OPTIONS;
   readonly documentTypes = DOCUMENT_TYPES;
   readonly sexOptions = PROFESSIONAL_SEX_OPTIONS;
   readonly professions = PROFESSIONAL_PROFESSIONS;
@@ -123,6 +129,7 @@ export class ProfessionalFormPage implements OnInit {
   isSaving = false;
   loadErrorKey = '';
   stepFieldsShowErrors = false;
+  private originalSnapshot = '';
 
   readonly birthDatePickerControl = new FormControl<Date | null>(null);
   readonly maxBirthDate = new Date();
@@ -203,7 +210,51 @@ export class ProfessionalFormPage implements OnInit {
 
     if (this.mode === 'edit') {
       this.loadProfessional();
+      return;
     }
+
+    this.captureSnapshot();
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+    }
+  }
+
+  canDeactivate(): boolean | Observable<boolean> {
+    if (!this.hasUnsavedChanges()) {
+      return true;
+    }
+
+    return this.unsavedChangesDialog.open().pipe(
+      switchMap((choice) => {
+        if (choice === 'cancel') {
+          return of(false);
+        }
+        if (choice === 'discard') {
+          return of(true);
+        }
+        return this.persistChanges().pipe(
+          map((professional) => {
+            if (!professional) {
+              return false;
+            }
+            this.captureSnapshot();
+            this.toast.show(this.translate.instant('PROFESSIONALS.SAVE_SUCCESS'), 'ok');
+            return true;
+          }),
+        );
+      }),
+    );
+  }
+
+  hasUnsavedChanges(): boolean {
+    if (this.isLoading) {
+      return false;
+    }
+    return this.currentSnapshot() !== this.originalSnapshot;
   }
 
   progressValue(): number {
@@ -258,6 +309,7 @@ export class ProfessionalFormPage implements OnInit {
       profession: ['', Validators.required],
       specialtyIds: [[] as string[]],
       active: [true],
+      appointmentDurationMinutes: [30, Validators.required],
     });
   }
 
@@ -282,9 +334,11 @@ export class ProfessionalFormPage implements OnInit {
           specialtyIds: professional.specialtyIds,
           userId: professional.userId,
           active: professional.active,
+          appointmentDurationMinutes: professional.appointmentDurationMinutes,
         });
         this.availability = professional.availability.map((slot) => ({ ...slot }));
         this.identityVerified = true;
+        this.captureSnapshot();
         this.isLoading = false;
       },
       error: (error: HttpErrorResponse) => {
@@ -432,7 +486,29 @@ export class ProfessionalFormPage implements OnInit {
       return;
     }
 
+    if (!this.hasUnsavedChanges()) {
+      this.toast.show(this.translate.instant('COMMON.UNSAVED_CHANGES_NONE'), 'ok');
+      return;
+    }
+
     this.isSaving = true;
+    this.persistChanges().subscribe({
+      next: (professional) => {
+        this.isSaving = false;
+        if (!professional) {
+          return;
+        }
+        this.captureSnapshot();
+        this.toast.show(this.translate.instant('PROFESSIONALS.SAVE_SUCCESS'), 'ok');
+        this.router.navigate(['/profesionales', professional.id]);
+      },
+      error: () => {
+        this.isSaving = false;
+      },
+    });
+  }
+
+  private persistChanges(): Observable<Professional | null> {
     const raw = this.form.getRawValue();
     const payload = {
       ...raw,
@@ -447,16 +523,22 @@ export class ProfessionalFormPage implements OnInit {
         ? this.professionalService.createProfessional(payload)
         : this.professionalService.replaceProfessional(this.professionalId, payload);
 
-    request$.subscribe({
-      next: (professional) => {
-        this.isSaving = false;
-        this.toast.show(this.translate.instant('PROFESSIONALS.SAVE_SUCCESS'), 'ok');
-        this.router.navigate(['/profesionales', professional.id]);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.isSaving = false;
+    return request$.pipe(
+      catchError((error: HttpErrorResponse) => {
         this.toast.show(this.translate.instant(httpErrorMessageKey(error, 'professionals')), 'err');
-      },
+        return of(null);
+      }),
+    );
+  }
+
+  private captureSnapshot(): void {
+    this.originalSnapshot = this.currentSnapshot();
+  }
+
+  private currentSnapshot(): string {
+    return JSON.stringify({
+      form: this.form.getRawValue(),
+      availability: this.availability,
     });
   }
 }

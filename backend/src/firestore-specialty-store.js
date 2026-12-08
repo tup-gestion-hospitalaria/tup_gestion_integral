@@ -8,7 +8,10 @@ export class FirestoreSpecialtyStoreError extends Error {
 }
 
 function specialtyNameIndexId(institutionId, name) {
-  return `${institutionId}__${specialtyNameKey(name)}`;
+  const nameKey = specialtyNameKey(name);
+  // Firestore document IDs cannot contain "/" (e.g. "y/o" in specialty names).
+  const safeNameKey = encodeURIComponent(nameKey);
+  return `${institutionId}__${safeNameKey}`;
 }
 
 export class FirestoreSpecialtyStore {

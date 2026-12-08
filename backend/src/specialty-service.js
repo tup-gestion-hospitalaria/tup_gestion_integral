@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { DEFAULT_SPECIALTIES } from './default-specialties.js';
 import {
   createAuditFields,
   normalizeStoredSpecialty,
@@ -55,6 +56,38 @@ export class SpecialtyService {
         item.institutionId === institutionId &&
         specialtyNameKey(item.name) === key
     );
+  }
+
+  async ensureDefaultSpecialties(institutionId, actorId = 'system') {
+    const existing = await this.store.listAll();
+    const existingKeys = new Set(
+      existing
+        .filter((item) => item.institutionId === institutionId)
+        .map((item) => specialtyNameKey(item.name))
+    );
+
+    let inserted = 0;
+    const audit = createAuditFields(actorId);
+
+    for (const entry of DEFAULT_SPECIALTIES) {
+      const key = specialtyNameKey(entry.name);
+      if (existingKeys.has(key)) {
+        continue;
+      }
+
+      const id = randomUUID();
+      await this.store.insert(id, {
+        name: entry.name,
+        category: entry.category,
+        institutionId,
+        active: true,
+        ...audit
+      });
+      existingKeys.add(key);
+      inserted += 1;
+    }
+
+    return { inserted };
   }
 
   handleStoreError(error) {

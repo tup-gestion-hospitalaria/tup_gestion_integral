@@ -1,0 +1,89 @@
+.appointment-flow {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  max-width: 48rem;
+}
+
+.appointment-flow form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.appointment-flow label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.empty-state {
+  margin: 0;
+  color: #5c5c5c;
+  font-size: 0.9rem;
+}
+
+.patient-lookup {
+  display: grid;
+  gap: 0.35rem;
+  position: relative;
+}
+
+.patient-suggestions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #c9c9c9;
+  border-radius: 0.35rem;
+  background: #fff;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.patient-suggestions li + li {
+  border-top: 1px solid #ececec;
+}
+
+.patient-suggestions button {
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.65rem;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.patient-suggestions button:hover,
+.patient-suggestions button:focus-visible {
+  background: #f3f6ff;
+}
+
+.hint,
+.selected-patient {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.selected-patient {
+  color: #1f4f2e;
+  font-weight: 600;
+}
+
+.slot-duration-hint,
+.selected-slot {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.slot-duration-hint .hint {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.85rem;
+  color: #5c5c5c;
+  font-weight: normal;
+}

@@ -1,6 +1,7 @@
 import { isValidCuil, normalizeCuil } from './cuil-utils.js';
 import { isValidBirthDate, normalizeDocumentNumber } from './patient-schema.js';
 import { normalizeScheduleSlots, validateSlotsWithinOpeningHours } from './schedule-utils.js';
+import { normalizeProfessionalAppointmentDurationMinutes } from './professional-appointment-duration.js';
 
 const EMAIL_PATTERN =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
@@ -40,6 +41,7 @@ export const PROFESSIONAL_BUSINESS_FIELDS = [
   'specialtyIds',
   'userId',
   'availability',
+  'appointmentDurationMinutes',
   'active'
 ];
 
@@ -132,6 +134,13 @@ function normalizeProfessionalSlice(data) {
     }
     result.availability = schedule.value;
   }
+  if (data.appointmentDurationMinutes !== undefined) {
+    const duration = normalizeProfessionalAppointmentDurationMinutes(data.appointmentDurationMinutes);
+    if (!duration.ok) {
+      return { ok: false, message: duration.message, code: duration.code };
+    }
+    result.appointmentDurationMinutes = duration.value;
+  }
   if (data.active !== undefined) {
     result.active = data.active;
   }
@@ -159,6 +168,7 @@ function validateProfessionalFields(value, { requireAll = false, existing = {} }
     if (
       field === 'active' ||
       field === 'availability' ||
+      field === 'appointmentDurationMinutes' ||
       field === 'specialtyIds' ||
       field === 'userId' ||
       field === 'landline'
@@ -297,6 +307,9 @@ function buildNormalizedProfessional(value) {
     specialtyIds: value.specialtyIds ?? [],
     userId: value.userId ?? null,
     availability: value.availability ?? [],
+    appointmentDurationMinutes:
+      value.appointmentDurationMinutes ??
+      normalizeProfessionalAppointmentDurationMinutes(undefined).value,
     active: value.active !== false
   };
 }
@@ -309,6 +322,7 @@ export function validateProfessionalCreate(data) {
   const normalized = normalizeProfessionalSlice({
     ...data,
     availability: data.availability ?? [],
+    appointmentDurationMinutes: data.appointmentDurationMinutes,
     specialtyIds: data.specialtyIds ?? [],
     userId: data.userId ?? null,
     landline: data.landline ?? '',
@@ -457,6 +471,9 @@ export function normalizeStoredProfessional(professional) {
     landline: professional.landline ?? '',
     specialtyIds: Array.isArray(professional.specialtyIds) ? professional.specialtyIds : [],
     availability: Array.isArray(professional.availability) ? professional.availability : [],
+    appointmentDurationMinutes: normalizeProfessionalAppointmentDurationMinutes(
+      professional.appointmentDurationMinutes
+    ).value,
     userId: professional.userId ?? null,
     active: professional.active !== false
   };

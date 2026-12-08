@@ -579,6 +579,88 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Professional'
+  /api/v1/appointments:
+    get:
+      summary: Listar turnos de la institución
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: professionalId
+          in: query
+          schema:
+            type: string
+        - name: patientId
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, confirmed, attended, cancelled, absent]
+      responses:
+        '200':
+          description: Lista paginada de turnos
+    post:
+      summary: Crear turno en estado pendiente
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Turno creado
+        '409':
+          description: Superposición u horario inválido
+  /api/v1/appointments/{id}:
+    get:
+      summary: Obtener turno por id
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detalle del turno
+    patch:
+      summary: Reprogramar turno
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Turno actualizado
+  /api/v1/appointments/{id}/transitions:
+    post:
+      summary: Cambiar estado del turno
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Transición aplicada
 components:
   securitySchemes:
     bearerAuth:

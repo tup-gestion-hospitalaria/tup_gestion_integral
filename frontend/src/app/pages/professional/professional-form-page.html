@@ -292,6 +292,16 @@
               </div>
             </dl>
 
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>{{ 'PROFESSIONALS.APPOINTMENT_DURATION' | translate }}</mat-label>
+              <mat-select formControlName="appointmentDurationMinutes">
+                <mat-option *ngFor="let minutes of appointmentDurationOptions" [value]="minutes">
+                  {{ minutes }} min
+                </mat-option>
+              </mat-select>
+            </mat-form-field>
+            <p class="field-hint">{{ 'PROFESSIONALS.APPOINTMENT_DURATION_HINT' | translate }}</p>
+
             <h4>{{ 'PROFESSIONALS.AVAILABILITY' | translate }}</h4>
             <app-schedule-editor
               [slots]="availability"

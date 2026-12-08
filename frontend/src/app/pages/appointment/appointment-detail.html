@@ -1,0 +1,50 @@
+<section class="appointment-flow">
+  <app-ui-state
+    [loading]="isLoading"
+    [errorKey]="errorMessageKey"
+    loadingKey="APPOINTMENTS.LOADING"
+  >
+    <ng-container *ngIf="appointment">
+      <header>
+        <h2>{{ 'APPOINTMENTS.TITLE_DETAIL' | translate }}</h2>
+        <p>
+          {{ appointment.startsAt | date: 'dd/MM/yyyy HH:mm' : APPOINTMENT_TIMEZONE }}
+          –
+          {{ appointment.endsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE }}
+        </p>
+        <p>
+          <strong>{{ statusLabel(appointment.status) }}</strong>
+        </p>
+      </header>
+
+      <p *ngIf="appointment.reason">
+        <span>{{ 'APPOINTMENTS.FIELD_REASON' | translate }}:</span> {{ appointment.reason }}
+      </p>
+      <p *ngIf="appointment.notes">
+        <span>{{ 'APPOINTMENTS.FIELD_NOTES' | translate }}:</span> {{ appointment.notes }}
+      </p>
+
+      <div class="actions">
+        <a
+          *ngIf="canReschedule"
+          class="btn"
+          [routerLink]="['/turnos', appointment.id, 'reprogramar']"
+        >
+          {{ 'APPOINTMENTS.RESCHEDULE' | translate }}
+        </a>
+        <a class="btn" routerLink="/turnos">{{ 'APPOINTMENTS.BACK_LIST' | translate }}</a>
+      </div>
+
+      <div *ngIf="allowedTransitions.length" class="actions">
+        <button
+          *ngFor="let status of allowedTransitions"
+          type="button"
+          [disabled]="isTransitioning"
+          (click)="transitionTo(status)"
+        >
+          {{ transitionLabel(status) }}
+        </button>
+      </div>
+    </ng-container>
+  </app-ui-state>
+</section>

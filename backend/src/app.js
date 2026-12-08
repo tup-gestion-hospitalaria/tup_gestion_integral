@@ -21,6 +21,11 @@ import {
   createReferralService,
   registerReferralRoutes
 } from './referral-routes.js';
+import {
+  createAppointmentService,
+  registerAppointmentRoutes
+} from './appointment-routes.js';
+import { AppointmentStore } from './appointment-store.js';
 import { InstitutionService } from './institution-service.js';
 import { InstitutionStore } from './institution-store.js';
 import { SpecialtyService } from './specialty-service.js';
@@ -117,7 +122,18 @@ export function createApp(store = new PatientStore(), options = {}) {
     options.institutionService ??
     new InstitutionService(institutionStore, {
       listProfessionalAvailability: async (institutionId) =>
-        professionalService.listAvailabilityByInstitution(institutionId)
+        professionalService.listAvailabilityByInstitution(institutionId),
+      onInstitutionCreated: async (institutionId, actorId) => {
+        await specialtyService.ensureDefaultSpecialties(institutionId, actorId);
+      }
+    });
+  const appointmentStore = options.appointmentStore ?? new AppointmentStore();
+  const appointmentService =
+    options.appointmentService ??
+    createAppointmentService({
+      appointmentStore,
+      patientService,
+      professionalService
     });
   const setCustomUserClaims =
     options.setCustomUserClaims ??
@@ -617,6 +633,11 @@ export function createApp(store = new PatientStore(), options = {}) {
     deploymentInstitutionId,
     allowAuthenticatedUsers,
     allowAdmins
+  });
+
+  registerAppointmentRoutes(app, {
+    appointmentService,
+    allowAuthenticatedUsers
   });
 
   app.use((_request, response) => {

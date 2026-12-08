@@ -1,4 +1,4 @@
-export const SPECIALTY_BUSINESS_FIELDS = ['name', 'active'];
+export const SPECIALTY_BUSINESS_FIELDS = ['name', 'active', 'category'];
 
 export function createAuditFields(actorId, now = new Date().toISOString()) {
   return {
@@ -13,6 +13,22 @@ function collapseName(value) {
   return String(value ?? '').trim().replace(/\s+/g, ' ');
 }
 
+function validateCategoryField(data, { required = false } = {}) {
+  if (data.category === undefined || data.category === null || data.category === '') {
+    if (required) {
+      return { ok: false, message: 'La propiedad "category" es obligatoria.' };
+    }
+    return { ok: true, value: undefined };
+  }
+
+  const category = collapseName(data.category);
+  if (category.length < 2 || category.length > 80) {
+    return { ok: false, message: 'La propiedad "category" debe tener entre 2 y 80 caracteres.' };
+  }
+
+  return { ok: true, value: category };
+}
+
 export function validateSpecialtyCreate(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     return { ok: false, message: 'El cuerpo debe ser un objeto JSON.' };
@@ -23,13 +39,21 @@ export function validateSpecialtyCreate(data) {
     return { ok: false, message: 'La propiedad "name" debe tener entre 2 y 80 caracteres.' };
   }
 
-  return {
-    ok: true,
-    value: {
-      name,
-      active: true
-    }
+  const categoryCheck = validateCategoryField(data);
+  if (!categoryCheck.ok) {
+    return categoryCheck;
+  }
+
+  const value = {
+    name,
+    active: true
   };
+
+  if (categoryCheck.value !== undefined) {
+    value.category = categoryCheck.value;
+  }
+
+  return { ok: true, value };
 }
 
 export function validateSpecialtyPatch(data) {
@@ -65,6 +89,16 @@ export function validateSpecialtyPatch(data) {
       return { ok: false, message: 'La propiedad "active" debe ser booleana.' };
     }
     result.active = data.active;
+  }
+
+  if (data.category !== undefined) {
+    const categoryCheck = validateCategoryField(data);
+    if (!categoryCheck.ok) {
+      return categoryCheck;
+    }
+    if (categoryCheck.value !== undefined) {
+      result.category = categoryCheck.value;
+    }
   }
 
   return { ok: true, value: result };

@@ -5,6 +5,7 @@ import { approvedAccountGuard } from './core/guards/approved-account-guard';
 import { institutionAccountGuard } from './core/guards/institution-account-guard';
 import { authGuard } from './core/guards/auth-guard';
 import { autoLoginGuard } from './core/guards/auto-login-guard';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 
 export const routes: Routes = [
   {
@@ -81,6 +82,32 @@ export const routes: Routes = [
         canActivate: [adminAccountGuard],
       },
       {
+        path: 'turnos',
+        loadComponent: () =>
+          import('./pages/appointments/appointments').then((m) => m.AppointmentsPage),
+        canActivate: [institutionAccountGuard],
+      },
+      {
+        path: 'turnos/nuevo',
+        loadComponent: () =>
+          import('./pages/appointment/appointment-form-page').then((m) => m.AppointmentFormPage),
+        canActivate: [institutionAccountGuard],
+      },
+      {
+        path: 'turnos/:id/reprogramar',
+        loadComponent: () =>
+          import('./pages/appointment/appointment-reschedule-page').then(
+            (m) => m.AppointmentReschedulePage,
+          ),
+        canActivate: [institutionAccountGuard],
+      },
+      {
+        path: 'turnos/:id',
+        loadComponent: () =>
+          import('./pages/appointment/appointment-detail').then((m) => m.AppointmentDetail),
+        canActivate: [institutionAccountGuard],
+      },
+      {
         path: 'profesionales',
         loadComponent: () =>
           import('./pages/professionals/professionals').then((m) => m.Professionals),
@@ -91,6 +118,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/professional/professional-form-page').then((m) => m.ProfessionalFormPage),
         canActivate: [adminAccountGuard, institutionAccountGuard],
+        canDeactivate: [unsavedChangesGuard],
         data: { mode: 'create' },
       },
       {
@@ -98,6 +126,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/professional/professional-form-page').then((m) => m.ProfessionalFormPage),
         canActivate: [adminAccountGuard, institutionAccountGuard],
+        canDeactivate: [unsavedChangesGuard],
         data: { mode: 'edit' },
       },
       {
