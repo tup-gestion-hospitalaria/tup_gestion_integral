@@ -1,15 +1,9 @@
 name: Validate Render deploy
 
 on:
-  pull_request:
-    branches:
-      - develop
-    types:
-      - opened
-      - synchronize
-      - reopened
   push:
     branches:
+      - 19-deploy
       - develop
       - main
   workflow_dispatch:
@@ -19,24 +13,22 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  DEPLOY_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-  DEPLOY_ENV: ${{ github.event_name == 'pull_request' && 'staging' || (github.ref_name == 'main' && 'production' || 'staging') }}
+  DEPLOY_SHA: ${{ github.sha }}
+  DEPLOY_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
 
 jobs:
   smoke:
-    name: Render ${{ github.head_ref || github.ref_name }} SHA + Healthsites
+    name: Render ${{ github.ref_name }} SHA + Healthsites
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
-      name: ${{ github.event_name == 'pull_request' && 'staging' || (github.ref_name == 'main' && 'production' || 'staging') }}
+      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
       url: ${{ vars.API_BASE_URL }}
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.DEPLOY_SHA }}
 
       - uses: actions/setup-node@v4
         with:

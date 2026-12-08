@@ -68,7 +68,7 @@ test('Hosting no acepta una versión anterior como falso positivo', async () => 
   );
 });
 
-test('los workflows pre-merge despliegan el SHA del PR sólo en staging', async () => {
+test('los workflows pre-merge despliegan 19-deploy sólo en staging', async () => {
   const hostingWorkflow = await readFile(
     new URL('../../.github/workflows/deploy-hosting.yml', import.meta.url),
     'utf8',
@@ -79,9 +79,9 @@ test('los workflows pre-merge despliegan el SHA del PR sólo en staging', async 
   );
 
   for (const workflow of [hostingWorkflow, renderWorkflow]) {
-    assert.match(workflow, /pull_request:/);
-    assert.match(workflow, /github\.event\.pull_request\.head\.sha/);
-    assert.match(workflow, /github\.event_name == 'pull_request' && 'staging'/);
+    assert.match(workflow, /branches:\s+\- 19-deploy\s+\- develop\s+\- main/);
+    assert.match(workflow, /DEPLOY_SHA: \$\{\{ github\.sha \}\}/);
+    assert.match(workflow, /DEPLOY_ENV: \$\{\{ github\.ref_name == 'main'/);
     assert.doesNotMatch(workflow, /pull_request_target:/);
   }
 
