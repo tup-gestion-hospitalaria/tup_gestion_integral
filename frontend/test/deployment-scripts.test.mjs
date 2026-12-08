@@ -90,6 +90,17 @@ test('los workflows pre-merge despliegan 19-deploy sólo en staging', async () =
   assert.match(hostingWorkflow, /EXPECTED_COMMIT_SHA: \$\{\{ env\.DEPLOY_SHA \}\}/);
 });
 
+test('el materializador crea el environment canónico requerido por Angular', async () => {
+  const materializer = await readFile(
+    new URL('../scripts/materialize-deploy-environment.mjs', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(materializer, /canonicalTarget/);
+  assert.match(materializer, /writeFile\(canonicalTarget, renderedEnvironment/);
+  assert.match(materializer, /writeFile\(stagingTarget, renderedEnvironment/);
+});
+
 function deployEnvironment(projectId) {
   return {
     APP_ENV: 'staging',
