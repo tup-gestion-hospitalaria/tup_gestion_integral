@@ -1,6 +1,6 @@
 {
-  "component": "render",
-  "expectedCommitSha": "a78d17df8311634d976a021d1289c6a536404e2e",
-  "requestedAt": "2026-12-08T06:40:00Z",
-  "reason": "Validar la restauración pre-merge de Render staging antes de reactivar Auto-Deploy"
+  "component": "hosting",
+  "expectedCommitSha": "8cc00f118e58ef67f07d7995d325b502e2348193",
+  "requestedAt": "2026-12-08T07:04:00Z",
+  "reason": "Validar el rollback pre-merge de Firebase Hosting staging antes de restaurar la release actual"
 }
