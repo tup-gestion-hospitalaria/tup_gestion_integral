@@ -12,6 +12,8 @@ docs/resumen-aplicacion.md
 # Integración local Antigravity y Trello
 AGENTS.md
 scripts/
+!frontend/scripts/
+!frontend/scripts/run-e2e.mjs
 .env.trello
 repotesting/
 

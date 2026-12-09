@@ -20,7 +20,6 @@ describe('UserService', () => {
     status: 'approved',
     active: true,
   };
-
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -29,7 +28,9 @@ describe('UserService', () => {
     httpMock = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => httpMock.verify());
+  afterEach(() => {
+    httpMock.verify();
+  });
 
   it('actualiza el perfil propio', async () => {
     const payload = { displayName: 'Ana Pérez', photoUrl: null };
@@ -65,5 +66,22 @@ describe('UserService', () => {
     expect(request.request.body).toEqual({ status: 'approved', role: 'professional' });
     request.flush({ ...user, uid: 'pending-1' });
     expect((await result).status).toBe('approved');
+  });
+
+  it('obtiene el perfil actual desde /users/me', async () => {
+    const result = firstValueFrom(service.getMe());
+    const request = httpMock.expectOne(`${environment.backendApiUrl}/users/me`);
+    expect(request.request.method).toBe('GET');
+    request.flush(user);
+
+    await expect(result).resolves.toEqual(user);
+  });
+
+  it('propaga los errores HTTP de /users/me', async () => {
+    const result = firstValueFrom(service.getMe());
+    const request = httpMock.expectOne(`${environment.backendApiUrl}/users/me`);
+    request.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    await expect(result).rejects.toMatchObject({ status: 401 });
   });
 });

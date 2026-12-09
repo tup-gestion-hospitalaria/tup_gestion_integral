@@ -346,6 +346,81 @@ test('dos altas concurrentes con la misma clave son una sola operación', async 
   assert.equal(stored.length, 1);
 });
 
+test('bloquea saltos inválidos en el grafo y estados terminales', async () => {
+  const createResponse = await fetch(`${baseUrl}/api/v1/referrals`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders('user') },
+    body: JSON.stringify(
+      referralPayload({
+        destination: {
+          healthsiteId: 'hs-graph',
+          name: 'Centro Grafo',
+          address: 'Grafo 1'
+        }
+      })
+    )
+  });
+  const created = await createResponse.json();
+
+  const skipToAccepted = await fetch(
+    `${baseUrl}/api/v1/referrals/${created.id}/transitions`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders('admin') },
+      body: JSON.stringify({ to: 'accepted' })
+    }
+  );
+  assert.equal(skipToAccepted.status, 409);
+
+  await fetch(`${baseUrl}/api/v1/referrals/${created.id}/transitions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders('user') },
+    body: JSON.stringify({ to: 'submitted' })
+  });
+  await fetch(`${baseUrl}/api/v1/referrals/${created.id}/transitions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders('admin') },
+    body: JSON.stringify({ to: 'rejected', rejectionReason: 'No corresponde' })
+  });
+
+  const fromTerminal = await fetch(
+    `${baseUrl}/api/v1/referrals/${created.id}/transitions`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders('admin') },
+      body: JSON.stringify({ to: 'submitted' })
+    }
+  );
+  assert.equal(fromTerminal.status, 409);
+});
+
+test('un usuario ajeno no puede enviar el borrador de otro', async () => {
+  const createResponse = await fetch(`${baseUrl}/api/v1/referrals`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders('user') },
+    body: JSON.stringify(
+      referralPayload({
+        destination: {
+          healthsiteId: 'hs-owner-only',
+          name: 'Centro Dueño',
+          address: 'Dueño 1'
+        }
+      })
+    )
+  });
+  const created = await createResponse.json();
+
+  const foreignSubmit = await fetch(
+    `${baseUrl}/api/v1/referrals/${created.id}/transitions`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders('other-user') },
+      body: JSON.stringify({ to: 'submitted' })
+    }
+  );
+  assert.equal(foreignSubmit.status, 403);
+});
+
 test('transiciones inválidas y permisos de rol', async () => {
   const createResponse = await fetch(`${baseUrl}/api/v1/referrals`, {
     method: 'POST',

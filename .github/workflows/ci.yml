@@ -212,7 +212,7 @@ jobs:
           node-version: "24.14.1"
 
       - uses: actions/setup-java@v4
-        if: steps.detect.outputs.backend_emulator != '' || steps.detect.outputs.frontend_emulator != ''
+        if: steps.detect.outputs.backend_emulator != '' || steps.detect.outputs.frontend_emulator != '' || steps.detect.outputs.frontend_e2e == 'true'
         with:
           distribution: temurin
           java-version: "21"
@@ -222,7 +222,7 @@ jobs:
         run: npm install --global npm@11.11.0
 
       - name: Install backend dependencies
-        if: steps.detect.outputs.backend_emulator != '' || steps.detect.outputs.backend_e2e == 'true'
+        if: steps.detect.outputs.backend_emulator != '' || steps.detect.outputs.backend_e2e == 'true' || steps.detect.outputs.frontend_e2e == 'true'
         working-directory: backend
         run: |
           mkdir -p ci-reports
@@ -257,6 +257,11 @@ jobs:
         run: |
           set -o pipefail
           npm run ${{ steps.detect.outputs.frontend_emulator }} 2>&1 | tee ci-reports/integration-emulator.log
+
+      - name: Install Playwright Chromium
+        if: steps.detect.outputs.frontend_e2e == 'true'
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
 
       - name: Run frontend E2E tests
         if: steps.detect.outputs.frontend_e2e == 'true'

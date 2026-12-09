@@ -117,6 +117,7 @@ paths:
           description: Paciente no encontrado
     put:
       summary: Reemplazar paciente (admin o administrative)
+      description: Requiere la versión vigente. Una versión ausente o inválida produce 400; una versión válida pero obsoleta produce 409.
       security:
         - bearerAuth: []
       parameters:
@@ -125,11 +126,22 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientReplace'
       responses:
         '200':
           description: Paciente actualizado
+        '400':
+          description: Versión obligatoria ausente o inválida, o datos de paciente inválidos
+        '409':
+          description: Versión entera positiva válida pero obsoleta
     patch:
       summary: Actualizar parcialmente paciente (admin o administrative)
+      description: Requiere la versión vigente. Una versión ausente o inválida produce 400; una versión válida pero obsoleta produce 409.
       security:
         - bearerAuth: []
       parameters:
@@ -138,11 +150,22 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientPatch'
       responses:
         '200':
           description: Paciente actualizado
+        '400':
+          description: Versión obligatoria ausente o inválida, o datos de paciente inválidos
+        '409':
+          description: Versión entera positiva válida pero obsoleta
     delete:
       summary: Desactivar paciente (soft delete, admin o administrative)
+      description: Requiere la versión vigente como query. Una versión ausente o inválida produce 400; una versión válida pero obsoleta produce 409.
       security:
         - bearerAuth: []
       parameters:
@@ -151,12 +174,18 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/RequiredVersionQuery'
       responses:
-        '200':
+        '204':
           description: Paciente desactivado
+        '400':
+          description: Versión obligatoria ausente o inválida
+        '409':
+          description: Versión entera positiva válida pero obsoleta
   /api/v1/patients/{id}/restore:
     post:
       summary: Restaurar paciente desactivado (admin o administrative)
+      description: Requiere la versión vigente. Una versión ausente o inválida produce 400; una versión válida pero obsoleta produce 409.
       security:
         - bearerAuth: []
       parameters:
@@ -165,9 +194,19 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionRequest'
       responses:
         '200':
           description: Paciente restaurado
+        '400':
+          description: Versión obligatoria ausente o inválida
+        '409':
+          description: Versión entera positiva válida pero obsoleta, o paciente ya activo
   /api/v1/healthsites:
     get:
       summary: Consultar centros de salud externos (proxy Healthsites)
@@ -294,7 +333,82 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  parameters:
+    RequiredVersionQuery:
+      name: version
+      in: query
+      required: true
+      description: Versión entera positiva vigente del paciente.
+      schema:
+        type: integer
+        minimum: 1
   schemas:
+    Version:
+      type: integer
+      minimum: 1
+      description: Versión de concurrencia optimista.
+    VersionRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+    PatientBusinessFields:
+      type: object
+      properties:
+        fullName:
+          type: string
+        lastName:
+          type: string
+        documentNumber:
+          type: string
+        birthDate:
+          type: string
+          pattern: '^\d{2}-\d{2}-\d{4}$'
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        contactPreference:
+          type: string
+          enum: ['', call, whatsapp, email]
+        contactHours:
+          type: string
+        city:
+          type: string
+        country:
+          type: string
+        privateCare:
+          type: boolean
+        insuranceName:
+          type: string
+        affiliateNumber:
+          type: string
+        plan:
+          type: string
+        picture:
+          type: string
+        active:
+          type: boolean
+    PatientReplace:
+      allOf:
+        - $ref: '#/components/schemas/PatientBusinessFields'
+        - type: object
+          required: [fullName, lastName, documentNumber, birthDate, email, phone, contactPreference, contactHours, city, country, privateCare, insuranceName, affiliateNumber, plan, picture, active, version]
+          properties:
+            version:
+              $ref: '#/components/schemas/Version'
+    PatientPatch:
+      allOf:
+        - $ref: '#/components/schemas/PatientBusinessFields'
+        - type: object
+          minProperties: 2
+          required: [version]
+          properties:
+            version:
+              $ref: '#/components/schemas/Version'
     ScheduleSlot:
       type: object
       required: [dayOfWeek, startTime, endTime]

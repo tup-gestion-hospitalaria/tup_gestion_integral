@@ -19,6 +19,15 @@
 
     <img src="/logo-proyect.png" class="logo-header" alt="" aria-hidden="true" />
     <span class="title">{{ 'APP.TITLE' | translate }}</span>
+    <button
+      *ngIf="authService.isAuthenticated()"
+      mat-button
+      type="button"
+      class="logout-button"
+      (click)="logout()"
+    >
+      {{ 'SETTINGS.LOGOUT' | translate }}
+    </button>
   </mat-toolbar>
 
   <mat-sidenav-container class="sidenav-container">

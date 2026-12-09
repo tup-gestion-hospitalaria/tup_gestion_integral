@@ -133,7 +133,10 @@ export function validateOwnProfileUpdate(data) {
   }
 
   if (data.displayName !== undefined) {
-    const name = String(data.displayName).trim();
+    if (typeof data.displayName !== 'string') {
+      return 'displayName debe ser un texto.';
+    }
+    const name = data.displayName.trim();
     if (name.length < 2 || name.length > 120) {
       return 'displayName debe tener entre 2 y 120 caracteres.';
     }

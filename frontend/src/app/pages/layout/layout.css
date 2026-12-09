@@ -36,6 +36,11 @@
   overflow-wrap: anywhere;
 }
 
+.logout-button {
+  flex: none;
+  color: inherit;
+}
+
 .sidenav-container {
   flex: 1;
   min-height: 0;

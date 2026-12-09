@@ -14,6 +14,7 @@ const state = {} as RouterStateSnapshot;
 
 describe('autoLoginGuard', () => {
   let authService: {
+    accountProfile: { status: string } | null;
     waitForAuthState: ReturnType<typeof vi.fn>;
     isAuthenticated: ReturnType<typeof vi.fn>;
   };
@@ -22,6 +23,7 @@ describe('autoLoginGuard', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
     authService = {
+      accountProfile: { status: 'approved' },
       waitForAuthState: vi.fn().mockResolvedValue(undefined),
       isAuthenticated: vi.fn(),
     };
@@ -54,4 +56,16 @@ describe('autoLoginGuard', () => {
     expect(authService.waitForAuthState).toHaveBeenCalled();
     expect(result).toBe(true);
   });
+
+  it.each(['pending', 'rejected'] as const)(
+    'redirects %s authenticated users to cuenta-estado',
+    async (status) => {
+      authService.isAuthenticated.mockReturnValue(true);
+      authService.accountProfile = { status };
+
+      const result = await TestBed.runInInjectionContext(() => autoLoginGuard(route, state));
+
+      expect(result).toEqual(router.createUrlTree(['/cuenta-estado']));
+    },
+  );
 });

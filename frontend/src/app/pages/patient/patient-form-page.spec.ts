@@ -8,6 +8,37 @@ import { PatientFormPage } from './patient-form-page';
 import { AppToastService } from '../../shared/app-toast.service';
 
 describe('PatientFormPage', () => {
+  it('marca el formulario inválido y no envía solicitudes de alta', () => {
+    const createPatient = vi.fn();
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { mode: 'create' } } } },
+        { provide: Router, useValue: { navigate: vi.fn() } },
+        { provide: PatientService, useValue: { createPatient } },
+        { provide: TranslateService, useValue: { instant: (key: string) => key } },
+        { provide: AppToastService, useValue: { show: vi.fn() } },
+      ],
+    });
+
+    const component = TestBed.runInInjectionContext(() => new PatientFormPage());
+    component.ngOnInit();
+    component.form.patchValue({
+      fullName: 'A',
+      lastName: '',
+      documentNumber: '12',
+      birthDate: '31-02-2030',
+      email: 'correo-inválido',
+    });
+
+    component.submit();
+
+    expect(component.form.invalid).toBe(true);
+    expect(component.form.controls['fullName'].touched).toBe(true);
+    expect(component.form.controls['documentNumber'].errors).toEqual({ documentFormat: true });
+    expect(createPatient).not.toHaveBeenCalled();
+  });
+
   it('crea un paciente normalizado y vuelve al listado', () => {
     vi.useFakeTimers();
     const createPatient = vi.fn().mockReturnValue(of(null));
