@@ -18,6 +18,17 @@ async function initializeFirebaseAuth(): Promise<Auth> {
       const { environment } = await import('../environments/environment');
       const app = initializeApp(environment.firebaseConfig);
       authInstance = getAuth(app);
+      const authEmulatorUrl =
+        'authEmulatorUrl' in environment &&
+        typeof (environment as { authEmulatorUrl?: string }).authEmulatorUrl === 'string'
+          ? (environment as { authEmulatorUrl: string }).authEmulatorUrl
+          : undefined;
+      if (authEmulatorUrl) {
+        const { connectAuthEmulator } = await import('firebase/auth');
+        connectAuthEmulator(authInstance, authEmulatorUrl, {
+          disableWarnings: true,
+        });
+      }
       return authInstance;
     })();
   }
