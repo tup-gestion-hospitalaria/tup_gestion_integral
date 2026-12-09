@@ -53,6 +53,41 @@ export function buildPatientBusinessFields(overrides = {}) {
   };
 }
 
+export const emulatorInstitutions = [
+  {
+    id: 'inst-hospital-italiano',
+    name: 'Hospital Italiano de La Plata',
+    address: 'Calle 51 1725, La Plata',
+    phone: '+54 221 453-5000',
+    email: 'contacto@hospital-italiano.example',
+    active: true,
+    openingHours: [
+      { dayOfWeek: 1, startTime: '08:00', endTime: '18:00' },
+      { dayOfWeek: 2, startTime: '08:00', endTime: '18:00' },
+      { dayOfWeek: 3, startTime: '08:00', endTime: '18:00' },
+      { dayOfWeek: 4, startTime: '08:00', endTime: '18:00' },
+      { dayOfWeek: 5, startTime: '08:00', endTime: '18:00' }
+    ],
+    createdAt: '2024-01-01T00:00:00.000Z',
+    updatedAt: '2024-01-01T00:00:00.000Z',
+    createdBy: 'system',
+    updatedBy: 'system'
+  },
+  {
+    id: 'inst-san-martin',
+    name: 'Hospital San Martín',
+    address: 'Avenida 1 1600, La Plata',
+    phone: '+54 221 425-1717',
+    email: 'contacto@hospital-san-martin.example',
+    active: true,
+    openingHours: [],
+    createdAt: '2024-01-01T00:00:00.000Z',
+    updatedAt: '2024-01-01T00:00:00.000Z',
+    createdBy: 'system',
+    updatedBy: 'system'
+  }
+];
+
 export const emulatorPatients = [
   {
     id: 'patient-1',

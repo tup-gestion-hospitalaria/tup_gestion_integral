@@ -12,6 +12,7 @@ import { auth, db } from '../../src/firebase.js';
 import { startServer } from '../../src/start-server.js';
 import {
   EMULATOR_PROJECT_ID,
+  emulatorInstitutions,
   emulatorPatients
 } from '../fixtures/emulator-data.js';
 import { resetAndSeedEmulators } from '../support/emulators.js';
@@ -26,6 +27,7 @@ let server;
 let rulesEnvironment;
 let pendingUid;
 const tokens = {};
+const originalInstitutionId = process.env.INSTITUTION_ID;
 
 async function request(path, { token, method = 'GET', body } = {}) {
   const headers = {};
@@ -40,6 +42,7 @@ async function request(path, { token, method = 'GET', body } = {}) {
 }
 
 before(async () => {
+  process.env.INSTITUTION_ID = emulatorInstitutions[0].id;
   await resetAndSeedEmulators();
 
   tokens.user = await signIn('user@example.test', 'User1234!');
@@ -109,6 +112,12 @@ after(async () => {
     await new Promise((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()));
     });
+  }
+
+  if (originalInstitutionId === undefined) {
+    delete process.env.INSTITUTION_ID;
+  } else {
+    process.env.INSTITUTION_ID = originalInstitutionId;
   }
 });
 
@@ -252,6 +261,43 @@ test('una cuenta aprobada sin rol no obtiene acceso operativo', async () => {
   const response = await request('/api/v1/patients', { token: tokens.noRole });
   assert.equal(response.status, 403);
   assert.equal((await response.json()).code, 'NO_ROLE');
+});
+
+test('persiste la configuración institucional y aplica permisos en el emulador', async () => {
+  assert.equal((await request('/api/v1/institutions/me')).status, 401);
+
+  const forbidden = await request('/api/v1/institutions/me', {
+    token: tokens.administrative,
+    method: 'PATCH',
+    body: { address: 'Calle no autorizada 123' }
+  });
+  assert.equal(forbidden.status, 403);
+
+  const patchResponse = await request('/api/v1/institutions/me', {
+    token: tokens.admin,
+    method: 'PATCH',
+    body: {
+      address: 'Diagonal 74 1234, La Plata',
+      phone: '+54 221 555-0303',
+      email: 'staging@hospital.example',
+      openingHours: [
+        { dayOfWeek: 1, startTime: '08:00', endTime: '12:00' },
+        { dayOfWeek: 1, startTime: '13:00', endTime: '18:00' }
+      ]
+    }
+  });
+  assert.equal(patchResponse.status, 200);
+
+  const getResponse = await request('/api/v1/institutions/me', {
+    token: tokens.administrative
+  });
+  assert.equal(getResponse.status, 200);
+  const institution = await getResponse.json();
+  assert.equal(institution.id, emulatorInstitutions[0].id);
+  assert.equal(institution.email, 'staging@hospital.example');
+
+  const persisted = await db.collection('institutions').doc(institution.id).get();
+  assert.equal(persisted.data().address, 'Diagonal 74 1234, La Plata');
 });
 
 test('se bloquean escalamiento de perfil, roles legados y administración propia', async () => {
@@ -429,6 +475,7 @@ test('las reglas Firestore rechazan lecturas y escrituras directas para todo rol
     await assertFails(getDoc(doc(clientDb, 'patients/patient-1')));
     await assertFails(getDoc(doc(clientDb, 'users/user-1')));
     await assertFails(getDoc(doc(clientDb, 'referrals/referral-direct')));
+    await assertFails(getDoc(doc(clientDb, 'institutions/inst-hospital-italiano')));
     await assertFails(
       setDoc(doc(clientDb, 'users/role-escalation'), {
         role: 'admin',
@@ -439,6 +486,11 @@ test('las reglas Firestore rechazan lecturas y escrituras directas para todo rol
     await assertFails(
       setDoc(doc(clientDb, 'patients/direct-write'), {
         fullName: 'Escritura no autorizada'
+      })
+    );
+    await assertFails(
+      setDoc(doc(clientDb, 'institutions/direct-write'), {
+        name: 'Institución no autorizada'
       })
     );
   }

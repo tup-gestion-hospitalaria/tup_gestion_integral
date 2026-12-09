@@ -43,6 +43,7 @@ export class FirestoreUserStore {
       role: data.role ?? null,
       status: data.status ?? 'pending',
       active: data.active ?? false,
+      institutionId: data.institutionId ?? null,
       createdAt: FieldValue.serverTimestamp(),
       createdBy: data.createdBy ?? uid,
       updatedAt: FieldValue.serverTimestamp(),
