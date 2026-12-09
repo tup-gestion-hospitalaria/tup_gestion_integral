@@ -32,23 +32,39 @@ async function exists(path) {
   }
 }
 
-async function materializeConfigs() {
-  const snapshots = [];
-  for (const config of managedConfigs) {
+async function materializeConfigs(configs, snapshots) {
+  for (const config of configs) {
     const existed = await exists(config.target);
     snapshots.push({ ...config, existed, content: existed ? await readFile(config.target) : null });
     await writeFile(config.target, await readFile(config.example));
   }
-  return snapshots;
 }
 
 async function restoreConfigs(snapshots) {
-  for (const snapshot of snapshots.reverse()) {
-    if (snapshot.existed) {
-      await writeFile(snapshot.target, snapshot.content);
-    } else {
-      await rm(snapshot.target, { force: true });
+  const errors = [];
+  for (const snapshot of [...snapshots].reverse()) {
+    try {
+      if (snapshot.existed) {
+        await writeFile(snapshot.target, snapshot.content);
+      } else {
+        await rm(snapshot.target, { force: true });
+      }
+    } catch (error) {
+      errors.push(error);
     }
+  }
+  if (errors.length) {
+    throw new AggregateError(errors, 'No se pudieron restaurar todos los archivos E2E.');
+  }
+}
+
+export async function withMaterializedConfigs(configs, operation) {
+  const snapshots = [];
+  try {
+    await materializeConfigs(configs, snapshots);
+    return await operation();
+  } finally {
+    await restoreConfigs(snapshots);
   }
 }
 
@@ -197,36 +213,36 @@ async function runInsideEmulators() {
 
 async function runOuter() {
   await assertPortsAvailable([4000, 8080, 9099, 3000, 4201]);
-  const snapshots = await materializeConfigs();
-  try {
-    const firebaseCli = join(
-      backendDirectory,
-      'node_modules',
-      'firebase-tools',
-      'lib',
-      'bin',
-      'firebase.js',
-    );
-    const command = `"${process.execPath}" scripts/run-e2e.mjs --inside-emulators`;
-    const firebase = spawnNode(
-      firebaseCli,
-      [
-        'emulators:exec',
-        '--config',
-        join(repositoryDirectory, 'firebase.json'),
-        '--project',
-        projectId,
-        '--only',
-        'auth,firestore',
-        command,
-      ],
-      { env: { ...process.env, GCLOUD_PROJECT: projectId, FIREBASE_PROJECT_ID: projectId } },
-    );
-    await completion(firebase, 'Firebase Emulator Suite');
-  } finally {
-    await Promise.allSettled([...managedChildren].map(terminate));
-    await restoreConfigs(snapshots);
-  }
+  await withMaterializedConfigs(managedConfigs, async () => {
+    try {
+      const firebaseCli = join(
+        backendDirectory,
+        'node_modules',
+        'firebase-tools',
+        'lib',
+        'bin',
+        'firebase.js',
+      );
+      const command = `"${process.execPath}" scripts/run-e2e.mjs --inside-emulators`;
+      const firebase = spawnNode(
+        firebaseCli,
+        [
+          'emulators:exec',
+          '--config',
+          join(repositoryDirectory, 'firebase.json'),
+          '--project',
+          projectId,
+          '--only',
+          'auth,firestore',
+          command,
+        ],
+        { env: { ...process.env, GCLOUD_PROJECT: projectId, FIREBASE_PROJECT_ID: projectId } },
+      );
+      await completion(firebase, 'Firebase Emulator Suite');
+    } finally {
+      await Promise.allSettled([...managedChildren].map(terminate));
+    }
+  });
 }
 
 async function shutdown(signal) {
@@ -236,16 +252,19 @@ async function shutdown(signal) {
   process.exitCode = signal === 'SIGINT' ? 130 : 143;
 }
 
-process.once('SIGINT', () => void shutdown('SIGINT'));
-process.once('SIGTERM', () => void shutdown('SIGTERM'));
+const isEntryPoint = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isEntryPoint) {
+  process.once('SIGINT', () => void shutdown('SIGINT'));
+  process.once('SIGTERM', () => void shutdown('SIGTERM'));
 
-try {
-  if (process.argv.includes('--inside-emulators')) {
-    await runInsideEmulators();
-  } else {
-    await runOuter();
+  try {
+    if (process.argv.includes('--inside-emulators')) {
+      await runInsideEmulators();
+    } else {
+      await runOuter();
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
   }
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
 }

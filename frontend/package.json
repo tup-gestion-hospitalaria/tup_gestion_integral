@@ -17,7 +17,7 @@
     "test:responsive": "node tools/gi15-responsive.mjs",
     "smoke": "node scripts/smoke-build.mjs",
     "smoke:hosting": "node scripts/smoke-hosting.mjs",
-    "test:deployment": "node --test test/deployment-scripts.test.mjs",
+    "test:deployment": "node --test test/deployment-scripts.test.mjs test/run-e2e-runner.test.mjs",
     "lint": "ng lint",
     "lint:staged": "lint-staged",
     "format": "prettier --write .",
