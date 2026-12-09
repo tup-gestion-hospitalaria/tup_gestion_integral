@@ -217,7 +217,7 @@ export function createApp(store = new PatientStore(), options = {}) {
     }
     const { displayName, photoUrl } = request.body || {};
     const changes = {};
-    if (displayName !== undefined) changes.displayName = String(displayName).trim();
+    if (displayName !== undefined) changes.displayName = displayName.trim();
     if (photoUrl !== undefined) changes.photoUrl = photoUrl;
 
     const updated = await userStore.update(request.user.uid, changes, request.user.uid);

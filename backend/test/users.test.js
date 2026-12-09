@@ -328,4 +328,30 @@ test('el perfil propio rechaza displayName vacío y campos adicionales', async (
   assert.equal(extraFields.status, 400);
 });
 
-test.todo('PATCH /users/me debe rechazar displayName numérico con 400 (B-01)');
+test('PATCH /users/me rechaza tipos incorrectos sin modificar el perfil', async () => {
+  const beforeResponse = await fetch(`${baseUrl}/api/v1/users/me`, {
+    headers: authHeader('approved-user-token')
+  });
+  assert.equal(beforeResponse.status, 200);
+  const profileBefore = await beforeResponse.json();
+
+  for (const displayName of [12345, true, null, ['Nombre'], { value: 'Nombre' }]) {
+    const response = await fetch(`${baseUrl}/api/v1/users/me`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeader('approved-user-token')
+      },
+      body: JSON.stringify({ displayName })
+    });
+
+    assert.equal(response.status, 400, `displayName=${JSON.stringify(displayName)}`);
+  }
+
+  const afterResponse = await fetch(`${baseUrl}/api/v1/users/me`, {
+    headers: authHeader('approved-user-token')
+  });
+  assert.equal(afterResponse.status, 200);
+  const profileAfter = await afterResponse.json();
+  assert.deepEqual(profileAfter, profileBefore);
+});

@@ -1,17 +1,18 @@
-# Plan de pruebas: bugs de negocio y contradicciones pendientes
+# Plan de pruebas: resolución de bugs de negocio y contrato
 
 Fecha de verificación: 2026-12-09. Base: `origin/develop` en `3c6bedc0694e3ae9068e168e0f034d025b0ab471`.
 
-Este documento separa los defectos de negocio de las correcciones de infraestructura y cobertura de pruebas. Ninguno de los tres comportamientos se modifica en esta rama.
+Este documento registra por separado la resolución de los defectos de negocio y de la contradicción contractual aprobados para esta tarjeta.
 
 ## B-01 — `PATCH /users/me` acepta `displayName` numérico
 
+- Estado: resuelto.
 - Severidad: media (validación contractual e integridad de datos).
 - Resultado esperado: `400` para un valor que no sea string.
-- Resultado actual: `200`; `12345` se persiste como `"12345"`.
+- Resultado verificado: los valores numéricos, booleanos, nulos, arrays y objetos responden `400`; el perfil persistido permanece sin cambios.
 - Reproducción: autenticar una cuenta aprobada y enviar `PATCH /api/v1/users/me` con `Content-Type: application/json` y `{"displayName":12345}`.
 - Causa raíz: `validateOwnProfileUpdate` y el handler convierten el valor mediante `String(displayName)` antes de validar/persistir.
-- Solución propuesta: exigir `typeof displayName === 'string'` antes de aplicar `trim`, mantener el límite de 2–120 caracteres y agregar una regresión que espere `400` sin invocar `userStore.update`.
+- Solución aplicada: se exige `typeof displayName === 'string'` antes de aplicar `trim`, se mantiene el límite de 2–120 caracteres y la regresión compara el perfil antes y después de todas las solicitudes inválidas.
 
 Los casos `displayName: "   "` y campos adicionales ya responden `400` en la versión actual de `develop`; no deben volver a las expectativas `200` de la implementación original.
 
