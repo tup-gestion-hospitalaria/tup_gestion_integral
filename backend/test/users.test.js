@@ -305,3 +305,27 @@ test('el perfil propio rechaza campos que permitan escalar privilegios', async (
 
   assert.equal(response.status, 400);
 });
+
+test('el perfil propio rechaza displayName vacío y campos adicionales', async () => {
+  const emptyName = await fetch(`${baseUrl}/api/v1/users/me`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeader('approved-user-token')
+    },
+    body: JSON.stringify({ displayName: '   ' })
+  });
+  assert.equal(emptyName.status, 400);
+
+  const extraFields = await fetch(`${baseUrl}/api/v1/users/me`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeader('approved-user-token')
+    },
+    body: JSON.stringify({ displayName: 'Nombre seguro', status: 'approved' })
+  });
+  assert.equal(extraFields.status, 400);
+});
+
+test.todo('PATCH /users/me debe rechazar displayName numérico con 400 (B-01)');
