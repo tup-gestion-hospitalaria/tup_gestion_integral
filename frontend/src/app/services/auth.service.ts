@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import type { User } from 'firebase/auth';
+import type { Auth, User } from 'firebase/auth';
 
 import { environment } from '../../environments/environment';
 import { getFirebaseAuth } from '../firebase';
@@ -12,6 +12,17 @@ import { UserProfile, UserRole, UserStatus } from '../models/user';
 export type UserAccountStatus = UserStatus;
 export type { UserRole };
 export type AccountProfile = UserProfile;
+
+export class RegistrationRecoveryError extends Error {
+  constructor(
+    readonly registrationError: unknown,
+    readonly deletionError: unknown,
+    readonly signOutError?: unknown,
+  ) {
+    super('No se pudo revertir de forma completa el registro fallido.');
+    this.name = 'RegistrationRecoveryError';
+  }
+}
 
 @Injectable({
   providedIn: 'root',
@@ -22,6 +33,8 @@ export class AuthService {
 
   private readonly http = inject(HttpClient);
   private authListenerStarted = false;
+  private registrationInProgress = false;
+  private readonly suppressedAuthUserIds = new Set<string>();
 
   constructor(private router: Router) {
     void this.ensureAuthListener();
@@ -37,6 +50,13 @@ export class AuthService {
     const { onAuthStateChanged } = await import('firebase/auth');
 
     onAuthStateChanged(auth, (user) => {
+      if (this.registrationInProgress || this.isStaleAuthState(auth, user)) {
+        return;
+      }
+      if (user && this.suppressedAuthUserIds.has(user.uid)) {
+        return;
+      }
+
       this.user = user;
 
       if (user) {
@@ -50,14 +70,22 @@ export class AuthService {
     });
   }
 
+  private isStaleAuthState(auth: Auth, user: User | null): boolean {
+    return (auth.currentUser?.uid ?? null) !== (user?.uid ?? null);
+  }
+
   async waitForAuthState(): Promise<void> {
     const auth = await getFirebaseAuth();
     await this.ensureAuthListener();
     await auth.authStateReady();
-    this.user = auth.currentUser;
+    const currentUser = auth.currentUser;
+    this.user =
+      currentUser && !this.suppressedAuthUserIds.has(currentUser.uid) ? currentUser : null;
 
     if (this.user) {
       await this.refreshAccountProfile();
+    } else {
+      this.accountProfile = null;
     }
   }
 
@@ -72,6 +100,7 @@ export class AuthService {
     });
 
     const credential = await signInWithPopup(auth, provider);
+    this.suppressedAuthUserIds.delete(credential.user.uid);
     this.user = credential.user;
     await this.refreshAccountProfile();
   }
@@ -81,6 +110,7 @@ export class AuthService {
     const { signInWithEmailAndPassword } = await import('firebase/auth');
 
     const credential = await signInWithEmailAndPassword(auth, email, password);
+    this.suppressedAuthUserIds.delete(credential.user.uid);
     this.user = credential.user;
     await this.refreshAccountProfile();
   }
@@ -92,21 +122,58 @@ export class AuthService {
     photoURL?: string,
   ): Promise<void> {
     const auth = await getFirebaseAuth();
-    const { createUserWithEmailAndPassword, updateProfile } = await import('firebase/auth');
+    const { createUserWithEmailAndPassword, deleteUser, signOut, updateProfile } =
+      await import('firebase/auth');
+    if (this.registrationInProgress) {
+      throw new Error('Ya hay un registro en curso.');
+    }
+    this.registrationInProgress = true;
 
-    const credential = await createUserWithEmailAndPassword(auth, email, password);
+    const normalizedPhotoURL = photoURL?.trim();
+    let createdUser: User | null = null;
+    let completed = false;
 
-    await updateProfile(credential.user, {
-      displayName,
-      photoURL: photoURL || null,
-    });
+    try {
+      const credential = await createUserWithEmailAndPassword(auth, email, password);
+      createdUser = credential.user;
+      const profile: { displayName: string; photoURL?: string } = { displayName };
+      if (normalizedPhotoURL) {
+        profile.photoURL = normalizedPhotoURL;
+      }
 
-    this.user = credential.user;
-    await this.refreshAccountProfile();
+      await updateProfile(createdUser, profile);
+      this.suppressedAuthUserIds.delete(createdUser.uid);
+      this.user = createdUser;
+      await this.refreshAccountProfile();
+      completed = true;
+    } catch (registrationError) {
+      if (createdUser) {
+        this.suppressedAuthUserIds.add(createdUser.uid);
+        try {
+          await deleteUser(createdUser);
+        } catch (deletionError) {
+          let signOutError: unknown;
+          try {
+            await signOut(auth);
+          } catch (error) {
+            signOutError = error;
+          }
+          throw new RegistrationRecoveryError(registrationError, deletionError, signOutError);
+        }
+      }
+      throw registrationError;
+    } finally {
+      if (!completed) {
+        this.user = null;
+        this.accountProfile = null;
+      }
+      this.registrationInProgress = false;
+    }
   }
 
   async refreshAccountProfile(): Promise<AccountProfile | null> {
-    if (!this.user) {
+    const requestedUser = this.user;
+    if (!requestedUser) {
       this.accountProfile = null;
       return null;
     }
@@ -116,10 +183,15 @@ export class AuthService {
         this.http.get<AccountProfile>(`${environment.backendApiUrl}/users/me`),
       );
 
+      if (this.user?.uid !== requestedUser.uid) {
+        return null;
+      }
       this.accountProfile = profile;
       return profile;
     } catch {
-      this.accountProfile = null;
+      if (this.user?.uid === requestedUser.uid) {
+        this.accountProfile = null;
+      }
       return null;
     }
   }

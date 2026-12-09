@@ -373,6 +373,75 @@ test('rechaza entradas inválidas y conflictos', async () => {
   assert.equal(staleVersionResponse.status, 409);
 });
 
+test('distingue versión ausente o inválida de una versión obsoleta', async () => {
+  const currentVersion = 3;
+  const staleVersion = currentVersion - 1;
+  const replacement = buildPatientBusinessFields({
+    fullName: 'Ana',
+    lastName: 'Gómez',
+    documentNumber: '30111222',
+    birthDate: '15-03-1990',
+    email: 'ana.gomez@example.com',
+    city: 'Ensenada',
+    picture: 'https://example.com/ana-gomez.jpg',
+    active: true
+  });
+
+  for (const body of [replacement, { ...replacement, version: '3' }]) {
+    const response = await fetch(`${baseUrl}/api/v1/patients/patient-1`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(body)
+    });
+    assert.equal(response.status, 400);
+  }
+
+  const stalePut = await fetch(`${baseUrl}/api/v1/patients/patient-1`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ ...replacement, version: staleVersion })
+  });
+  assert.equal(stalePut.status, 409);
+
+  for (const body of [{ active: false }, { active: false, version: '3' }]) {
+    const response = await fetch(`${baseUrl}/api/v1/patients/patient-1`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(body)
+    });
+    assert.equal(response.status, 400);
+  }
+
+  const stalePatch = await fetch(`${baseUrl}/api/v1/patients/patient-1`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ active: false, version: staleVersion })
+  });
+  assert.equal(stalePatch.status, 409);
+
+  for (const query of ['', '?version=invalid']) {
+    const response = await fetch(`${baseUrl}/api/v1/patients/patient-1${query}`, {
+      method: 'DELETE',
+      headers: authHeaders()
+    });
+    assert.equal(response.status, 400);
+  }
+
+  const staleDelete = await fetch(
+    `${baseUrl}/api/v1/patients/patient-1?version=${staleVersion}`,
+    { method: 'DELETE', headers: authHeaders() }
+  );
+  assert.equal(staleDelete.status, 409);
+
+  const unchangedResponse = await fetch(`${baseUrl}/api/v1/patients/patient-1`, {
+    headers: authHeaders()
+  });
+  assert.equal(unchangedResponse.status, 200);
+  const unchanged = await unchangedResponse.json();
+  assert.equal(unchanged.version, currentVersion);
+  assert.equal(unchanged.active, true);
+});
+
 test('lista con búsqueda, filtros, orden y límites', async () => {
   const searchResponse = await fetch(`${baseUrl}/api/patients?q=gomez`, {
     headers: authHeaders('user')
@@ -519,6 +588,13 @@ test('rechaza consultas sin token o con token inválido', async () => {
     headers: { Authorization: 'Bearer invalid-token' }
   });
   assert.equal(invalidResponse.status, 401);
+});
+
+test('un usuario común no puede listar pacientes eliminados', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/patients?includeDeleted=true`, {
+    headers: authHeaders('user')
+  });
+  assert.equal(response.status, 403);
 });
 
 test('un usuario no puede crear ni eliminar pacientes', async () => {

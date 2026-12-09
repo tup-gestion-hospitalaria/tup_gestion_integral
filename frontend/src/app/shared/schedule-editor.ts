@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
@@ -20,6 +20,7 @@ export class ScheduleEditor {
   @Input({ required: true }) slots!: ScheduleSlot[];
   @Input() referenceSlots: ScheduleSlot[] = [];
   @Input() readonly = false;
+  @Output() readonly slotsChange = new EventEmitter<ScheduleSlot[]>();
 
   readonly days = DAY_KEYS;
 
@@ -41,6 +42,7 @@ export class ScheduleEditor {
       startTime: '08:00',
       endTime: '12:00',
     });
+    this.notifyChange();
   }
 
   removeSlot(slot: ScheduleSlot): void {
@@ -51,7 +53,12 @@ export class ScheduleEditor {
     const index = this.slots.indexOf(slot);
     if (index >= 0) {
       this.slots.splice(index, 1);
+      this.notifyChange();
     }
+  }
+
+  notifyChange(): void {
+    this.slotsChange.emit(this.slots.map((slot) => ({ ...slot })));
   }
 
   isOutsideReference(slot: ScheduleSlot): boolean {

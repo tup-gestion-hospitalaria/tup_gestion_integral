@@ -14,9 +14,17 @@ export function normalizeScheduleSlot(slot) {
     return null;
   }
 
-  const dayOfWeek = Number(slot.dayOfWeek);
-  const startTime = String(slot.startTime ?? '').trim();
-  const endTime = String(slot.endTime ?? '').trim();
+  if (typeof slot.dayOfWeek !== 'number') {
+    return null;
+  }
+
+  if (typeof slot.startTime !== 'string' || typeof slot.endTime !== 'string') {
+    return null;
+  }
+
+  const dayOfWeek = slot.dayOfWeek;
+  const startTime = slot.startTime.trim();
+  const endTime = slot.endTime.trim();
 
   if (!Number.isInteger(dayOfWeek) || dayOfWeek < 1 || dayOfWeek > 7) {
     return null;
@@ -37,7 +45,7 @@ export function normalizeScheduleSlot(slot) {
 }
 
 export function normalizeScheduleSlots(slots, { allowEmpty = true } = {}) {
-  if (slots === undefined || slots === null) {
+  if (slots === undefined) {
     return { ok: true, value: [] };
   }
 

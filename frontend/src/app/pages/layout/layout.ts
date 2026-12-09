@@ -12,6 +12,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { filter } from 'rxjs';
 
 import { AuthService } from '../../services/auth.service';
+import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
 
 const MOBILE_LAYOUT_QUERY = '(max-width: 47.99rem)';
 
@@ -46,6 +47,7 @@ export class Layout {
   readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly confirmDialog = inject(ConfirmDialogService);
 
   constructor(private breakpointObserver: BreakpointObserver) {
     this.breakpointObserver
@@ -90,5 +92,12 @@ export class Layout {
   focusMain(event: Event): void {
     event.preventDefault();
     document.getElementById('contenido')?.focus();
+  }
+
+  logout(): void {
+    this.confirmDialog.confirmLogout().subscribe((confirmed) => {
+      if (!confirmed) return;
+      void this.authService.logout().then(() => this.router.navigate(['/login']));
+    });
   }
 }

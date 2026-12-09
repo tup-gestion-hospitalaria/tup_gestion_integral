@@ -10,7 +10,6 @@ import { AuthService } from '../../services/auth.service';
 import { authGuard } from './auth-guard';
 
 const route = {} as ActivatedRouteSnapshot;
-const state = {} as RouterStateSnapshot;
 
 describe('authGuard', () => {
   let authService: {
@@ -40,6 +39,7 @@ describe('authGuard', () => {
   it('waits for auth state and allows access when authenticated', async () => {
     authService.isAuthenticated.mockReturnValue(true);
 
+    const state = { url: '/items' } as RouterStateSnapshot;
     const result = await TestBed.runInInjectionContext(() => authGuard(route, state));
 
     expect(authService.waitForAuthState).toHaveBeenCalled();
@@ -48,10 +48,24 @@ describe('authGuard', () => {
 
   it('redirects to login when not authenticated', async () => {
     authService.isAuthenticated.mockReturnValue(false);
+    const state = { url: '/items' } as RouterStateSnapshot;
 
     const result = await TestBed.runInInjectionContext(() => authGuard(route, state));
 
     expect(authService.waitForAuthState).toHaveBeenCalled();
-    expect(result).toEqual(router.createUrlTree(['/login']));
+    expect(result).toEqual(
+      router.createUrlTree(['/login'], { queryParams: { returnUrl: '/items' } }),
+    );
+  });
+
+  it('preserves returnUrl when redirecting to login', async () => {
+    authService.isAuthenticated.mockReturnValue(false);
+    const state = { url: '/pacientes/patient-1' } as RouterStateSnapshot;
+
+    const result = await TestBed.runInInjectionContext(() => authGuard(route, state));
+
+    expect(result).toEqual(
+      router.createUrlTree(['/login'], { queryParams: { returnUrl: '/pacientes/patient-1' } }),
+    );
   });
 });

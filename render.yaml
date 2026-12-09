@@ -59,6 +59,9 @@ services:
         value: production
       - key: APP_ENV
         value: staging
+      # Configurar manualmente con el ID exacto del documento institutions/{id}.
+      - key: INSTITUTION_ID
+        sync: false
       - key: CORS_ALLOWED_ORIGINS
         sync: false
       - key: RATE_LIMIT_WINDOW_MS

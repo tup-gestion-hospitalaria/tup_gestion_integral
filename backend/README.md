@@ -21,9 +21,11 @@ Firebase y `HEALTHSITES_API_KEY`. La credencial de Healthsites es exclusiva del
 backend y no debe incluirse en ningún archivo del frontend.
 
 Cada despliegue corresponde a **una sola institución**. Definí `INSTITUTION_ID`
-con el id del documento en Firestore (`institutions/{id}`). El alta del documento
-se hace desde el backoffice; al iniciar sesión, la API asocia automáticamente
-esa institución a los usuarios que aún no tengan `institutionId`.
+con el id del documento en Firestore (`institutions/{id}`). Si la variable está
+ausente, pacientes y derivaciones siguen operativas; no se asocia institución
+automáticamente. El documento debe crearse fuera de la aplicación (sin migraciones
+automáticas). Al iniciar sesión, la API asocia esa institución a usuarios sin
+`institutionId` cuando el despliegue está configurado.
 
 El proxy consulta la API v3 documentada en [healthsites.io](https://healthsites.io/api/docs/).
 Por defecto usa `HEALTHSITES_SOURCE_URL=https://healthsites.io/api/v3/facilities/`.
@@ -87,7 +89,7 @@ npm run dev:windows
 | GET | `/live` | Liveness del proceso |
 | GET | `/ready` | Readiness (Firestore; usa Render `healthCheckPath`) |
 | GET | `/api/v1/institutions/me` | Institución del usuario (aprobado con `institutionId`) |
-| PATCH | `/api/v1/institutions/me` | Actualizar nombre y horario de apertura (`admin`) |
+| PATCH | `/api/v1/institutions/me` | Actualizar contacto, nombre y horarios (`admin`) |
 | GET | `/api/v1/specialties` | Listar especialidades de la institución |
 | POST | `/api/v1/specialties` | Crear especialidad (`admin`) |
 | GET/PUT/PATCH/DELETE | `/api/v1/specialties/:id` | Consultar, reemplazar, modificar o desactivar (`admin` escribe) |

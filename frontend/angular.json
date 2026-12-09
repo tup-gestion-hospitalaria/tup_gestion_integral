@@ -92,6 +92,20 @@
                   "with": "src/environments/environment.staging.ts"
                 }
               ]
+            },
+            "e2e": {
+              "define": {
+                "__SENTRY_RELEASE__": "\"gestion-hospitalaria@e2e\""
+              },
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.e2e.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -108,6 +122,10 @@
             },
             "staging": {
               "buildTarget": "frontend:build:staging"
+            },
+            "e2e": {
+              "buildTarget": "frontend:build:e2e",
+              "port": 4201
             }
           },
           "defaultConfiguration": "development"

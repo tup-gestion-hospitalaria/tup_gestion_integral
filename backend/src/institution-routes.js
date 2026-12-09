@@ -30,11 +30,23 @@ function handleProfessionalError(error, response) {
   throw error;
 }
 
+function institutionIdForRequest(request, deploymentInstitutionId) {
+  const institutionId = request.userProfile?.institutionId ?? null;
+  if (!institutionId) {
+    return { status: 404, message: 'Tu cuenta no pertenece a una institución.' };
+  }
+  if (deploymentInstitutionId && institutionId !== deploymentInstitutionId) {
+    return { status: 403, message: 'Tu cuenta pertenece a otra institución.' };
+  }
+  return { institutionId };
+}
+
 export function registerInstitutionRoutes(app, options) {
   const {
     institutionService,
     specialtyService,
     professionalService,
+    deploymentInstitutionId,
     allowAuthenticatedUsers,
     allowAdmins
   } = options;
@@ -43,11 +55,12 @@ export function registerInstitutionRoutes(app, options) {
   const adminWithInstitution = [...allowAdmins, requireInstitution()];
 
   const getInstitutionMeHandler = async (request, response) => {
-    if (!request.userProfile.institutionId) {
-      return response.status(404).json({ message: 'Tu cuenta no pertenece a una institución.' });
+    const context = institutionIdForRequest(request, deploymentInstitutionId);
+    if (!context.institutionId) {
+      return response.status(context.status).json({ message: context.message });
     }
 
-    const institution = await institutionService.getById(request.userProfile.institutionId);
+    const institution = await institutionService.getById(context.institutionId);
     if (!institution) {
       return response.status(404).json({ message: 'Institución no encontrada.' });
     }
@@ -65,12 +78,16 @@ export function registerInstitutionRoutes(app, options) {
 
   const patchInstitutionMeHandler = async (request, response, next) => {
     try {
-      const institutionId = request.userProfile.institutionId;
-      if (!institutionId) {
-        return response.status(404).json({ message: 'Tu cuenta no pertenece a una institución.' });
+      const context = institutionIdForRequest(request, deploymentInstitutionId);
+      if (!context.institutionId) {
+        return response.status(context.status).json({ message: context.message });
       }
 
-      const updated = await institutionService.patch(institutionId, request.body, request.user.uid);
+      const updated = await institutionService.patch(
+        context.institutionId,
+        request.body,
+        request.user.uid
+      );
       if (!updated) {
         return response.status(404).json({ message: 'Institución no encontrada.' });
       }

@@ -3,6 +3,9 @@ import { ScheduleSlot } from './schedule';
 export interface Institution {
   id: string;
   name: string;
+  address: string;
+  phone: string;
+  email: string;
   active: boolean;
   openingHours: ScheduleSlot[];
   createdAt: string;
@@ -13,6 +16,9 @@ export interface Institution {
 
 export interface InstitutionPatchPayload {
   name?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
   active?: boolean;
   openingHours?: ScheduleSlot[];
 }

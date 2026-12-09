@@ -614,7 +614,7 @@ export function createApp(store = new PatientStore(), options = {}) {
     institutionService,
     specialtyService,
     professionalService,
-    userStore,
+    deploymentInstitutionId,
     allowAuthenticatedUsers,
     allowAdmins
   });

@@ -262,7 +262,7 @@ paths:
         '404':
           description: Institución no encontrada
     patch:
-      summary: Actualizar nombre u horario de apertura de la institución (solo admin)
+      summary: Actualizar datos de contacto u horario de apertura de la institución (solo admin)
       security:
         - bearerAuth: []
       requestBody:
@@ -278,6 +278,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Institution'
+        '400':
+          description: Datos institucionales u horarios inválidos
+        '401':
+          description: Token ausente o inválido
+        '403':
+          description: Cuenta no aprobada, deshabilitada o sin rol administrador
         '409':
           description: Horario incompatible con profesionales existentes
   /api/v1/specialties:
@@ -596,12 +602,25 @@ components:
           pattern: '^\\d{2}:\\d{2}$'
     Institution:
       type: object
-      required: [id, name, active, openingHours]
+      required: [id, name, address, phone, email, active, openingHours]
       properties:
         id:
           type: string
         name:
           type: string
+          minLength: 2
+          maxLength: 120
+        address:
+          type: string
+          description: Vacío únicamente para documentos legados aún no completados.
+          maxLength: 200
+        phone:
+          type: string
+          description: Vacío únicamente para documentos legados aún no completados.
+          maxLength: 30
+        email:
+          type: string
+          description: Vacío únicamente para documentos legados aún no completados.
         active:
           type: boolean
         openingHours:
@@ -616,9 +635,23 @@ components:
           format: date-time
     InstitutionPatch:
       type: object
+      additionalProperties: false
       properties:
         name:
           type: string
+          minLength: 2
+          maxLength: 120
+        address:
+          type: string
+          minLength: 3
+          maxLength: 200
+        phone:
+          type: string
+          pattern: '^[+0-9 .()\-]{5,30}$'
+        email:
+          type: string
+          format: email
+          maxLength: 254
         openingHours:
           type: array
           items:

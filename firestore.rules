@@ -81,6 +81,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // La configuración institucional sólo se expone mediante la API autenticada.
     match /institutions/{institutionId} {
       allow read, write: if false;
     }
@@ -104,7 +105,6 @@ service cloud.firestore {
     match /professionalUsers/{userId} {
       allow read, write: if false;
     }
-
     match /{document=**} {
       allow read, write: if false;
     }

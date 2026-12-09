@@ -21,4 +21,14 @@ describe('rutas principales', () => {
     expect(usersRoute).toBeDefined();
     expect(usersRoute?.canActivate).toHaveLength(1);
   });
+
+  it('protege la configuración institucional con el guard de administrador', () => {
+    const protectedShell = routes.find((route) => Array.isArray(route.children));
+    const institutionRoute = protectedShell?.children?.find(
+      (route) => route.path === 'institucion',
+    );
+
+    expect(institutionRoute).toBeDefined();
+    expect(institutionRoute?.canActivate).toHaveLength(1);
+  });
 });

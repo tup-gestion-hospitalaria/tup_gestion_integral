@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { TranslateService } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 
 import { UserProfile } from '../../models/user';
@@ -37,14 +37,40 @@ describe('Settings', () => {
     updateMe = vi.fn();
     show = vi.fn();
     TestBed.configureTestingModule({
+      imports: [Settings],
       providers: [
+        provideTranslateService(),
         { provide: AuthService, useValue: authService },
         { provide: UserService, useValue: { updateMe } },
         { provide: AppToastService, useValue: { show } },
         { provide: ConfirmDialogService, useValue: { confirmLogout: () => of(false) } },
-        { provide: TranslateService, useValue: { instant: (key: string) => key } },
       ],
     });
+  });
+
+  it('renderiza estado y rol de la cuenta', () => {
+    const fixture = TestBed.createComponent(Settings);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.status-badge')?.textContent).toContain(
+      'SETTINGS.STATUS_APPROVED',
+    );
+    expect(element.querySelector('.account-summary strong')?.textContent).toContain(
+      'SETTINGS.ROLE_USER',
+    );
+  });
+
+  it('no llama al backend con un perfil inválido', () => {
+    const component = TestBed.runInInjectionContext(() => new Settings());
+    component.ngOnInit();
+    component.profileForm.patchValue({ displayName: ' ', photoUrl: 'ftp://invalid.test' });
+
+    component.saveProfile();
+
+    expect(component.profileForm.invalid).toBe(true);
+    expect(component.profileForm.controls.displayName.touched).toBe(true);
+    expect(updateMe).not.toHaveBeenCalled();
   });
 
   it('carga y guarda el perfil normalizado', () => {
