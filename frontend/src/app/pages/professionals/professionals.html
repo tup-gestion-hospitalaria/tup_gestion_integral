@@ -16,32 +16,6 @@
       </button>
     </div>
 
-    <section class="specialties-panel" *ngIf="isAdmin">
-      <h2>{{ 'PROFESSIONALS.SPECIALTIES' | translate }}</h2>
-      <div class="specialty-form">
-        <mat-form-field appearance="outline">
-          <mat-label>{{ 'PROFESSIONALS.SPECIALTY_NAME' | translate }}</mat-label>
-          <input matInput [(ngModel)]="newSpecialtyName" />
-        </mat-form-field>
-        <button mat-stroked-button type="button" (click)="addSpecialty()">
-          {{ 'PROFESSIONALS.ADD_SPECIALTY' | translate }}
-        </button>
-      </div>
-      <ul class="specialty-list">
-        <li *ngFor="let specialty of specialties">
-          <span [class.inactive]="!specialty.active">{{ specialty.name }}</span>
-          <button
-            *ngIf="specialty.active"
-            mat-button
-            type="button"
-            (click)="deactivateSpecialty(specialty)"
-          >
-            {{ 'PROFESSIONALS.DEACTIVATE_SPECIALTY' | translate }}
-          </button>
-        </li>
-      </ul>
-    </section>
-
     <div class="filters-bar" *ngIf="!isLoading && !errorMessage">
       <mat-form-field appearance="outline" class="search-field">
         <mat-label>{{ 'PROFESSIONALS.SEARCH' | translate }}</mat-label>

@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -9,7 +9,9 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { httpErrorMessageKey } from '../../core/http-error-message';
 import { Institution } from '../../models/institution';
 import { ScheduleSlot } from '../../models/schedule';
+import { Specialty } from '../../models/specialty';
 import { InstitutionService } from '../../services/institution.service';
+import { SpecialtyService } from '../../services/specialty.service';
 import { UserService } from '../../services/user.service';
 import { ScheduleEditor } from '../../shared/schedule-editor';
 import { AppToastService } from '../../shared/app-toast.service';
@@ -21,6 +23,7 @@ import { validateOpeningHours } from './institution-schedule.validators';
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     ReactiveFormsModule,
     MatInputModule,
     MatButtonModule,
@@ -34,6 +37,7 @@ import { validateOpeningHours } from './institution-schedule.validators';
 export class InstitutionPage implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly institutionService = inject(InstitutionService);
+  private readonly specialtyService = inject(SpecialtyService);
   private readonly userService = inject(UserService);
   private readonly toast = inject(AppToastService);
   private readonly translate = inject(TranslateService);
@@ -52,6 +56,11 @@ export class InstitutionPage implements OnInit {
   isLoading = true;
   isSaving = false;
   errorMessage = '';
+
+  specialtiesPanelOpen = false;
+  specialties: Specialty[] = [];
+  newSpecialtyName = '';
+  private specialtiesLoaded = false;
 
   ngOnInit(): void {
     this.userService.getMe().subscribe({
@@ -144,5 +153,59 @@ export class InstitutionPage implements OnInit {
   get openingHoursError(): string {
     const error = validateOpeningHours(this.openingHours);
     return error ? `INSTITUTION.SCHEDULE_${error.toUpperCase()}` : '';
+  }
+
+  toggleSpecialtiesPanel(): void {
+    this.specialtiesPanelOpen = !this.specialtiesPanelOpen;
+    if (this.specialtiesPanelOpen && !this.specialtiesLoaded) {
+      this.loadSpecialties();
+    }
+  }
+
+  addSpecialty(): void {
+    const name = this.newSpecialtyName.trim();
+    if (!this.isAdmin || !name) {
+      return;
+    }
+
+    this.specialtyService.createSpecialty({ name }).subscribe({
+      next: (specialty) => {
+        this.specialties = [...this.specialties, specialty];
+        this.newSpecialtyName = '';
+      },
+      error: () => {
+        this.toast.show(this.translate.instant('INSTITUTION.SPECIALTY_SAVE_ERROR'), 'err');
+      },
+    });
+  }
+
+  deactivateSpecialty(specialty: Specialty): void {
+    if (!this.isAdmin || !specialty.active) {
+      return;
+    }
+
+    this.specialtyService.deactivateSpecialty(specialty.id).subscribe({
+      next: (updated) => {
+        this.specialties = this.specialties.map((item) =>
+          item.id === updated.id ? updated : item,
+        );
+      },
+      error: () => {
+        this.toast.show(this.translate.instant('INSTITUTION.SPECIALTY_DEACTIVATE_ERROR'), 'err');
+      },
+    });
+  }
+
+  private loadSpecialties(): void {
+    this.specialtyService.listSpecialties().subscribe({
+      next: (specialties) => {
+        this.specialties = specialties;
+        this.specialtiesLoaded = true;
+      },
+      error: () => {
+        this.toast.show(this.translate.instant('INSTITUTION.SPECIALTY_LOAD_ERROR'), 'err');
+        this.specialtiesPanelOpen = false;
+      },
+    });
   }
 }

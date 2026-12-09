@@ -56,7 +56,17 @@
     "LOAD_ERROR": "No se pudo cargar la institución.",
     "SCHEDULE_INVALID": "Cada franja debe tener un inicio anterior al cierre y usar horas válidas.",
     "SCHEDULE_OVERLAP": "Las franjas del mismo día no pueden solaparse.",
-    "OPENING_CONFLICT": "El nuevo horario entraría en conflicto con profesionales existentes."
+    "OPENING_CONFLICT": "El nuevo horario entraría en conflicto con profesionales existentes.",
+    "MANAGE_SPECIALTIES": "Gestionar especialidades",
+    "HIDE_SPECIALTIES": "Ocultar especialidades",
+    "SPECIALTIES": "Especialidades",
+    "SPECIALTIES_HINT": "Catálogo de la institución para asignar a profesionales.",
+    "SPECIALTY_NAME": "Nombre de especialidad",
+    "ADD_SPECIALTY": "Agregar especialidad",
+    "DEACTIVATE_SPECIALTY": "Desactivar",
+    "SPECIALTY_SAVE_ERROR": "No se pudo crear la especialidad.",
+    "SPECIALTY_DEACTIVATE_ERROR": "No se pudo desactivar la especialidad.",
+    "SPECIALTY_LOAD_ERROR": "No se pudieron cargar las especialidades."
   },
   "SCHEDULE": {
     "DAY_1": "Lunes",

@@ -17,7 +17,6 @@ import { AuthService } from '../../services/auth.service';
 import { ProfessionalService } from '../../services/professional.service';
 import { SpecialtyService } from '../../services/specialty.service';
 import { UserService } from '../../services/user.service';
-import { AppToastService } from '../../shared/app-toast.service';
 import { ProfessionalIdentityBlock } from '../../shared/professional-identity-block';
 import { UiState } from '../../shared/ui-state';
 
@@ -44,8 +43,6 @@ export class Professionals implements OnInit, OnDestroy {
   private readonly userService = inject(UserService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly toast = inject(AppToastService);
-  private readonly translate = inject(TranslateService);
 
   professionals: Professional[] = [];
   specialties: Specialty[] = [];
@@ -58,8 +55,6 @@ export class Professionals implements OnInit, OnDestroy {
   limit = 20;
   total = 0;
   totalPages = 0;
-
-  newSpecialtyName = '';
 
   isLoading = true;
   errorMessage = '';
@@ -128,40 +123,6 @@ export class Professionals implements OnInit, OnDestroy {
 
   openProfessional(professional: Professional): void {
     this.router.navigate(['/profesionales', professional.id]);
-  }
-
-  addSpecialty(): void {
-    const name = this.newSpecialtyName.trim();
-    if (!this.isAdmin || !name) {
-      return;
-    }
-
-    this.specialtyService.createSpecialty({ name }).subscribe({
-      next: (specialty) => {
-        this.specialties = [...this.specialties, specialty];
-        this.newSpecialtyName = '';
-      },
-      error: () => {
-        this.toast.show(this.translate.instant('PROFESSIONALS.SPECIALTY_SAVE_ERROR'), 'err');
-      },
-    });
-  }
-
-  deactivateSpecialty(specialty: Specialty): void {
-    if (!this.isAdmin || !specialty.active) {
-      return;
-    }
-
-    this.specialtyService.deactivateSpecialty(specialty.id).subscribe({
-      next: (updated) => {
-        this.specialties = this.specialties.map((item) =>
-          item.id === updated.id ? updated : item,
-        );
-      },
-      error: () => {
-        this.toast.show(this.translate.instant('PROFESSIONALS.SPECIALTY_DEACTIVATE_ERROR'), 'err');
-      },
-    });
   }
 
   private loadProfessionals(): void {

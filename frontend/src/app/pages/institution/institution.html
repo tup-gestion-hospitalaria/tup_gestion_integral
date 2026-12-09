@@ -69,6 +69,44 @@
           {{ (isSaving ? 'INSTITUTION.SAVING' : 'INSTITUTION.SAVE') | translate }}
         </button>
       </form>
+
+      <div class="specialties-section">
+        <button mat-stroked-button type="button" (click)="toggleSpecialtiesPanel()">
+          {{
+            (specialtiesPanelOpen
+              ? 'INSTITUTION.HIDE_SPECIALTIES'
+              : 'INSTITUTION.MANAGE_SPECIALTIES'
+            ) | translate
+          }}
+        </button>
+
+        <section class="specialties-panel" *ngIf="specialtiesPanelOpen">
+          <h2>{{ 'INSTITUTION.SPECIALTIES' | translate }}</h2>
+          <p class="specialties-hint">{{ 'INSTITUTION.SPECIALTIES_HINT' | translate }}</p>
+          <div class="specialty-form">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'INSTITUTION.SPECIALTY_NAME' | translate }}</mat-label>
+              <input matInput [(ngModel)]="newSpecialtyName" />
+            </mat-form-field>
+            <button mat-stroked-button type="button" (click)="addSpecialty()">
+              {{ 'INSTITUTION.ADD_SPECIALTY' | translate }}
+            </button>
+          </div>
+          <ul class="specialty-list">
+            <li *ngFor="let specialty of specialties">
+              <span [class.inactive]="!specialty.active">{{ specialty.name }}</span>
+              <button
+                *ngIf="specialty.active"
+                mat-button
+                type="button"
+                (click)="deactivateSpecialty(specialty)"
+              >
+                {{ 'INSTITUTION.DEACTIVATE_SPECIALTY' | translate }}
+              </button>
+            </li>
+          </ul>
+        </section>
+      </div>
     </ng-container>
   </app-ui-state>
 

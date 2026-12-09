@@ -61,43 +61,6 @@
   margin-bottom: 0.5rem;
 }
 
-.specialties-panel {
-  margin-bottom: 1rem;
-  padding: 1rem;
-  border-radius: 0.75rem;
-  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
-}
-
-.specialties-panel h2 {
-  margin: 0 0 0.75rem;
-  font-size: 1.05rem;
-}
-
-.specialty-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
-}
-
-.specialty-list {
-  list-style: none;
-  padding: 0;
-  margin: 1rem 0 0;
-}
-
-.specialty-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  align-items: center;
-  padding: 0.35rem 0;
-}
-
-.inactive {
-  opacity: 0.65;
-}
-
 .filters-bar {
   display: flex;
   flex-wrap: wrap;
