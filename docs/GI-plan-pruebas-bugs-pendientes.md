@@ -18,14 +18,15 @@ Los casos `displayName: "   "` y campos adicionales ya responden `400` en la ver
 
 ## B-02 — registro con `photoURL` vacía
 
+- Estado: resuelto.
 - Severidad: alta para el flujo de alta (bloquea un registro válido sin foto opcional).
 - Resultado esperado: la cuenta se crea y el perfil omite la foto o usa un valor aceptado por Firebase.
-- Resultado actual con Firebase Auth Emulator: `updateProfile(..., { photoURL: null })` rechaza el payload después de crear el usuario.
+- Resultado verificado: sin foto se omite `photoURL`; con una URL válida se envía normalizada.
 - Reproducción: abrir registro, completar nombre, correo y contraseña, dejar foto vacía y enviar contra el emulador.
 - Causa raíz: `AuthService.registerWithEmail` transforma `''` en `null` y siempre incluye `photoURL` en `updateProfile`.
-- Solución propuesta: construir el payload condicionalmente y omitir `photoURL` cuando está vacía; si `updateProfile` falla luego de crear la cuenta, definir una compensación o reanudación segura del alta.
+- Solución aplicada: el payload omite `photoURL` cuando está vacía y, si el perfil falla luego de crear la cuenta, elimina el usuario incompleto, limpia el estado local y permite reintentar.
 
-El Playwright ejecutable conserva una URL de foto válida para comprobar el recorrido de cuenta pendiente. El caso sin foto queda marcado como pendiente, no redefinido como exitoso.
+Playwright verifica contra Firebase Auth Emulator tanto el recorrido con una URL válida como el alta sin foto.
 
 ## B-03 — versión ausente: `400` versus `409`
 

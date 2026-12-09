@@ -92,17 +92,33 @@ export class AuthService {
     photoURL?: string,
   ): Promise<void> {
     const auth = await getFirebaseAuth();
-    const { createUserWithEmailAndPassword, updateProfile } = await import('firebase/auth');
+    const { createUserWithEmailAndPassword, deleteUser, updateProfile } =
+      await import('firebase/auth');
+    const normalizedPhotoURL = photoURL?.trim();
+    let createdUser: User | null = null;
 
-    const credential = await createUserWithEmailAndPassword(auth, email, password);
+    try {
+      const credential = await createUserWithEmailAndPassword(auth, email, password);
+      createdUser = credential.user;
+      const profile: { displayName: string; photoURL?: string } = { displayName };
+      if (normalizedPhotoURL) {
+        profile.photoURL = normalizedPhotoURL;
+      }
 
-    await updateProfile(credential.user, {
-      displayName,
-      photoURL: photoURL || null,
-    });
-
-    this.user = credential.user;
-    await this.refreshAccountProfile();
+      await updateProfile(createdUser, profile);
+      this.user = createdUser;
+      await this.refreshAccountProfile();
+    } catch (error) {
+      try {
+        if (createdUser) {
+          await deleteUser(createdUser);
+        }
+      } finally {
+        this.user = null;
+        this.accountProfile = null;
+      }
+      throw error;
+    }
   }
 
   async refreshAccountProfile(): Promise<AccountProfile | null> {

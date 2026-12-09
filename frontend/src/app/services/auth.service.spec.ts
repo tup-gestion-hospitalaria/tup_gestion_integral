@@ -52,6 +52,7 @@ vi.mock('firebase/auth', () => ({
   signInWithPopup: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
   createUserWithEmailAndPassword: vi.fn(),
+  deleteUser: vi.fn(),
   updateProfile: vi.fn(),
 }));
 
@@ -61,6 +62,7 @@ describe('AuthService', () => {
   let previousAuthImpl: typeof firebaseClient.firebaseAuthLoader.getAuth;
 
   beforeEach(async () => {
+    vi.clearAllMocks();
     TestBed.resetTestingModule();
     authHarness.currentUser = null;
     authHarness.authStateCallback = undefined;
@@ -124,6 +126,68 @@ describe('AuthService', () => {
 
     expect(signOut).toHaveBeenCalledWith(authHarness.auth);
     expect(service.user).toBeNull();
+  });
+
+  it('registers without sending an empty photoURL', async () => {
+    const { createUserWithEmailAndPassword, updateProfile } = await import('firebase/auth');
+    const user = { uid: 'new-user' } as User;
+    vi.mocked(createUserWithEmailAndPassword).mockResolvedValue({ user } as never);
+    vi.mocked(updateProfile).mockResolvedValue(undefined);
+    vi.spyOn(service, 'refreshAccountProfile').mockResolvedValue(null);
+
+    await service.registerWithEmail('new@example.test', 'Password123!', 'Nuevo', '   ');
+
+    expect(updateProfile).toHaveBeenCalledWith(user, { displayName: 'Nuevo' });
+    expect(service.user).toBe(user);
+  });
+
+  it('registers with a valid normalized photoURL', async () => {
+    const { createUserWithEmailAndPassword, updateProfile } = await import('firebase/auth');
+    const user = { uid: 'new-user-with-photo' } as User;
+    vi.mocked(createUserWithEmailAndPassword).mockResolvedValue({ user } as never);
+    vi.mocked(updateProfile).mockResolvedValue(undefined);
+    vi.spyOn(service, 'refreshAccountProfile').mockResolvedValue(null);
+
+    await service.registerWithEmail(
+      'photo@example.test',
+      'Password123!',
+      'Con foto',
+      '  https://example.test/avatar.png  ',
+    );
+
+    expect(updateProfile).toHaveBeenCalledWith(user, {
+      displayName: 'Con foto',
+      photoURL: 'https://example.test/avatar.png',
+    });
+  });
+
+  it('removes an incomplete account and allows registration to be retried', async () => {
+    const { createUserWithEmailAndPassword, deleteUser, updateProfile } =
+      await import('firebase/auth');
+    const incompleteUser = { uid: 'incomplete-user' } as User;
+    const retriedUser = { uid: 'retried-user' } as User;
+    vi.mocked(createUserWithEmailAndPassword)
+      .mockResolvedValueOnce({ user: incompleteUser } as never)
+      .mockResolvedValueOnce({ user: retriedUser } as never);
+    vi.mocked(updateProfile)
+      .mockRejectedValueOnce(new Error('profile update failed'))
+      .mockResolvedValueOnce(undefined);
+    vi.mocked(deleteUser).mockResolvedValue(undefined);
+    vi.spyOn(service, 'refreshAccountProfile').mockResolvedValue(null);
+
+    await expect(
+      service.registerWithEmail('retry@example.test', 'Password123!', 'Reintento'),
+    ).rejects.toThrow('profile update failed');
+    expect(deleteUser).toHaveBeenCalledWith(incompleteUser);
+    expect(service.user).toBeNull();
+    expect(service.accountProfile).toBeNull();
+
+    await service.registerWithEmail('retry@example.test', 'Password123!', 'Reintento');
+
+    expect(createUserWithEmailAndPassword).toHaveBeenCalledTimes(2);
+    expect(updateProfile).toHaveBeenCalledTimes(2);
+    expect(deleteUser).toHaveBeenCalledTimes(1);
+    expect(service.user).toBe(retriedUser);
   });
 
   it('syncs user and triggers profile refresh without breaking deep links on auth state change', () => {

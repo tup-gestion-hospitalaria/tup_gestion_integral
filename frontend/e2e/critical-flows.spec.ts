@@ -154,8 +154,21 @@ test.describe('flujos críticos GI (navegador)', () => {
     await expect(page.getByText('Clínica Berisso', { exact: true })).toBeVisible();
   });
 
-  test.fixme('registro sin photoURL debe completar el alta', async () => {
-    // Bug B-02: Auth Emulator rechaza photoURL null; pendiente de aprobación de negocio.
+  test('registro sin photoURL completa el alta', async ({ page }) => {
+    const suffix = Date.now();
+    await page.goto('/login');
+    await page.locator('button.register-button').click();
+    await expect(page.locator('.register-form')).toBeVisible();
+    await page.locator('#register-display-name').fill('Sin foto E2E');
+    await expect(page.locator('#register-photo')).toHaveValue('');
+    await page.locator('#register-email').fill(`without-photo-${suffix}@example.test`);
+    await page.locator('#register-password').fill('WithoutPhoto1234!');
+    await page.locator('#register-confirm-password').fill('WithoutPhoto1234!');
+    await page.locator('.register-form button[type="submit"]').click();
+
+    await expect(page).toHaveURL(/\/cuenta-estado/, { timeout: 15_000 });
+    await page.goto('/items');
+    await expect(page).toHaveURL(/\/cuenta-estado/);
   });
 });
 
