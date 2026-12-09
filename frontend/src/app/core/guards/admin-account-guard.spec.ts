@@ -39,9 +39,29 @@ describe('adminAccountGuard', () => {
     expect(result).toBe(true);
   });
 
-  it('redirige usuarios comunes al listado', async () => {
-    authService.accountProfile.role = 'user';
+  it.each(['administrative', 'professional', 'user'])(
+    'redirige el rol no administrador %s al listado',
+    async (role) => {
+      authService.accountProfile.role = role;
+      const result = await TestBed.runInInjectionContext(() => adminAccountGuard(route, state));
+      expect(result).toEqual(router.createUrlTree(['/items']));
+    },
+  );
+
+  it('redirige sin sesión a login con returnUrl', async () => {
+    authService.isAuthenticated.mockReturnValue(false);
     const result = await TestBed.runInInjectionContext(() => adminAccountGuard(route, state));
-    expect(result).toEqual(router.createUrlTree(['/items']));
+    expect(result).toEqual(
+      router.createUrlTree(['/login'], { queryParams: { returnUrl: '/items/nuevo' } }),
+    );
   });
+
+  it.each(['pending', 'rejected', 'disabled'])(
+    'redirige cuentas %s a cuenta-estado',
+    async (status) => {
+      authService.accountProfile = { status, role: 'admin' };
+      const result = await TestBed.runInInjectionContext(() => adminAccountGuard(route, state));
+      expect(result).toEqual(router.createUrlTree(['/cuenta-estado']));
+    },
+  );
 });

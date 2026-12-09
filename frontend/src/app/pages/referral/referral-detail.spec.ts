@@ -86,7 +86,7 @@ describe('ReferralDetail', () => {
                 email: 'other@example.com',
                 displayName: 'Responsable',
                 photoUrl: null,
-                role: 'user',
+                role: 'professional',
                 status: 'approved',
                 active: true,
               }),
@@ -98,6 +98,94 @@ describe('ReferralDetail', () => {
     const component = TestBed.runInInjectionContext(() => new ReferralDetail());
     component.ngOnInit();
     expect(component.allowedTransitions).toEqual([]);
+  });
+
+  it.each(['professional', 'user'] as const)(
+    'permite enviar o cancelar el borrador propio con rol %s',
+    (role) => {
+      const draft = { ...sampleSubmittedReferral(), status: 'draft' as const, history: [] };
+
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: { get: () => 'r-1' },
+                queryParamMap: { get: () => null },
+              },
+            },
+          },
+          { provide: TranslateService, useValue: { instant: (key: string) => key } },
+          { provide: ReferralService, useValue: { getById: () => of(draft) } },
+          { provide: PatientService, useValue: { getPatient: () => of(samplePatient()) } },
+          {
+            provide: UserService,
+            useValue: {
+              getMe: () =>
+                of({
+                  uid: 'u-1',
+                  email: 'owner@example.com',
+                  displayName: 'Owner',
+                  photoUrl: null,
+                  role,
+                  status: 'approved',
+                  active: true,
+                }),
+            },
+          },
+        ],
+      });
+
+      const component = TestBed.runInInjectionContext(() => new ReferralDetail());
+      component.ngOnInit();
+
+      expect(component.allowedTransitions).toEqual(['submitted', 'cancelled']);
+    },
+  );
+
+  it('requires a rejection reason before confirming', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: { get: () => 'r-1' },
+              queryParamMap: { get: () => null },
+            },
+          },
+        },
+        { provide: TranslateService, useValue: { instant: (key: string) => key } },
+        {
+          provide: ReferralService,
+          useValue: { getById: () => of(sampleSubmittedReferral()), transition: vi.fn() },
+        },
+        { provide: PatientService, useValue: { getPatient: () => of(samplePatient()) } },
+        {
+          provide: UserService,
+          useValue: {
+            getMe: () =>
+              of({
+                uid: 'admin-1',
+                email: 'admin@example.com',
+                displayName: 'Admin',
+                photoUrl: null,
+                role: 'admin',
+                status: 'approved',
+                active: true,
+              }),
+          },
+        },
+      ],
+    });
+
+    const component = TestBed.runInInjectionContext(() => new ReferralDetail());
+    component.ngOnInit();
+    component.rejectionReason = '   ';
+    component.confirmRejection();
+
+    expect(component.feedbackMessageKey).toBe('REFERRAL.REJECTION_REQUIRED');
   });
 });
 
