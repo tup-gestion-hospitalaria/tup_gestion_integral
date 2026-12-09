@@ -15,7 +15,10 @@ export function normalizeInstitutionInput(data) {
   const result = {};
 
   if (data.name !== undefined) {
-    result.name = String(data.name).trim().replace(/\s+/g, ' ');
+    if (typeof data.name !== 'string') {
+      return { ok: false, message: 'La propiedad "name" debe ser texto.' };
+    }
+    result.name = data.name.trim().replace(/\s+/g, ' ');
   }
 
   if (data.address !== undefined) {

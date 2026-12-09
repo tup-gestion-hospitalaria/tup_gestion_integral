@@ -166,9 +166,19 @@ test('persiste y recupera contacto y múltiples horarios', async () => {
 test('rechaza contactos, horarios y propiedades inválidas', async () => {
   const invalidPatches = [
     { name: 'A' },
+    { name: null },
+    { name: 123 },
+    { name: {} },
+    { name: [] },
     { address: 'X' },
     { phone: 'abc' },
     { email: 'correo-invalido' },
+    { openingHours: null },
+    { openingHours: 'lunes 08:00-12:00' },
+    { openingHours: {} },
+    { openingHours: [{ dayOfWeek: '1', startTime: '08:00', endTime: '12:00' }] },
+    { openingHours: [{ dayOfWeek: 1, startTime: 800, endTime: '12:00' }] },
+    { openingHours: [{ dayOfWeek: 1, startTime: '08:00', endTime: 1200 }] },
     { openingHours: [{ dayOfWeek: 1, startTime: '12:00', endTime: '08:00' }] },
     {
       openingHours: [
@@ -186,6 +196,30 @@ test('rechaza contactos, horarios y propiedades inválidas', async () => {
     });
     assert.equal(response.status, 400);
   }
+});
+
+test('un PATCH inválido no modifica datos institucionales existentes', async () => {
+  const beforeResponse = await fetch(`${baseUrl}/api/v1/institutions/me`, {
+    headers: authHeaders('admin-a-token')
+  });
+  assert.equal(beforeResponse.status, 200);
+  const before = await beforeResponse.json();
+
+  const invalidResponse = await fetch(`${baseUrl}/api/v1/institutions/me`, {
+    method: 'PATCH',
+    headers: { ...authHeaders('admin-a-token'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Este nombre no debe persistirse',
+      openingHours: null
+    })
+  });
+  assert.equal(invalidResponse.status, 400);
+
+  const afterResponse = await fetch(`${baseUrl}/api/v1/institutions/me`, {
+    headers: authHeaders('admin-a-token')
+  });
+  assert.equal(afterResponse.status, 200);
+  assert.deepEqual(await afterResponse.json(), before);
 });
 
 test('permite días sin atención', async () => {

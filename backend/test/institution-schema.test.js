@@ -27,6 +27,10 @@ test('acepta y normaliza datos de contacto institucionales válidos', () => {
 test('rechaza nombre y datos de contacto inválidos', () => {
   for (const patch of [
     { name: 'A' },
+    { name: null },
+    { name: 123 },
+    { name: {} },
+    { name: [] },
     { address: 'X' },
     { phone: 'abc' },
     { email: 'sin-arroba' },
@@ -36,6 +40,25 @@ test('rechaza nombre y datos de contacto inválidos', () => {
   ]) {
     assert.equal(validateInstitutionPatch(patch).ok, false);
   }
+});
+
+test('rechaza openingHours nulo o no arreglo sin convertir tipos de franjas', () => {
+  for (const openingHours of [
+    null,
+    '08:00-12:00',
+    123,
+    {},
+    [{ dayOfWeek: '1', startTime: '08:00', endTime: '12:00' }],
+    [{ dayOfWeek: 1, startTime: 800, endTime: '12:00' }],
+    [{ dayOfWeek: 1, startTime: '08:00', endTime: 1200 }]
+  ]) {
+    assert.equal(validateInstitutionPatch({ openingHours }).ok, false);
+  }
+
+  assert.deepEqual(validateInstitutionPatch({ openingHours: [] }), {
+    ok: true,
+    value: { openingHours: [] }
+  });
 });
 
 test('valida múltiples franjas, días sin atención, orden y solapamientos', () => {

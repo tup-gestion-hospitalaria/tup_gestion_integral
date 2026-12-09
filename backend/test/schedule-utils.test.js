@@ -17,7 +17,12 @@ test('permite múltiples franjas contiguas y días sin atención', () => {
 
 test('rechaza horas inválidas, cierre anterior y solapamientos', () => {
   for (const slots of [
+    null,
+    'lunes 08:00-12:00',
     [{ dayOfWeek: 0, startTime: '08:00', endTime: '12:00' }],
+    [{ dayOfWeek: '1', startTime: '08:00', endTime: '12:00' }],
+    [{ dayOfWeek: 1, startTime: 800, endTime: '12:00' }],
+    [{ dayOfWeek: 1, startTime: '08:00', endTime: 1200 }],
     [{ dayOfWeek: 1, startTime: '25:00', endTime: '26:00' }],
     [{ dayOfWeek: 1, startTime: '12:00', endTime: '08:00' }],
     [

@@ -11,10 +11,12 @@ export function timeToMinutes(value) {
 
 export function normalizeScheduleSlot(slot) {
   if (!slot || typeof slot !== 'object' || Array.isArray(slot)) return null;
+  if (typeof slot.dayOfWeek !== 'number') return null;
+  if (typeof slot.startTime !== 'string' || typeof slot.endTime !== 'string') return null;
 
-  const dayOfWeek = Number(slot.dayOfWeek);
-  const startTime = String(slot.startTime ?? '').trim();
-  const endTime = String(slot.endTime ?? '').trim();
+  const dayOfWeek = slot.dayOfWeek;
+  const startTime = slot.startTime.trim();
+  const endTime = slot.endTime.trim();
 
   if (!Number.isInteger(dayOfWeek) || dayOfWeek < 1 || dayOfWeek > 7) return null;
   if (!isValidTimeString(startTime) || !isValidTimeString(endTime)) return null;
@@ -46,7 +48,7 @@ export function findOverlappingSlots(slots) {
 }
 
 export function normalizeScheduleSlots(slots, { allowEmpty = true } = {}) {
-  if (slots === undefined || slots === null) return { ok: true, value: [] };
+  if (slots === undefined) return { ok: true, value: [] };
   if (!Array.isArray(slots)) {
     return { ok: false, message: 'El horario debe ser un arreglo de franjas.' };
   }
