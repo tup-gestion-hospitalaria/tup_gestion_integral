@@ -1,13 +1,12 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
+import { isValidBirthDate, normalizeBirthDateInput } from '../birth-date.util';
 import { PatientWritePayload } from '../../models/patient';
 
 const EMAIL_PATTERN =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 
 const URL_PATTERN = /^https?:\/\/.+/i;
-
-const BIRTH_DATE_PATTERN = /^(\d{2})-(\d{2})-(\d{4})$/;
 
 const CONTACT_PREFERENCES = ['', 'call', 'whatsapp', 'email'] as const;
 
@@ -17,36 +16,6 @@ function collapseSpaces(value: string): string {
 
 export function normalizeDocumentNumber(value: string): string {
   return String(value ?? '').replace(/[\s.-]/g, '');
-}
-
-export function isValidBirthDate(value: string): boolean {
-  const match = value.match(BIRTH_DATE_PATTERN);
-  if (!match) {
-    return false;
-  }
-
-  const day = Number(match[1]);
-  const month = Number(match[2]);
-  const year = Number(match[3]);
-
-  if (year < 1900) {
-    return false;
-  }
-
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) {
-    return false;
-  }
-
-  const today = new Date();
-  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-  const birthUtc = Date.UTC(year, month - 1, day);
-
-  return birthUtc <= todayUtc;
 }
 
 function normalizePhoneDigits(value: string): string {
@@ -271,7 +240,7 @@ export function normalizePatientFormValue(value: {
     fullName: collapseSpaces(value.fullName),
     lastName: collapseSpaces(value.lastName),
     documentNumber: normalizeDocumentNumber(value.documentNumber),
-    birthDate: value.birthDate.trim(),
+    birthDate: normalizeBirthDateInput(value.birthDate),
     email: value.email.trim().toLowerCase(),
     phone: normalizePhoneDigits(value.phone),
     contactPreference: value.contactPreference.trim(),

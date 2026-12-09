@@ -10,6 +10,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { httpErrorMessageKey } from '../../core/http-error-message';
+import { primarySpecialtyName } from '../../core/professional-display';
 import { Professional } from '../../models/professional';
 import { Specialty } from '../../models/specialty';
 import { AuthService } from '../../services/auth.service';
@@ -17,6 +18,7 @@ import { ProfessionalService } from '../../services/professional.service';
 import { SpecialtyService } from '../../services/specialty.service';
 import { UserService } from '../../services/user.service';
 import { AppToastService } from '../../shared/app-toast.service';
+import { ProfessionalIdentityBlock } from '../../shared/professional-identity-block';
 import { UiState } from '../../shared/ui-state';
 
 @Component({
@@ -31,6 +33,7 @@ import { UiState } from '../../shared/ui-state';
     MatButtonModule,
     TranslateModule,
     UiState,
+    ProfessionalIdentityBlock,
   ],
   templateUrl: './professionals.html',
   styleUrl: './professionals.css',
@@ -85,15 +88,8 @@ export class Professionals implements OnInit, OnDestroy {
     }
   }
 
-  professionalName(professional: Professional): string {
-    return `${professional.lastName}, ${professional.firstName}`;
-  }
-
-  specialtyNames(professional: Professional): string {
-    const labels = professional.specialtyIds
-      .map((id) => this.specialties.find((item) => item.id === id)?.name)
-      .filter(Boolean);
-    return labels.length ? labels.join(', ') : '—';
+  primarySpecialty(professional: Professional): string {
+    return primarySpecialtyName(professional, this.specialties);
   }
 
   onSearchInput(): void {

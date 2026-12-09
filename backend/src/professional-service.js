@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto';
 import {
   createAuditFields,
   normalizeStoredProfessional,
+  parseProfessionalIdentityCheck,
+  professionalCuilIndexId,
+  professionalDocumentIndexId,
   professionalLicenseIndexId,
   validateAvailabilityAgainstOpening,
   validateProfessionalAvailability,
@@ -259,5 +262,63 @@ export class ProfessionalService {
         item.id !== excludeId &&
         professionalLicenseIndexId(item.institutionId, item.licenseNumber) === key
     );
+  }
+
+  async checkIdentity(institutionId, query) {
+    const parsed = parseProfessionalIdentityCheck(query);
+    if (!parsed.ok) {
+      throw new ProfessionalServiceError(parsed.status, parsed.message, 'INVALID_IDENTITY_CHECK');
+    }
+
+    const { documentType, documentNumber, cuil, excludeId } = parsed.value;
+    const professionals = await this.listRawByInstitution(institutionId);
+
+    for (const item of professionals) {
+      if (excludeId && item.id === excludeId) {
+        continue;
+      }
+
+      if (documentNumber && documentType) {
+        const targetKey = professionalDocumentIndexId(
+          institutionId,
+          documentType,
+          documentNumber
+        );
+        const itemKey = professionalDocumentIndexId(
+          item.institutionId,
+          item.documentType,
+          item.documentNumber
+        );
+        if (targetKey === itemKey) {
+          return {
+            duplicate: true,
+            match: {
+              id: item.id,
+              firstName: item.firstName,
+              lastName: item.lastName,
+              matchedBy: 'document'
+            }
+          };
+        }
+      }
+
+      if (cuil) {
+        const targetKey = professionalCuilIndexId(institutionId, cuil);
+        const itemKey = professionalCuilIndexId(item.institutionId, item.cuil);
+        if (targetKey === itemKey) {
+          return {
+            duplicate: true,
+            match: {
+              id: item.id,
+              firstName: item.firstName,
+              lastName: item.lastName,
+              matchedBy: 'cuil'
+            }
+          };
+        }
+      }
+    }
+
+    return { duplicate: false };
   }
 }

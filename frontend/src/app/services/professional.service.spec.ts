@@ -52,7 +52,14 @@ describe('ProfessionalService', () => {
     const payload = {
       firstName: 'Ana',
       lastName: 'Lopez',
+      documentType: 'DNI' as const,
+      documentNumber: '30123456',
+      cuil: '27301234568',
+      birthDate: '15-03-1990',
+      sex: 'F' as const,
       licenseNumber: 'MAT-1',
+      licenseJurisdiction: 'Buenos Aires',
+      profession: 'medico' as const,
       email: 'ana@example.com',
       phone: '',
     };
@@ -65,11 +72,38 @@ describe('ProfessionalService', () => {
     request.flush({ id: 'pro-new', ...payload });
   });
 
+  it('verifica identidad antes del alta', () => {
+    service
+      .checkIdentity({
+        documentType: 'DNI',
+        documentNumber: '30123456',
+        cuil: '27301234568',
+      })
+      .subscribe((result) => {
+        expect(result.duplicate).toBe(false);
+      });
+
+    const request = httpMock.expectOne(
+      (req) =>
+        req.url === `${environment.backendApiUrl}/professionals/check-identity` &&
+        req.params.get('documentType') === 'DNI',
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush({ duplicate: false });
+  });
+
   it('reemplaza un profesional', () => {
     const payload = {
       firstName: 'Ana',
       lastName: 'Gomez',
+      documentType: 'DNI' as const,
+      documentNumber: '30123456',
+      cuil: '27301234568',
+      birthDate: '15-03-1990',
+      sex: 'F' as const,
       licenseNumber: 'MAT-1',
+      licenseJurisdiction: 'Buenos Aires',
+      profession: 'medico' as const,
       email: 'ana@example.com',
       phone: '',
       specialtyIds: [],

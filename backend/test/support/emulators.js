@@ -1,8 +1,17 @@
 import { auth, db } from '../../src/firebase.js';
 import {
+  professionalCuilIndexId,
+  professionalDocumentIndexId,
+  professionalLicenseIndexId
+} from '../../src/professional-schema.js';
+import {
+  EMULATOR_MAIN_INSTITUTION_ID,
   EMULATOR_PROJECT_ID,
+  SEED_AUDIT,
   emulatorInstitutions,
   emulatorPatients,
+  emulatorProfessionals,
+  emulatorSpecialties,
   emulatorUsers
 } from '../fixtures/emulator-data.js';
 
@@ -70,11 +79,58 @@ export async function resetAndSeedEmulators() {
     batch.set(db.collection('institutions').doc(id), institution);
   }
 
+  for (const { id, ...specialty } of emulatorSpecialties) {
+    batch.set(db.collection('specialties').doc(id), {
+      ...specialty,
+      institutionId: EMULATOR_MAIN_INSTITUTION_ID,
+      ...SEED_AUDIT
+    });
+  }
+
+  for (const { id, userId, ...professional } of emulatorProfessionals) {
+    const record = {
+      ...professional,
+      institutionId: EMULATOR_MAIN_INSTITUTION_ID,
+      userId: userId ?? null,
+      ...SEED_AUDIT
+    };
+    batch.set(db.collection('professionals').doc(id), record);
+    batch.set(
+      db
+        .collection('professionalLicenses')
+        .doc(professionalLicenseIndexId(EMULATOR_MAIN_INSTITUTION_ID, professional.licenseNumber)),
+      { professionalId: id }
+    );
+    batch.set(
+      db
+        .collection('professionalDocuments')
+        .doc(
+          professionalDocumentIndexId(
+            EMULATOR_MAIN_INSTITUTION_ID,
+            professional.documentType,
+            professional.documentNumber
+          )
+        ),
+      { professionalId: id }
+    );
+    batch.set(
+      db
+        .collection('professionalCuils')
+        .doc(professionalCuilIndexId(EMULATOR_MAIN_INSTITUTION_ID, professional.cuil)),
+      { professionalId: id }
+    );
+    if (userId) {
+      batch.set(db.collection('professionalUsers').doc(userId), { professionalId: id });
+    }
+  }
+
   await batch.commit();
 
   return {
     users: emulatorUsers.length,
     patients: emulatorPatients.length,
-    institutions: emulatorInstitutions.length
+    institutions: emulatorInstitutions.length,
+    specialties: emulatorSpecialties.length,
+    professionals: emulatorProfessionals.length
   };
 }

@@ -108,7 +108,9 @@ export function filterAndPaginateProfessionals(professionals, query) {
         item.firstName,
         item.lastName,
         item.licenseNumber,
-        item.email
+        item.email,
+        item.documentNumber,
+        item.cuil
       ]
         .map((value) => String(value ?? '').toLowerCase())
         .join(' ');

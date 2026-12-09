@@ -1,4 +1,8 @@
-import { professionalLicenseIndexId } from './professional-schema.js';
+import {
+  professionalCuilIndexId,
+  professionalDocumentIndexId,
+  professionalLicenseIndexId
+} from './professional-schema.js';
 
 export class ProfessionalStoreError extends Error {
   constructor(message, code) {
@@ -11,18 +15,38 @@ export class ProfessionalStore {
   constructor(initialProfessionals = []) {
     this.professionals = structuredClone(initialProfessionals);
     this.licenseIndex = new Map();
+    this.documentIndex = new Map();
+    this.cuilIndex = new Map();
     this.userIndex = new Map();
 
     for (const professional of this.professionals) {
-      const licenseKey = professionalLicenseIndexId(
-        professional.institutionId,
-        professional.licenseNumber
-      );
-      this.licenseIndex.set(licenseKey, professional.id);
+      this.registerIndexes(professional.id, professional);
+    }
+  }
 
-      if (professional.userId) {
-        this.userIndex.set(professional.userId, professional.id);
-      }
+  registerIndexes(professionalId, professional) {
+    const licenseKey = professionalLicenseIndexId(
+      professional.institutionId,
+      professional.licenseNumber
+    );
+    this.licenseIndex.set(licenseKey, professionalId);
+
+    if (professional.documentType && professional.documentNumber) {
+      const documentKey = professionalDocumentIndexId(
+        professional.institutionId,
+        professional.documentType,
+        professional.documentNumber
+      );
+      this.documentIndex.set(documentKey, professionalId);
+    }
+
+    if (professional.cuil) {
+      const cuilKey = professionalCuilIndexId(professional.institutionId, professional.cuil);
+      this.cuilIndex.set(cuilKey, professionalId);
+    }
+
+    if (professional.userId) {
+      this.userIndex.set(professional.userId, professionalId);
     }
   }
 
@@ -33,6 +57,28 @@ export class ProfessionalStore {
       throw new ProfessionalStoreError(
         'Ya existe un profesional con esa matrícula en la institución.',
         'DUPLICATE_LICENSE'
+      );
+    }
+  }
+
+  assertDocumentUnique(institutionId, documentType, documentNumber, professionalId = null) {
+    const key = professionalDocumentIndexId(institutionId, documentType, documentNumber);
+    const owner = this.documentIndex.get(key);
+    if (owner && owner !== professionalId) {
+      throw new ProfessionalStoreError(
+        'Ya existe un profesional con ese documento en la institución.',
+        'DUPLICATE_DOCUMENT'
+      );
+    }
+  }
+
+  assertCuilUnique(institutionId, cuil, professionalId = null) {
+    const key = professionalCuilIndexId(institutionId, cuil);
+    const owner = this.cuilIndex.get(key);
+    if (owner && owner !== professionalId) {
+      throw new ProfessionalStoreError(
+        'Ya existe un profesional con ese CUIL/CUIT en la institución.',
+        'DUPLICATE_CUIL'
       );
     }
   }
@@ -63,6 +109,35 @@ export class ProfessionalStore {
     }
     this.licenseIndex.set(nextLicenseKey, professionalId);
 
+    const previousDocumentKey =
+      previous.documentType && previous.documentNumber
+        ? professionalDocumentIndexId(
+            previous.institutionId,
+            previous.documentType,
+            previous.documentNumber
+          )
+        : null;
+    const nextDocumentKey = professionalDocumentIndexId(
+      next.institutionId,
+      next.documentType,
+      next.documentNumber
+    );
+
+    if (previousDocumentKey && this.documentIndex.get(previousDocumentKey) === professionalId) {
+      this.documentIndex.delete(previousDocumentKey);
+    }
+    this.documentIndex.set(nextDocumentKey, professionalId);
+
+    const previousCuilKey = previous.cuil
+      ? professionalCuilIndexId(previous.institutionId, previous.cuil)
+      : null;
+    const nextCuilKey = professionalCuilIndexId(next.institutionId, next.cuil);
+
+    if (previousCuilKey && this.cuilIndex.get(previousCuilKey) === professionalId) {
+      this.cuilIndex.delete(previousCuilKey);
+    }
+    this.cuilIndex.set(nextCuilKey, professionalId);
+
     if (previous.userId && this.userIndex.get(previous.userId) === professionalId) {
       this.userIndex.delete(previous.userId);
     }
@@ -70,6 +145,18 @@ export class ProfessionalStore {
     if (next.userId) {
       this.userIndex.set(next.userId, professionalId);
     }
+  }
+
+  assertIdentityUnique(institutionId, data, professionalId = null) {
+    this.assertLicenseUnique(institutionId, data.licenseNumber, professionalId);
+    this.assertDocumentUnique(
+      institutionId,
+      data.documentType,
+      data.documentNumber,
+      professionalId
+    );
+    this.assertCuilUnique(institutionId, data.cuil, professionalId);
+    this.assertUserUnique(data.userId, professionalId);
   }
 
   async listAll() {
@@ -82,8 +169,7 @@ export class ProfessionalStore {
   }
 
   async insert(id, data) {
-    this.assertLicenseUnique(data.institutionId, data.licenseNumber);
-    this.assertUserUnique(data.userId);
+    this.assertIdentityUnique(data.institutionId, data);
 
     const professional = { id, ...data };
     this.professionals.push(professional);
@@ -98,8 +184,7 @@ export class ProfessionalStore {
     }
 
     const previous = this.professionals[index];
-    this.assertLicenseUnique(data.institutionId, data.licenseNumber, id);
-    this.assertUserUnique(data.userId, id);
+    this.assertIdentityUnique(data.institutionId, data, id);
 
     const professional = { id, ...data };
     this.professionals[index] = professional;

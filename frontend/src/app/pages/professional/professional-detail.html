@@ -1,69 +1,89 @@
-<section class="professional-detail-page" *ngIf="!isLoading && professional">
-  <header class="page-header">
-    <div>
-      <h1>{{ displayName() }}</h1>
-      <p>{{ professional.licenseNumber }}</p>
-    </div>
-    <div class="header-actions">
-      <a mat-stroked-button routerLink="/profesionales">
-        {{ 'PROFESSIONALS.BACK_TO_LIST' | translate }}
-      </a>
-      <a
-        *ngIf="isAdmin"
-        mat-flat-button
-        [routerLink]="['/profesionales', professional.id, 'editar']"
-      >
-        {{ 'PROFESSIONALS.EDIT' | translate }}
-      </a>
-      <button
-        *ngIf="isAdmin && professional.active"
-        mat-button
-        type="button"
-        [disabled]="isDeactivating"
-        (click)="deactivate()"
-      >
-        {{ 'PROFESSIONALS.DEACTIVATE' | translate }}
-      </button>
+<section class="detail-shell" *ngIf="!isLoading && professional">
+  <header class="page-brand">
+    <div class="brand-content">
+      <img src="/logo-proyect.png" alt="" class="brand-logo" width="88" height="88" />
+      <div class="brand-copy">
+        <h1>{{ 'PROFESSIONALS.DETAIL_BRAND_TITLE' | translate }}</h1>
+        <p>{{ 'PROFESSIONALS.DETAIL_BRAND_HINT' | translate }}</p>
+      </div>
     </div>
   </header>
 
-  <dl class="detail-grid">
-    <div>
-      <dt>{{ 'PROFESSIONALS.EMAIL' | translate }}</dt>
-      <dd>{{ professional.email }}</dd>
-    </div>
-    <div>
-      <dt>{{ 'PROFESSIONALS.PHONE' | translate }}</dt>
-      <dd>{{ professional.phone || '—' }}</dd>
-    </div>
-    <div>
-      <dt>{{ 'PROFESSIONALS.SPECIALTIES' | translate }}</dt>
-      <dd>{{ specialtyNames() }}</dd>
-    </div>
-    <div>
-      <dt>{{ 'PROFESSIONALS.LINKED_USER' | translate }}</dt>
-      <dd>{{ professional.userId || '—' }}</dd>
-    </div>
-    <div>
-      <dt>{{ 'PROFESSIONALS.STATUS' | translate }}</dt>
-      <dd>
-        {{
-          (professional.active ? 'PROFESSIONALS.STATUS_ACTIVE' : 'PROFESSIONALS.STATUS_INACTIVE')
-            | translate
-        }}
-      </dd>
-    </div>
-  </dl>
+  <div class="detail-panel">
+    <header class="wizard-top">
+      <a routerLink="/profesionales">{{ 'PROFESSIONALS.BACK_TO_LIST' | translate }}</a>
+      <div class="header-actions">
+        <a
+          *ngIf="isAdmin"
+          mat-flat-button
+          [routerLink]="['/profesionales', professional.id, 'editar']"
+        >
+          {{ 'PROFESSIONALS.EDIT' | translate }}
+        </a>
+        <button
+          *ngIf="isAdmin && professional.active"
+          mat-button
+          type="button"
+          [disabled]="isDeactivating"
+          (click)="deactivate()"
+        >
+          {{ 'PROFESSIONALS.DEACTIVATE' | translate }}
+        </button>
+      </div>
+    </header>
 
-  <h2>{{ 'INSTITUTION.OPENING_HOURS' | translate }}</h2>
-  <app-schedule-editor [slots]="institution?.openingHours ?? []" [readonly]="true" />
+    <app-professional-identity-block
+      [professional]="professional"
+      [primarySpecialty]="primarySpecialty()"
+    />
 
-  <h2>{{ 'PROFESSIONALS.AVAILABILITY' | translate }}</h2>
-  <app-schedule-editor
-    [slots]="professional.availability"
-    [referenceSlots]="institution?.openingHours ?? []"
-    [readonly]="true"
-  />
+    <dl class="summary-list detail-fields">
+      <div>
+        <dt>{{ 'PROFESSIONALS.DOCUMENT' | translate }}</dt>
+        <dd>{{ documentLabel() }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'PROFESSIONALS.CUIL' | translate }}</dt>
+        <dd>{{ professional.cuil || '—' }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'PROFESSIONALS.BIRTH_DATE' | translate }}</dt>
+        <dd>{{ professional.birthDate || '—' }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'PROFESSIONALS.SEX' | translate }}</dt>
+        <dd>
+          {{ professional.sex ? ('PROFESSIONALS.SEX_' + professional.sex | translate) : '—' }}
+        </dd>
+      </div>
+      <div>
+        <dt>{{ 'PROFESSIONALS.PROFESSION' | translate }}</dt>
+        <dd>{{ professionLabel() }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'PROFESSIONALS.SPECIALTIES' | translate }}</dt>
+        <dd>{{ specialtyNames() }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'PROFESSIONALS.LANDLINE' | translate }}</dt>
+        <dd>{{ professional.landline || '—' }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'PROFESSIONALS.LINKED_USER' | translate }}</dt>
+        <dd>{{ professional.userId || '—' }}</dd>
+      </div>
+    </dl>
+
+    <h2 class="section-title">{{ 'INSTITUTION.OPENING_HOURS' | translate }}</h2>
+    <app-schedule-editor [slots]="institution?.openingHours ?? []" [readonly]="true" />
+
+    <h2 class="section-title">{{ 'PROFESSIONALS.AVAILABILITY' | translate }}</h2>
+    <app-schedule-editor
+      [slots]="professional.availability"
+      [referenceSlots]="institution?.openingHours ?? []"
+      [readonly]="true"
+    />
+  </div>
 </section>
 
 <app-ui-state

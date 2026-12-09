@@ -150,6 +150,49 @@
   color: #8a938c;
 }
 
+.patient-ficha-page .birth-date-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.patient-ficha-page .birth-date-row .inp {
+  flex: 1 1 auto;
+}
+
+.patient-ficha-page .birth-date-calendar-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 1.5px solid var(--ficha-field-line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ficha-accent);
+  cursor: pointer;
+}
+
+.patient-ficha-page .birth-date-calendar-btn mat-icon {
+  font-size: 22px;
+  width: 22px;
+  height: 22px;
+}
+
+.patient-ficha-page .birth-date-picker-input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .patient-ficha-page select.inp {
   appearance: auto;
 }

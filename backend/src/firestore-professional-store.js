@@ -1,4 +1,8 @@
-import { professionalLicenseIndexId } from './professional-schema.js';
+import {
+  professionalCuilIndexId,
+  professionalDocumentIndexId,
+  professionalLicenseIndexId
+} from './professional-schema.js';
 
 export class FirestoreProfessionalStoreError extends Error {
   constructor(message, code) {
@@ -12,6 +16,8 @@ export class FirestoreProfessionalStore {
     this.db = db;
     this.collection = db.collection('professionals');
     this.licenseIndex = db.collection('professionalLicenses');
+    this.documentIndex = db.collection('professionalDocuments');
+    this.cuilIndex = db.collection('professionalCuils');
     this.userIndex = db.collection('professionalUsers');
   }
 
@@ -30,6 +36,10 @@ export class FirestoreProfessionalStore {
     const licenseRef = this.licenseIndex.doc(
       professionalLicenseIndexId(data.institutionId, data.licenseNumber)
     );
+    const documentRef = this.documentIndex.doc(
+      professionalDocumentIndexId(data.institutionId, data.documentType, data.documentNumber)
+    );
+    const cuilRef = this.cuilIndex.doc(professionalCuilIndexId(data.institutionId, data.cuil));
     const userRef = data.userId ? this.userIndex.doc(data.userId) : null;
 
     await this.db.runTransaction(async (transaction) => {
@@ -38,6 +48,22 @@ export class FirestoreProfessionalStore {
         throw new FirestoreProfessionalStoreError(
           'Ya existe un profesional con esa matrícula en la institución.',
           'DUPLICATE_LICENSE'
+        );
+      }
+
+      const documentSnapshot = await transaction.get(documentRef);
+      if (documentSnapshot.exists) {
+        throw new FirestoreProfessionalStoreError(
+          'Ya existe un profesional con ese documento en la institución.',
+          'DUPLICATE_DOCUMENT'
+        );
+      }
+
+      const cuilSnapshot = await transaction.get(cuilRef);
+      if (cuilSnapshot.exists) {
+        throw new FirestoreProfessionalStoreError(
+          'Ya existe un profesional con ese CUIL/CUIT en la institución.',
+          'DUPLICATE_CUIL'
         );
       }
 
@@ -52,6 +78,8 @@ export class FirestoreProfessionalStore {
       }
 
       transaction.set(licenseRef, { professionalId: id });
+      transaction.set(documentRef, { professionalId: id });
+      transaction.set(cuilRef, { professionalId: id });
       if (userRef) {
         transaction.set(userRef, { professionalId: id });
       }
@@ -75,6 +103,25 @@ export class FirestoreProfessionalStore {
     const nextLicenseRef = this.licenseIndex.doc(
       professionalLicenseIndexId(data.institutionId, data.licenseNumber)
     );
+    const previousDocumentRef =
+      existing.documentType && existing.documentNumber
+        ? this.documentIndex.doc(
+            professionalDocumentIndexId(
+              existing.institutionId,
+              existing.documentType,
+              existing.documentNumber
+            )
+          )
+        : null;
+    const nextDocumentRef = this.documentIndex.doc(
+      professionalDocumentIndexId(data.institutionId, data.documentType, data.documentNumber)
+    );
+    const previousCuilRef = existing.cuil
+      ? this.cuilIndex.doc(professionalCuilIndexId(existing.institutionId, existing.cuil))
+      : null;
+    const nextCuilRef = this.cuilIndex.doc(
+      professionalCuilIndexId(data.institutionId, data.cuil)
+    );
     const previousUserRef = existing.userId ? this.userIndex.doc(existing.userId) : null;
     const nextUserRef = data.userId ? this.userIndex.doc(data.userId) : null;
 
@@ -89,6 +136,34 @@ export class FirestoreProfessionalStore {
         }
         transaction.delete(previousLicenseRef);
         transaction.set(nextLicenseRef, { professionalId: id });
+      }
+
+      if (!previousDocumentRef || previousDocumentRef.path !== nextDocumentRef.path) {
+        const documentSnapshot = await transaction.get(nextDocumentRef);
+        if (documentSnapshot.exists) {
+          throw new FirestoreProfessionalStoreError(
+            'Ya existe un profesional con ese documento en la institución.',
+            'DUPLICATE_DOCUMENT'
+          );
+        }
+        if (previousDocumentRef) {
+          transaction.delete(previousDocumentRef);
+        }
+        transaction.set(nextDocumentRef, { professionalId: id });
+      }
+
+      if (!previousCuilRef || previousCuilRef.path !== nextCuilRef.path) {
+        const cuilSnapshot = await transaction.get(nextCuilRef);
+        if (cuilSnapshot.exists) {
+          throw new FirestoreProfessionalStoreError(
+            'Ya existe un profesional con ese CUIL/CUIT en la institución.',
+            'DUPLICATE_CUIL'
+          );
+        }
+        if (previousCuilRef) {
+          transaction.delete(previousCuilRef);
+        }
+        transaction.set(nextCuilRef, { professionalId: id });
       }
 
       if (previousUserRef?.path !== nextUserRef?.path) {

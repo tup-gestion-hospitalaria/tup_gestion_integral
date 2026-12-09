@@ -305,6 +305,30 @@ export function registerInstitutionRoutes(app, options) {
     createProfessionalHandler
   );
 
+  const checkProfessionalIdentityHandler = async (request, response, next) => {
+    try {
+      const result = await professionalService.checkIdentity(
+        request.institutionId,
+        request.query
+      );
+      response.json(result);
+    } catch (error) {
+      try {
+        handleProfessionalError(error, response);
+      } catch (unhandled) {
+        next(unhandled);
+      }
+    }
+  };
+
+  registerOnApp(
+    app,
+    'get',
+    ['/api/v1/professionals/check-identity', '/api/professionals/check-identity'],
+    adminWithInstitution,
+    checkProfessionalIdentityHandler
+  );
+
   const getProfessionalHandler = async (request, response, next) => {
     try {
       const professional = await professionalService.getById(

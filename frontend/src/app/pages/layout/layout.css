@@ -41,6 +41,13 @@
   min-height: 0;
 }
 
+.sidenav-container .mat-drawer-content,
+.sidenav-container mat-sidenav-content.content {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
 .sidebar {
   width: min(15rem, 85vw);
   padding: 1rem;
@@ -50,6 +57,12 @@
 
 .content {
   padding: 1.5rem;
+}
+
+.content main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
 }
 
 .content--mobile-nav {

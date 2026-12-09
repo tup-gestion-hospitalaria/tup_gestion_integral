@@ -1,13 +1,72 @@
-.professional-detail-page {
-  padding: 1rem;
+:host {
+  display: block;
+  margin: -1.5rem;
+  padding: 1.5rem 1.5rem 2rem;
+  min-height: calc(100dvh - 4rem);
+  background: var(--login-brand-gradient);
+  color: var(--text-color);
 }
 
-.page-header {
+.detail-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+.page-brand {
+  width: 100%;
+}
+
+.brand-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-align: left;
+}
+
+.brand-logo {
+  flex: none;
+  width: 5.5rem;
+  height: 5.5rem;
+  object-fit: contain;
+}
+
+.brand-copy h1 {
+  margin: 0 0 0.35rem;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--primary-color);
+}
+
+.brand-copy p {
+  margin: 0;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+.detail-panel {
+  width: 100%;
+  padding: 2rem 2.5rem;
+  background: var(--secondary-color);
+  border-radius: 1.25rem;
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.08);
+}
+
+.wizard-top {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 1rem;
   flex-wrap: wrap;
-  margin-bottom: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.wizard-top a {
+  color: var(--healthsite-text-color);
+  font-weight: 500;
 }
 
 .header-actions {
@@ -16,17 +75,54 @@
   gap: 0.5rem;
 }
 
-.detail-grid {
+.detail-fields {
+  margin: 1.5rem 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: 0.6rem;
 }
 
-.detail-grid dt {
+.detail-fields div {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 0.5rem;
+}
+
+.detail-fields dt {
+  margin: 0;
   font-weight: 600;
+  color: var(--muted-text-color);
 }
 
-.detail-grid dd {
-  margin: 0.25rem 0 0;
+.detail-fields dd {
+  margin: 0;
+}
+
+.section-title {
+  margin: 1.25rem 0 0.75rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  :host {
+    padding: 1rem 1rem 1.5rem;
+  }
+
+  .detail-panel {
+    padding: 1.25rem 1rem;
+    border-radius: 1rem;
+  }
+
+  .brand-logo {
+    width: 4rem;
+    height: 4rem;
+  }
+
+  .brand-copy h1 {
+    font-size: 1.45rem;
+  }
+
+  .detail-fields div {
+    grid-template-columns: 1fr;
+  }
 }

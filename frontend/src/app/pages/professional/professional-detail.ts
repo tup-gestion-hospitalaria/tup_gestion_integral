@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { httpErrorMessageKey } from '../../core/http-error-message';
+import { primarySpecialtyName } from '../../core/professional-display';
 import { Institution } from '../../models/institution';
 import { Professional } from '../../models/professional';
 import { Specialty } from '../../models/specialty';
@@ -16,12 +17,21 @@ import { UserService } from '../../services/user.service';
 import { AppToastService } from '../../shared/app-toast.service';
 import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
 import { ScheduleEditor } from '../../shared/schedule-editor';
+import { ProfessionalIdentityBlock } from '../../shared/professional-identity-block';
 import { UiState } from '../../shared/ui-state';
 
 @Component({
   selector: 'app-professional-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatButtonModule, TranslateModule, ScheduleEditor, UiState],
+  imports: [
+    CommonModule,
+    RouterLink,
+    MatButtonModule,
+    TranslateModule,
+    ScheduleEditor,
+    UiState,
+    ProfessionalIdentityBlock,
+  ],
   templateUrl: './professional-detail.html',
   styleUrl: './professional-detail.css',
 })
@@ -75,12 +85,29 @@ export class ProfessionalDetail implements OnInit {
     });
   }
 
-  displayName(): string {
+  primarySpecialty(): string {
     if (!this.professional) {
-      return '';
+      return '—';
+    }
+    return primarySpecialtyName(this.professional, this.specialties);
+  }
+
+  professionLabel(): string {
+    if (!this.professional?.profession) {
+      return '—';
     }
 
-    return `${this.professional.lastName}, ${this.professional.firstName}`;
+    return this.translate.instant(
+      `PROFESSIONALS.PROFESSION_${this.professional.profession.toUpperCase()}`,
+    );
+  }
+
+  documentLabel(): string {
+    if (!this.professional?.documentType || !this.professional.documentNumber) {
+      return '—';
+    }
+
+    return `${this.professional.documentType} ${this.professional.documentNumber}`;
   }
 
   specialtyNames(): string {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
 import { createApp } from '../src/app.js';
+import { cuilCheckDigitFromBody } from '../src/cuil-utils.js';
 import { PatientStore } from '../src/patient-store.js';
 import { UserStore } from '../src/user-store.js';
 
@@ -129,6 +130,39 @@ function authHeaders(tokenKey) {
   return { Authorization: `Bearer ${tokenKey}` };
 }
 
+let professionalIdentityCounter = 0;
+
+function cuilForFemaleDni(dni) {
+  const padded = String(dni).replace(/\D/g, '').padStart(8, '0').slice(-8);
+  const base = `27${padded}`;
+  return `${base}${cuilCheckDigitFromBody(base)}`;
+}
+
+function professionalPayload(overrides = {}) {
+  professionalIdentityCounter += 1;
+  const serial = professionalIdentityCounter;
+  const documentNumber = String(30_123_456 + serial);
+  return {
+    firstName: 'Ana',
+    lastName: 'Lopez',
+    documentType: 'DNI',
+    documentNumber,
+    cuil: cuilForFemaleDni(documentNumber),
+    birthDate: '15-03-1990',
+    sex: 'F',
+    licenseNumber: `MAT-${serial}`,
+    licenseJurisdiction: 'Buenos Aires',
+    profession: 'medico',
+    email: `prof-${serial}@example.com`,
+    phone: '',
+    landline: '',
+    specialtyIds: [],
+    userId: null,
+    availability: [],
+    ...overrides
+  };
+}
+
 before(async () => {
   const { InstitutionStore } = await import('../src/institution-store.js');
   const { SpecialtyStore } = await import('../src/specialty-store.js');
@@ -165,16 +199,12 @@ test('el usuario sin rol admin no puede crear profesionales', async () => {
       ...authHeaders('user-a-token'),
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      firstName: 'Ana',
-      lastName: 'Lopez',
-      licenseNumber: 'MAT-1',
-      email: 'ana@example.com',
-      phone: '',
-      specialtyIds: [],
-      userId: null,
-      availability: []
-    })
+    body: JSON.stringify(
+      professionalPayload({
+        licenseNumber: 'MAT-1',
+        email: 'ana@example.com'
+      })
+    )
   });
 
   assert.equal(response.status, 403);
@@ -199,16 +229,15 @@ test('el admin crea especialidad y profesional dentro del horario institucional'
       ...authHeaders('admin-a-token'),
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      firstName: 'Ana',
-      lastName: 'Lopez',
-      licenseNumber: 'MAT-1',
-      email: 'ana@example.com',
-      phone: '',
-      specialtyIds: [specialty.id],
-      userId: 'user-a',
-      availability: [{ dayOfWeek: 1, startTime: '09:00', endTime: '12:00' }]
-    })
+    body: JSON.stringify(
+      professionalPayload({
+        licenseNumber: 'MAT-1',
+        email: 'ana@example.com',
+        specialtyIds: [specialty.id],
+        userId: 'user-a',
+        availability: [{ dayOfWeek: 1, startTime: '09:00', endTime: '12:00' }]
+      })
+    )
   });
 
   assert.equal(createResponse.status, 201);
@@ -223,16 +252,14 @@ test('rechaza disponibilidad fuera del horario institucional', async () => {
       ...authHeaders('admin-a-token'),
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      firstName: 'Bruno',
-      lastName: 'Diaz',
-      licenseNumber: 'MAT-2',
-      email: 'bruno@example.com',
-      phone: '',
-      specialtyIds: [],
-      userId: null,
-      availability: [{ dayOfWeek: 1, startTime: '07:00', endTime: '09:00' }]
-    })
+    body: JSON.stringify(
+      professionalPayload({
+        firstName: 'Bruno',
+        lastName: 'Diaz',
+        email: 'bruno@example.com',
+        availability: [{ dayOfWeek: 1, startTime: '07:00', endTime: '09:00' }]
+      })
+    )
   });
 
   assert.equal(response.status, 400);
@@ -290,19 +317,18 @@ test('rechaza franjas solapadas del mismo profesional', async () => {
       ...authHeaders('admin-a-token'),
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      firstName: 'Carla',
-      lastName: 'Solape',
-      licenseNumber: 'MAT-OVERLAP',
-      email: 'carla@example.com',
-      phone: '',
-      specialtyIds: [],
-      userId: null,
-      availability: [
-        { dayOfWeek: 2, startTime: '09:00', endTime: '12:00' },
-        { dayOfWeek: 2, startTime: '11:00', endTime: '13:00' }
-      ]
-    })
+    body: JSON.stringify(
+      professionalPayload({
+        firstName: 'Carla',
+        lastName: 'Solape',
+        licenseNumber: 'MAT-OVERLAP',
+        email: 'carla@example.com',
+        availability: [
+          { dayOfWeek: 2, startTime: '09:00', endTime: '12:00' },
+          { dayOfWeek: 2, startTime: '11:00', endTime: '13:00' }
+        ]
+      })
+    )
   });
 
   assert.equal(response.status, 400);
@@ -315,19 +341,18 @@ test('permite franjas contiguas del mismo profesional', async () => {
       ...authHeaders('admin-a-token'),
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      firstName: 'Diego',
-      lastName: 'Contiguo',
-      licenseNumber: 'MAT-TOUCH',
-      email: 'diego@example.com',
-      phone: '',
-      specialtyIds: [],
-      userId: null,
-      availability: [
-        { dayOfWeek: 2, startTime: '09:00', endTime: '12:00' },
-        { dayOfWeek: 2, startTime: '12:00', endTime: '15:00' }
-      ]
-    })
+    body: JSON.stringify(
+      professionalPayload({
+        firstName: 'Diego',
+        lastName: 'Contiguo',
+        licenseNumber: 'MAT-TOUCH',
+        email: 'diego@example.com',
+        availability: [
+          { dayOfWeek: 2, startTime: '09:00', endTime: '12:00' },
+          { dayOfWeek: 2, startTime: '12:00', endTime: '15:00' }
+        ]
+      })
+    )
   });
 
   assert.equal(response.status, 201);
@@ -340,19 +365,69 @@ test('rechaza matrícula duplicada en la misma institución', async () => {
       ...authHeaders('admin-a-token'),
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      firstName: 'Otro',
-      lastName: 'Duplicado',
-      licenseNumber: 'MAT-1',
-      email: 'dup@example.com',
-      phone: '',
-      specialtyIds: [],
-      userId: null,
-      availability: []
-    })
+    body: JSON.stringify(
+      professionalPayload({
+        firstName: 'Otro',
+        lastName: 'Duplicado',
+        licenseNumber: 'MAT-1',
+        email: 'dup@example.com'
+      })
+    )
   });
 
   assert.equal(response.status, 409);
+});
+
+test('rechaza CUIL duplicado en la misma institución', async () => {
+  const listResponse = await fetch(`${baseUrl}/api/v1/professionals`, {
+    headers: authHeaders('admin-a-token')
+  });
+  const page = await listResponse.json();
+  const existing = page.items.find((item) => item.licenseNumber === 'MAT-1');
+  assert.ok(existing);
+
+  const response = await fetch(`${baseUrl}/api/v1/professionals`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(
+      professionalPayload({
+        firstName: 'Otro',
+        lastName: 'Cuil',
+        licenseNumber: 'MAT-DUP-CUIL',
+        email: 'dupcuil@example.com',
+        documentNumber: '39999999',
+        cuil: existing.cuil
+      })
+    )
+  });
+
+  assert.equal(response.status, 409);
+});
+
+test('check-identity detecta documento existente', async () => {
+  const listResponse = await fetch(`${baseUrl}/api/v1/professionals`, {
+    headers: authHeaders('admin-a-token')
+  });
+  const page = await listResponse.json();
+  const existing = page.items.find((item) => item.licenseNumber === 'MAT-1');
+  assert.ok(existing);
+
+  const checkUrl = new URL(`${baseUrl}/api/v1/professionals/check-identity`);
+  checkUrl.searchParams.set('documentType', existing.documentType);
+  checkUrl.searchParams.set('documentNumber', existing.documentNumber);
+
+  const response = await fetch(checkUrl, {
+    headers: authHeaders('admin-a-token')
+  });
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.duplicate, true);
+  assert.equal(body.match.id, existing.id);
+  assert.equal(body.match.matchedBy, 'document');
 });
 
 test('rechaza especialidad de otra institución', async () => {
@@ -373,16 +448,15 @@ test('rechaza especialidad de otra institución', async () => {
       ...authHeaders('admin-a-token'),
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      firstName: 'Elena',
-      lastName: 'Foránea',
-      licenseNumber: 'MAT-FOREIGN-SPEC',
-      email: 'elena@example.com',
-      phone: '',
-      specialtyIds: [foreignId],
-      userId: null,
-      availability: []
-    })
+    body: JSON.stringify(
+      professionalPayload({
+        firstName: 'Elena',
+        lastName: 'Foránea',
+        licenseNumber: 'MAT-FOREIGN-SPEC',
+        email: 'elena@example.com',
+        specialtyIds: [foreignId]
+      })
+    )
   });
 
   assert.equal(response.status, 400);
@@ -412,16 +486,15 @@ test('rechaza especialidad inactiva de la institución', async () => {
       ...authHeaders('admin-a-token'),
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      firstName: 'Fede',
-      lastName: 'Inactiva',
-      licenseNumber: 'MAT-INACTIVE-SPEC',
-      email: 'fede@example.com',
-      phone: '',
-      specialtyIds: [specialty.id],
-      userId: null,
-      availability: []
-    })
+    body: JSON.stringify(
+      professionalPayload({
+        firstName: 'Fede',
+        lastName: 'Inactiva',
+        licenseNumber: 'MAT-INACTIVE-SPEC',
+        email: 'fede@example.com',
+        specialtyIds: [specialty.id]
+      })
+    )
   });
 
   assert.equal(response.status, 400);
@@ -434,16 +507,15 @@ test('rechaza vincular un usuario ya asociado a otro profesional', async () => {
       ...authHeaders('admin-a-token'),
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      firstName: 'Duplicado',
-      lastName: 'Usuario',
-      licenseNumber: 'MAT-DUP-USER',
-      email: 'dupuser@example.com',
-      phone: '',
-      specialtyIds: [],
-      userId: 'user-a',
-      availability: []
-    })
+    body: JSON.stringify(
+      professionalPayload({
+        firstName: 'Duplicado',
+        lastName: 'Usuario',
+        licenseNumber: 'MAT-DUP-USER',
+        email: 'dupuser@example.com',
+        userId: 'user-a'
+      })
+    )
   });
 
   assert.equal(response.status, 409);
@@ -456,16 +528,15 @@ test('rechaza vincular usuario de otra institución', async () => {
       ...authHeaders('admin-a-token'),
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      firstName: 'Foráneo',
-      lastName: 'Usuario',
-      licenseNumber: 'MAT-FOREIGN-USER',
-      email: 'foreignuser@example.com',
-      phone: '',
-      specialtyIds: [],
-      userId: 'user-b',
-      availability: []
-    })
+    body: JSON.stringify(
+      professionalPayload({
+        firstName: 'Foráneo',
+        lastName: 'Usuario',
+        licenseNumber: 'MAT-FOREIGN-USER',
+        email: 'foreignuser@example.com',
+        userId: 'user-b'
+      })
+    )
   });
 
   assert.equal(response.status, 400);

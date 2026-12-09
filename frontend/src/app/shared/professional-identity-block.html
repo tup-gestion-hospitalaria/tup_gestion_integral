@@ -1,0 +1,68 @@
+<div class="identity-block">
+  <img
+    class="identity-avatar"
+    src="/foto-perfil.png"
+    alt=""
+    width="72"
+    height="72"
+    loading="lazy"
+    decoding="async"
+  />
+
+  <div class="identity-body">
+    <div class="identity-title-row">
+      <h2 class="identity-name">{{ displayName() }}</h2>
+      <span class="status-chip" [ngClass]="statusClass()">{{ statusLabelKey() | translate }}</span>
+    </div>
+    <p class="identity-specialty">{{ primarySpecialty() }}</p>
+    <p class="identity-license">{{ licenseLabel() }}</p>
+    <div class="identity-contact" *ngIf="hasPhone() || hasEmail()">
+      <button
+        *ngIf="hasPhone()"
+        mat-icon-button
+        type="button"
+        class="contact-btn"
+        [matTooltip]="'PROFESSIONALS.COPY_PHONE' | translate"
+        [attr.aria-label]="'PROFESSIONALS.COPY_PHONE' | translate"
+        (click)="copyPhone($event)"
+      >
+        <svg
+          class="contact-icon"
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          focusable="false"
+          aria-hidden="true"
+        >
+          <path
+            fill="currentColor"
+            d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24 11.36 11.36 0 003.56.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1 11.36 11.36 0 00.57 3.56 1 1 0 01-.24 1.01l-2.2 2.22z"
+          />
+        </svg>
+      </button>
+      <button
+        *ngIf="hasEmail()"
+        mat-icon-button
+        type="button"
+        class="contact-btn"
+        [matTooltip]="'PROFESSIONALS.COPY_EMAIL' | translate"
+        [attr.aria-label]="'PROFESSIONALS.COPY_EMAIL' | translate"
+        (click)="copyEmail($event)"
+      >
+        <svg
+          class="contact-icon"
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          focusable="false"
+          aria-hidden="true"
+        >
+          <path
+            fill="currentColor"
+            d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"
+          />
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>

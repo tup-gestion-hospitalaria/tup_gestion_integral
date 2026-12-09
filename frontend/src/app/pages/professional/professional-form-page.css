@@ -1,8 +1,73 @@
-.professional-form-page {
-  padding: 1rem;
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  margin: -1.5rem;
+  padding: 1.5rem 1.5rem 2rem;
+  min-height: calc(100dvh - 4rem);
+  background: var(--login-brand-gradient);
+  color: var(--text-color);
 }
 
-.page-header {
+.wizard-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-height: 100%;
+}
+
+.wizard-brand {
+  flex: none;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.brand-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  max-width: 48rem;
+  width: 100%;
+  margin: 0 auto;
+  text-align: left;
+}
+
+.brand-logo {
+  flex: none;
+  width: 5.5rem;
+  height: 5.5rem;
+  object-fit: contain;
+}
+
+.brand-copy h1 {
+  margin: 0 0 0.35rem;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--primary-color);
+}
+
+.brand-copy p {
+  margin: 0;
+  line-height: 1.5;
+  opacity: 0.8;
+}
+
+.wizard-panel {
+  flex: 1;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 2rem 2.5rem;
+  background: var(--secondary-color);
+  border-radius: 1.25rem;
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.08);
+}
+
+.wizard-top {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -10,7 +75,51 @@
   margin-bottom: 1rem;
 }
 
-.form-grid {
+.wizard-top a {
+  color: var(--healthsite-text-color);
+}
+
+.wizard-top h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.wizard-progress-label {
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+  color: var(--healthsite-text-color);
+}
+
+.wizard-step-title {
+  margin: 0.75rem 0 0.35rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.wizard-required-hint {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  color: var(--field-required-color);
+  text-align: right;
+}
+
+.wizard-field-error--hint {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.15em;
+}
+
+:host ::ng-deep .wizard-field-tooltip {
+  max-width: 18rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.wizard-form {
+  max-width: 40rem;
+}
+
+.wizard-step {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: 0.75rem;
@@ -20,6 +129,93 @@
   grid-column: 1 / -1;
 }
 
-.form-actions {
-  margin-top: 1rem;
+.identity-actions {
+  grid-column: 1 / -1;
+}
+
+.verify-button {
+  border-color: var(--healthsite-text-color) !important;
+  color: var(--healthsite-text-color) !important;
+}
+
+.wizard-alert {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.35rem;
+  color: var(--error-color);
+  background: rgba(176, 0, 32, 0.08);
+}
+
+.wizard-success {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.35rem;
+  color: #0f6b3f;
+  background: rgba(15, 107, 63, 0.1);
+}
+
+.wizard-summary {
+  display: block;
+}
+
+.summary-list {
+  margin: 0 0 1rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.summary-list div {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 0.5rem;
+}
+
+.summary-list dt {
+  margin: 0;
+  font-weight: 600;
+  color: var(--muted-text-color);
+}
+
+.summary-list dd {
+  margin: 0;
+}
+
+.wizard-actions {
+  margin-top: 1.5rem;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.birth-date-picker-input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  :host {
+    padding: 1rem 1rem 1.5rem;
+  }
+
+  .wizard-panel {
+    padding: 1.25rem 1rem;
+    border-radius: 1rem;
+  }
+
+  .brand-logo {
+    width: 4rem;
+    height: 4rem;
+  }
+
+  .brand-copy h1 {
+    font-size: 1.45rem;
+  }
 }

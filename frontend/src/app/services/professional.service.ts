@@ -6,6 +6,7 @@ import { environment } from '../../environments/environment';
 import {
   Professional,
   ProfessionalAvailabilityPayload,
+  ProfessionalIdentityCheckResult,
   ProfessionalListParams,
   ProfessionalPage,
   ProfessionalWritePayload,
@@ -71,5 +72,31 @@ export class ProfessionalService {
 
   setAvailability(id: string, payload: ProfessionalAvailabilityPayload): Observable<Professional> {
     return this.http.put<Professional>(`${this.baseUrl}/${id}/availability`, payload);
+  }
+
+  checkIdentity(params: {
+    documentType?: string;
+    documentNumber?: string;
+    cuil?: string;
+    excludeId?: string;
+  }): Observable<ProfessionalIdentityCheckResult> {
+    let httpParams = new HttpParams();
+
+    if (params.documentType) {
+      httpParams = httpParams.set('documentType', params.documentType);
+    }
+    if (params.documentNumber) {
+      httpParams = httpParams.set('documentNumber', params.documentNumber);
+    }
+    if (params.cuil) {
+      httpParams = httpParams.set('cuil', params.cuil);
+    }
+    if (params.excludeId) {
+      httpParams = httpParams.set('excludeId', params.excludeId);
+    }
+
+    return this.http.get<ProfessionalIdentityCheckResult>(`${this.baseUrl}/check-identity`, {
+      params: httpParams,
+    });
   }
 }
