@@ -13,6 +13,37 @@ import { TranslateService } from '@ngx-translate/core';
 import { ReferralFormPage } from './referral-form-page';
 
 describe('ReferralFormPage', () => {
+  it('no crea una derivación cuando el formulario es inválido', () => {
+    const create = vi.fn();
+
+    TestBed.configureTestingModule({
+      providers: [
+        FormBuilder,
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: { get: () => 'p-1' } } },
+        },
+        { provide: Router, useValue: { navigate: vi.fn() } },
+        {
+          provide: PatientService,
+          useValue: { getPatient: vi.fn().mockReturnValue(of(samplePatient())) },
+        },
+        { provide: ItemsService, useValue: { getHealthsites: vi.fn().mockReturnValue(of([])) } },
+        { provide: ReferralService, useValue: { create } },
+        { provide: TranslateService, useValue: { instant: (key: string) => key } },
+      ],
+    });
+
+    const component = TestBed.runInInjectionContext(() => new ReferralFormPage());
+    component.ngOnInit();
+    component.form.patchValue({ reason: 'ab' });
+    component.submit();
+
+    expect(component.form.invalid).toBe(true);
+    expect(component.form.controls.reason.touched).toBe(true);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('carga por ID, crea una sola vez y navega al detalle persistente', () => {
     const patient = samplePatient();
     const healthsite: Healthsite = {
