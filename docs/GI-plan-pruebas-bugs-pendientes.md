@@ -30,12 +30,12 @@ Playwright verifica contra Firebase Auth Emulator tanto el recorrido con una URL
 
 ## B-03 — versión ausente: `400` versus `409`
 
+- Estado: resuelto por decisión contractual aprobada.
 - Severidad: media (contrato HTTP inconsistente).
-- Requisito de la tarjeta: versión ausente o desactualizada responde `409`.
-- Implementación vigente: ausencia/formato inválido responde `400`; una versión válida pero desactualizada responde `409`.
-- OpenAPI vigente: documenta `200` para PUT/PATCH/DELETE/restore, pero no declara el parámetro/campo `version` ni respuestas `400` o `409`. Por eso no resuelve la contradicción.
+- Decisión vigente: una versión obligatoria ausente, no entera o menor que uno responde `400`; una versión entera positiva válida pero desactualizada responde `409`.
+- Alcance: PUT y PATCH reciben `version` en el cuerpo; DELETE la recibe como query; restore la recibe en el cuerpo.
 - Reproducción: enviar `DELETE /api/v1/patients/{id}` sin `?version=` y comparar con un PATCH/DELETE que incluya una versión anterior a la actual.
 - Causa raíz: las validaciones sintácticas (`validatePatientPayload`, `parseVersionQuery`) devuelven error de entrada antes de que `PatientService.assertVersion` pueda producir el conflicto optimista.
-- Decisión requerida: elegir y versionar el contrato. Recomendación: conservar `400` para ausencia/tipo inválido y `409` para una versión entera positiva desactualizada, y explicitar ambos casos en OpenAPI. Si el requisito funcional prima, cambiar conjuntamente API, OpenAPI y clientes a `409` para ausencia.
+- Resolución: OpenAPI y las regresiones de PUT, PATCH, DELETE y restauración documentan y fijan ambos resultados sin convertir entradas inválidas en conflictos de estado.
 
-Hasta esa decisión no se cambia la API ni se agrega una prueba que convierta uno de los contratos en definitivo.
+Esta decisión reemplaza expresamente el criterio anterior de Trello que solicitaba `409` también ante una versión ausente. La tarjeta no se modifica en esta rama.
