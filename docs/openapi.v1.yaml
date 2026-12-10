@@ -475,6 +475,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Professional'
+  /api/v1/professionals/check-identity:
+    get:
+      summary: Verificar documento o CUIL/CUIT duplicado (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: documentType
+          in: query
+          schema:
+            type: string
+            enum: [DNI, LC, LE, PAS]
+        - name: documentNumber
+          in: query
+          schema:
+            type: string
+            minLength: 7
+            maxLength: 11
+        - name: cuil
+          in: query
+          schema:
+            type: string
+            pattern: '^\d{11}$'
+        - name: excludeId
+          in: query
+          description: Profesional que se excluye de la búsqueda durante una edición.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resultado de la verificación de identidad
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalIdentityCheckResult'
+        '400':
+          description: Documento o CUIL/CUIT inválido o ausente
   /api/v1/professionals/{id}:
     get:
       summary: Obtener profesional por id
@@ -763,8 +799,17 @@ components:
         - institutionId
         - firstName
         - lastName
+        - documentType
+        - documentNumber
+        - cuil
+        - birthDate
+        - sex
         - licenseNumber
+        - licenseJurisdiction
+        - profession
         - email
+        - phone
+        - landline
         - specialtyIds
         - availability
         - active
@@ -777,11 +822,46 @@ components:
           type: string
         lastName:
           type: string
+        documentType:
+          type: string
+          enum: [DNI, LC, LE, PAS]
+        documentNumber:
+          type: string
+          minLength: 7
+          maxLength: 11
+        cuil:
+          type: string
+          pattern: '^\d{11}$'
+        birthDate:
+          type: string
+          pattern: '^\d{2}-\d{2}-\d{4}$'
+        sex:
+          type: string
+          enum: [F, M, X]
         licenseNumber:
           type: string
+        licenseJurisdiction:
+          type: string
+        profession:
+          type: string
+          enum:
+            - medico
+            - enfermeria
+            - kinesiologia
+            - psicologia
+            - nutricion
+            - odontologia
+            - bioquimica
+            - farmacia
+            - obstetricia
+            - trabajo_social
+            - otro
         email:
           type: string
+          format: email
         phone:
+          type: string
+        landline:
           type: string
         specialtyIds:
           type: array
@@ -796,19 +876,75 @@ components:
             $ref: '#/components/schemas/ScheduleSlot'
         active:
           type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
     ProfessionalWrite:
       type: object
-      required: [firstName, lastName, licenseNumber, email]
+      required:
+        - firstName
+        - lastName
+        - documentType
+        - documentNumber
+        - cuil
+        - birthDate
+        - sex
+        - licenseNumber
+        - licenseJurisdiction
+        - profession
+        - email
       properties:
         firstName:
           type: string
         lastName:
           type: string
+        documentType:
+          type: string
+          enum: [DNI, LC, LE, PAS]
+        documentNumber:
+          type: string
+          minLength: 7
+          maxLength: 11
+        cuil:
+          type: string
+          pattern: '^\d{11}$'
+        birthDate:
+          type: string
+          pattern: '^\d{2}-\d{2}-\d{4}$'
+        sex:
+          type: string
+          enum: [F, M, X]
         licenseNumber:
           type: string
+        licenseJurisdiction:
+          type: string
+        profession:
+          type: string
+          enum:
+            - medico
+            - enfermeria
+            - kinesiologia
+            - psicologia
+            - nutricion
+            - odontologia
+            - bioquimica
+            - farmacia
+            - obstetricia
+            - trabajo_social
+            - otro
         email:
           type: string
+          format: email
         phone:
+          type: string
+        landline:
           type: string
         specialtyIds:
           type: array
@@ -823,6 +959,25 @@ components:
             $ref: '#/components/schemas/ScheduleSlot'
         active:
           type: boolean
+    ProfessionalIdentityCheckResult:
+      type: object
+      required: [duplicate]
+      properties:
+        duplicate:
+          type: boolean
+        match:
+          type: object
+          required: [id, firstName, lastName, matchedBy]
+          properties:
+            id:
+              type: string
+            firstName:
+              type: string
+            lastName:
+              type: string
+            matchedBy:
+              type: string
+              enum: [document, cuil]
     ProfessionalAvailability:
       type: object
       required: [availability]

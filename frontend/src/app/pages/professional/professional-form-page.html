@@ -321,6 +321,9 @@
               [slots]="availability"
               [referenceSlots]="institution?.openingHours ?? []"
             />
+            <p class="schedule-validation" *ngIf="availabilityErrorKey">
+              {{ availabilityErrorKey | translate }}
+            </p>
           </div>
         </ng-container>
 
@@ -342,7 +345,7 @@
             mat-flat-button
             type="submit"
             *ngIf="currentStep === totalSteps"
-            [disabled]="isSaving"
+            [disabled]="isSaving || !!availabilityErrorKey"
           >
             {{ 'PROFESSIONALS.SAVE' | translate }}
           </button>

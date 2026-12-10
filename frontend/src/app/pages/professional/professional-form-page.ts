@@ -57,6 +57,7 @@ import { AppToastService } from '../../shared/app-toast.service';
 import { ScheduleEditor } from '../../shared/schedule-editor';
 import { UiState } from '../../shared/ui-state';
 import { UnsavedChangesDialogService } from '../../shared/unsaved-changes-dialog.service';
+import { validateProfessionalSchedule } from './professional-schedule.validators';
 
 type FormMode = 'create' | 'edit';
 
@@ -549,6 +550,14 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
     }
   }
 
+  get availabilityErrorKey(): string {
+    const error = validateProfessionalSchedule(
+      this.availability,
+      this.institution?.openingHours ?? [],
+    );
+    return error ? `PROFESSIONALS.SCHEDULE_${error.toUpperCase()}` : '';
+  }
+
   save(): void {
     if (this.isSaving) {
       return;
@@ -565,6 +574,11 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
 
     if (!this.hasUnsavedChanges()) {
       this.toast.show(this.translate.instant('COMMON.UNSAVED_CHANGES_NONE'), 'ok');
+      return;
+    }
+
+    if (this.availabilityErrorKey) {
+      this.currentStep = 5;
       return;
     }
 
