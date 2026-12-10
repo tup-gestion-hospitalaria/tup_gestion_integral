@@ -22,6 +22,7 @@ export async function validateStagingAppointments(options) {
   const api = createApiClient(baseUrl, token, fetchImplementation);
   const checks = [];
   const appointmentsToCancel = [];
+  let syntheticPatient = null;
   let syntheticProfessional = null;
   let primaryError = null;
 
@@ -34,21 +35,23 @@ export async function validateStagingAppointments(options) {
     }
     checks.push('admin-permissions');
 
-    const [institution, specialties, patientsPage] = await Promise.all([
+    const [institution, specialties] = await Promise.all([
       api.expect('/institutions/me', 200),
-      api.expect('/specialties?active=true', 200),
-      api.expect('/patients?page=1&limit=20', 200)
+      api.expect('/specialties?active=true', 200)
     ]);
     const specialty = specialties.find((item) => item.active !== false);
-    const patient = patientsPage.items?.find((item) => item.active !== false);
-    if (!specialty || !patient) {
-      throw new DeploySmokeError(
-        'Staging necesita al menos una especialidad y un paciente activos para el smoke GI-25.'
-      );
+    if (!specialty) {
+      throw new DeploySmokeError('Staging necesita al menos una especialidad activa para GI-25.');
     }
 
     const schedule = buildSyntheticSchedule(institution.openingHours);
     const identity = syntheticIdentity(runId);
+    syntheticPatient = await api.expect('/patients', 201, {
+      method: 'POST',
+      body: syntheticPatientPayload(identity)
+    });
+    assertSyntheticPatient(syntheticPatient, identity);
+
     syntheticProfessional = await api.expect('/professionals', 201, {
       method: 'POST',
       body: {
@@ -72,11 +75,12 @@ export async function validateStagingAppointments(options) {
         active: true
       }
     });
+    assertSyntheticProfessional(syntheticProfessional, specialty.id);
 
     const appointmentPayload = {
       professionalId: syntheticProfessional.id,
       specialtyId: specialty.id,
-      patientId: patient.id,
+      patientId: syntheticPatient.id,
       startsAt: schedule.first.startsAt,
       endsAt: schedule.first.endsAt,
       reason: `${SYNTHETIC_PREFIX}:${identity.suffix}`,
@@ -87,6 +91,7 @@ export async function validateStagingAppointments(options) {
       method: 'POST',
       body: appointmentPayload
     });
+    assertAppointment(appointment, appointmentPayload, 'pending');
     appointmentsToCancel.push(appointment);
 
     const detail = await api.expect(`/appointments/${appointment.id}`, 200);
@@ -97,6 +102,7 @@ export async function validateStagingAppointments(options) {
     if (detail.id !== appointment.id || !page.items?.some((item) => item.id === appointment.id)) {
       throw new DeploySmokeError('El turno sintético no pudo consultarse por detalle y listado.');
     }
+    assertAppointment(detail, appointmentPayload, 'pending');
     checks.push('appointment-create-and-query');
 
     await api.expectError('/appointments', 409, 'PROFESSIONAL_BUSY', {
@@ -134,6 +140,11 @@ export async function validateStagingAppointments(options) {
         version: appointment.version
       }
     });
+    assertAppointment(
+      appointment,
+      { ...appointmentPayload, startsAt: schedule.second.startsAt, endsAt: schedule.second.endsAt },
+      'pending'
+    );
     appointmentsToCancel[0] = appointment;
     checks.push('appointment-rescheduled');
 
@@ -146,6 +157,10 @@ export async function validateStagingAppointments(options) {
     checks.push('existing-appointment-protected');
 
     appointment = await cancelAppointment(api, appointment);
+    assertAppointment(appointment, appointmentPayload, 'cancelled', {
+      startsAt: schedule.second.startsAt,
+      endsAt: schedule.second.endsAt
+    });
     appointmentsToCancel[0] = appointment;
 
     let replacement = await api.expect('/appointments', 201, {
@@ -156,8 +171,17 @@ export async function validateStagingAppointments(options) {
         endsAt: schedule.second.endsAt
       }
     });
+    assertAppointment(
+      replacement,
+      { ...appointmentPayload, startsAt: schedule.second.startsAt, endsAt: schedule.second.endsAt },
+      'pending'
+    );
     appointmentsToCancel.push(replacement);
     replacement = await cancelAppointment(api, replacement);
+    assertAppointment(replacement, appointmentPayload, 'cancelled', {
+      startsAt: schedule.second.startsAt,
+      endsAt: schedule.second.endsAt
+    });
     appointmentsToCancel[1] = replacement;
     checks.push('appointment-cancelled-and-slot-released');
   } catch (error) {
@@ -181,18 +205,97 @@ export async function validateStagingAppointments(options) {
       cleanupErrors.push('professional');
     }
   }
+  if (syntheticPatient?.id) {
+    try {
+      await api.expect(`/patients/${syntheticPatient.id}?version=${syntheticPatient.version}`, 204, {
+        method: 'DELETE'
+      });
+    } catch {
+      cleanupErrors.push('patient');
+    }
+  }
 
+  if (cleanupErrors.length > 0) {
+    const functionalFailure = primaryError
+      ? `${errorMessage(primaryError)} `
+      : '';
+    throw new DeploySmokeError(
+      `${functionalFailure}Falló la limpieza segura de recursos sintéticos: ${cleanupErrors.join(', ')}.`
+    );
+  }
   if (primaryError) {
     throw primaryError;
-  }
-  if (cleanupErrors.length > 0) {
-    throw new DeploySmokeError(
-      `Falló la limpieza segura de recursos sintéticos: ${cleanupErrors.join(', ')}.`
-    );
   }
   checks.push('synthetic-cleanup');
 
   return { role: 'admin', checks, syntheticPrefix: SYNTHETIC_PREFIX };
+}
+
+function syntheticPatientPayload(identity) {
+  return {
+    fullName: 'Paciente GI25',
+    lastName: SYNTHETIC_PREFIX,
+    documentNumber: `4${identity.suffix}`,
+    birthDate: '01-01-1990',
+    email: `gi25-smoke-patient-${identity.suffix}@example.test`,
+    phone: '',
+    contactPreference: '',
+    contactHours: '',
+    city: 'Buenos Aires',
+    country: 'Argentina',
+    privateCare: true,
+    insuranceName: '',
+    affiliateNumber: '',
+    plan: '',
+    picture: '',
+    active: true
+  };
+}
+
+function assertSyntheticPatient(patient, identity) {
+  if (
+    typeof patient?.id !== 'string' ||
+    patient.version !== 1 ||
+    patient.active !== true ||
+    patient.lastName !== SYNTHETIC_PREFIX ||
+    patient.documentNumber !== `4${identity.suffix}`
+  ) {
+    throw new DeploySmokeError('POST /patients no respetó el contrato del paciente sintético.');
+  }
+}
+
+function assertSyntheticProfessional(professional, specialtyId) {
+  if (
+    typeof professional?.id !== 'string' ||
+    professional.active !== true ||
+    !professional.specialtyIds?.includes(specialtyId) ||
+    !professional.licenseNumber?.startsWith(SYNTHETIC_PREFIX)
+  ) {
+    throw new DeploySmokeError('POST /professionals no respetó el contrato esperado.');
+  }
+}
+
+function assertAppointment(appointment, payload, status, overrides = {}) {
+  const expected = { ...payload, ...overrides };
+  if (
+    typeof appointment?.id !== 'string' ||
+    appointment.professionalId !== expected.professionalId ||
+    appointment.specialtyId !== expected.specialtyId ||
+    appointment.patientId !== expected.patientId ||
+    appointment.startsAt !== expected.startsAt ||
+    appointment.endsAt !== expected.endsAt ||
+    appointment.status !== status ||
+    !Number.isInteger(appointment.version) ||
+    appointment.version < 1
+  ) {
+    throw new DeploySmokeError('La respuesta de turnos no respetó el contrato OpenAPI de GI-25.');
+  }
+}
+
+function errorMessage(error) {
+  return error instanceof Error && error.message
+    ? `Falló la validación funcional: ${error.message}`
+    : 'Falló la validación funcional.';
 }
 
 function createApiClient(baseUrl, token, fetchImplementation) {

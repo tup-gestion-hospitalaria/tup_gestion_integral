@@ -30,7 +30,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  DEPLOY_SHA: ${{ inputs.expected_commit_sha || github.sha }}
+  DEPLOY_SHA: ${{ github.sha }}
+  VALIDATION_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.expected_commit_sha || github.sha }}
   DEPLOY_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
 
 jobs:
@@ -71,7 +72,7 @@ jobs:
       - name: Wait for exact Render SHA and run authenticated smoke
         env:
           BASE_URL: ${{ vars.API_BASE_URL }}
-          EXPECTED_COMMIT_SHA: ${{ env.DEPLOY_SHA }}
+          EXPECTED_COMMIT_SHA: ${{ env.VALIDATION_SHA }}
           EXPECTED_APP_ENV: ${{ env.DEPLOY_ENV }}
           SMOKE_HEALTHSITES: "true"
           FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
@@ -84,22 +85,27 @@ jobs:
           npm run smoke:deploy 2>&1 | tee deploy-smoke.log
 
       - name: Run authenticated GI-25 staging smoke
-        if: github.event_name == 'workflow_dispatch' && inputs.run_gi25_smoke && env.DEPLOY_ENV == 'staging'
+        if: github.event_name == 'workflow_dispatch' && inputs.run_gi25_smoke && github.ref_name == 'develop' && env.DEPLOY_ENV == 'staging'
+        shell: bash
         env:
           BASE_URL: ${{ vars.API_BASE_URL }}
-          EXPECTED_COMMIT_SHA: ${{ env.DEPLOY_SHA }}
+          EXPECTED_COMMIT_SHA: ${{ env.VALIDATION_SHA }}
           FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
-          SMOKE_USER_EMAIL: ${{ secrets.GI25_SMOKE_ADMIN_EMAIL }}
-          SMOKE_USER_PASSWORD: ${{ secrets.GI25_SMOKE_ADMIN_PASSWORD }}
+          GI25_SMOKE_ADMIN_EMAIL: ${{ secrets.GI25_SMOKE_ADMIN_EMAIL }}
+          GI25_SMOKE_ADMIN_PASSWORD: ${{ secrets.GI25_SMOKE_ADMIN_PASSWORD }}
         run: |
-          set -o pipefail
-          npm run smoke:appointments:staging 2>&1 | tee gi25-staging-smoke.log
+          set -euo pipefail
+          test -n "$GI25_SMOKE_ADMIN_EMAIL" || { echo "Missing environment secret GI25_SMOKE_ADMIN_EMAIL"; exit 1; }
+          test -n "$GI25_SMOKE_ADMIN_PASSWORD" || { echo "Missing environment secret GI25_SMOKE_ADMIN_PASSWORD"; exit 1; }
+          SMOKE_USER_EMAIL="$GI25_SMOKE_ADMIN_EMAIL" \
+          SMOKE_USER_PASSWORD="$GI25_SMOKE_ADMIN_PASSWORD" \
+            npm run smoke:appointments:staging 2>&1 | tee gi25-staging-smoke.log
 
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: render-smoke-${{ env.DEPLOY_ENV }}-${{ env.DEPLOY_SHA }}
+          name: render-smoke-${{ env.DEPLOY_ENV }}-${{ env.VALIDATION_SHA }}
           path: |
             backend/deploy-smoke.log
             backend/gi25-staging-smoke.log
