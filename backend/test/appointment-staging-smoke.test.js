@@ -63,11 +63,59 @@ test('informa conjuntamente el fallo funcional y todos los fallos de limpieza', 
   );
 });
 
-function stagingFixture({ failSpecialtyCheck = false, failCleanup = false } = {}) {
+test('registra el turno antes de validarlo y limpia una respuesta creada pero inválida', async () => {
+  const fixture = stagingFixture({ malformedInitialAppointment: true });
+
+  await assert.rejects(runSmoke(fixture, '48654652629'), /contrato OpenAPI/);
+  assert.ok(transitionCall(fixture, 'appointment-1'));
+});
+
+test('limpia también una creación inesperada durante una prueba de rechazo', async () => {
+  const fixture = stagingFixture({ unexpectedOverlapCreation: true });
+
+  await assert.rejects(runSmoke(fixture, '48654652630'), /PROFESSIONAL_BUSY/);
+  assert.ok(transitionCall(fixture, 'appointment-1'));
+  assert.ok(transitionCall(fixture, 'appointment-unexpected'));
+});
+
+test('conserva la versión actualizada para limpiar después de una reprogramación inválida', async () => {
+  const fixture = stagingFixture({ malformedReschedule: true });
+
+  await assert.rejects(runSmoke(fixture, '48654652631'), /contrato OpenAPI/);
+  assert.equal(transitionCall(fixture, 'appointment-1').body.version, 2);
+});
+
+function runSmoke(fixture, runId) {
+  return validateStagingAppointments({
+    baseUrl: 'https://api.example.test',
+    firebaseWebApiKey: 'public-key',
+    email: 'private@example.test',
+    password: 'private-password',
+    runId,
+    fetchImplementation: fixture.fetch
+  });
+}
+
+function transitionCall(fixture, appointmentId) {
+  return fixture.calls.find(
+    (call) =>
+      call.method === 'POST' &&
+      call.path === `/api/v1/appointments/${appointmentId}/transitions`
+  );
+}
+
+function stagingFixture({
+  failSpecialtyCheck = false,
+  failCleanup = false,
+  malformedInitialAppointment = false,
+  unexpectedOverlapCreation = false,
+  malformedReschedule = false
+} = {}) {
   const calls = [];
   let appointmentPosts = 0;
   let firstAppointment = null;
   let replacement = null;
+  let unexpectedAppointment = null;
 
   const fetch = async (url, options = {}) => {
     if (url.startsWith('https://identitytoolkit.googleapis.com/')) {
@@ -102,9 +150,14 @@ function stagingFixture({ failSpecialtyCheck = false, failCleanup = false } = {}
       appointmentPosts += 1;
       if (appointmentPosts === 1) {
         firstAppointment = appointment('appointment-1', body, 1);
+        if (malformedInitialAppointment) firstAppointment.specialtyId = 'unexpected-specialty';
         return jsonResponse(201, firstAppointment);
       }
       if (appointmentPosts === 2) {
+        if (unexpectedOverlapCreation) {
+          unexpectedAppointment = appointment('appointment-unexpected', body, 1);
+          return jsonResponse(201, unexpectedAppointment);
+        }
         return jsonResponse(409, { code: 'PROFESSIONAL_BUSY' });
       }
       if (appointmentPosts === 3) {
@@ -132,6 +185,7 @@ function stagingFixture({ failSpecialtyCheck = false, failCleanup = false } = {}
     }
     if (method === 'PATCH' && path === '/api/v1/appointments/appointment-1') {
       firstAppointment = { ...firstAppointment, ...body, version: 2 };
+      if (malformedReschedule) firstAppointment.specialtyId = 'unexpected-specialty';
       return jsonResponse(200, firstAppointment);
     }
     if (method === 'PUT' && path === '/api/v1/professionals/professional-smoke/availability') {
@@ -142,6 +196,10 @@ function stagingFixture({ failSpecialtyCheck = false, failCleanup = false } = {}
       if (path.includes('appointment-1')) {
         firstAppointment = { ...firstAppointment, status: 'cancelled', version: 3 };
         return jsonResponse(200, firstAppointment);
+      }
+      if (path.includes('appointment-unexpected')) {
+        unexpectedAppointment = { ...unexpectedAppointment, status: 'cancelled', version: 2 };
+        return jsonResponse(200, unexpectedAppointment);
       }
       replacement = { ...replacement, status: 'cancelled', version: 2 };
       return jsonResponse(200, replacement);

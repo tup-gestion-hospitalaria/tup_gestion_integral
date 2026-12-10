@@ -21,7 +21,12 @@ export async function validateStagingAppointments(options) {
   });
   const api = createApiClient(baseUrl, token, fetchImplementation);
   const checks = [];
-  const appointmentsToCancel = [];
+  const appointmentsToCancel = new Map();
+  const trackAppointment = (appointment) => {
+    if (typeof appointment?.id === 'string' && appointment.id) {
+      appointmentsToCancel.set(appointment.id, appointment);
+    }
+  };
   let syntheticPatient = null;
   let syntheticProfessional = null;
   let primaryError = null;
@@ -91,8 +96,8 @@ export async function validateStagingAppointments(options) {
       method: 'POST',
       body: appointmentPayload
     });
+    trackAppointment(appointment);
     assertAppointment(appointment, appointmentPayload, 'pending');
-    appointmentsToCancel.push(appointment);
 
     const detail = await api.expect(`/appointments/${appointment.id}`, 200);
     const page = await api.expect(
@@ -105,31 +110,46 @@ export async function validateStagingAppointments(options) {
     assertAppointment(detail, appointmentPayload, 'pending');
     checks.push('appointment-create-and-query');
 
-    await api.expectError('/appointments', 409, 'PROFESSIONAL_BUSY', {
-      method: 'POST',
-      body: appointmentPayload
-    });
+    await api.expectError(
+      '/appointments',
+      409,
+      'PROFESSIONAL_BUSY',
+      { method: 'POST', body: appointmentPayload },
+      trackAppointment
+    );
     checks.push('overlap-rejected');
 
-    await api.expectError('/appointments', 404, 'SPECIALTY_NOT_FOUND', {
-      method: 'POST',
-      body: {
-        ...appointmentPayload,
-        specialtyId: `${SYNTHETIC_PREFIX}-missing`,
-        startsAt: schedule.second.startsAt,
-        endsAt: schedule.second.endsAt
-      }
-    });
+    await api.expectError(
+      '/appointments',
+      404,
+      'SPECIALTY_NOT_FOUND',
+      {
+        method: 'POST',
+        body: {
+          ...appointmentPayload,
+          specialtyId: `${SYNTHETIC_PREFIX}-missing`,
+          startsAt: schedule.second.startsAt,
+          endsAt: schedule.second.endsAt
+        }
+      },
+      trackAppointment
+    );
     checks.push('specialty-rejected');
 
-    await api.expectError('/appointments', 409, 'OUTSIDE_AVAILABILITY', {
-      method: 'POST',
-      body: {
-        ...appointmentPayload,
-        startsAt: schedule.outside.startsAt,
-        endsAt: schedule.outside.endsAt
-      }
-    });
+    await api.expectError(
+      '/appointments',
+      409,
+      'OUTSIDE_AVAILABILITY',
+      {
+        method: 'POST',
+        body: {
+          ...appointmentPayload,
+          startsAt: schedule.outside.startsAt,
+          endsAt: schedule.outside.endsAt
+        }
+      },
+      trackAppointment
+    );
     checks.push('institution-and-professional-hours');
 
     appointment = await api.expect(`/appointments/${appointment.id}`, 200, {
@@ -140,12 +160,12 @@ export async function validateStagingAppointments(options) {
         version: appointment.version
       }
     });
+    trackAppointment(appointment);
     assertAppointment(
       appointment,
       { ...appointmentPayload, startsAt: schedule.second.startsAt, endsAt: schedule.second.endsAt },
       'pending'
     );
-    appointmentsToCancel[0] = appointment;
     checks.push('appointment-rescheduled');
 
     await api.expectError(
@@ -157,11 +177,11 @@ export async function validateStagingAppointments(options) {
     checks.push('existing-appointment-protected');
 
     appointment = await cancelAppointment(api, appointment);
+    trackAppointment(appointment);
     assertAppointment(appointment, appointmentPayload, 'cancelled', {
       startsAt: schedule.second.startsAt,
       endsAt: schedule.second.endsAt
     });
-    appointmentsToCancel[0] = appointment;
 
     let replacement = await api.expect('/appointments', 201, {
       method: 'POST',
@@ -171,25 +191,25 @@ export async function validateStagingAppointments(options) {
         endsAt: schedule.second.endsAt
       }
     });
+    trackAppointment(replacement);
     assertAppointment(
       replacement,
       { ...appointmentPayload, startsAt: schedule.second.startsAt, endsAt: schedule.second.endsAt },
       'pending'
     );
-    appointmentsToCancel.push(replacement);
     replacement = await cancelAppointment(api, replacement);
+    trackAppointment(replacement);
     assertAppointment(replacement, appointmentPayload, 'cancelled', {
       startsAt: schedule.second.startsAt,
       endsAt: schedule.second.endsAt
     });
-    appointmentsToCancel[1] = replacement;
     checks.push('appointment-cancelled-and-slot-released');
   } catch (error) {
     primaryError = error;
   }
 
   const cleanupErrors = [];
-  for (const appointment of appointmentsToCancel) {
+  for (const appointment of appointmentsToCancel.values()) {
     if (appointment && !['cancelled', 'attended', 'absent'].includes(appointment.status)) {
       try {
         await cancelAppointment(api, appointment);
@@ -335,8 +355,11 @@ function createApiClient(baseUrl, token, fetchImplementation) {
       }
       return result.body;
     },
-    async expectError(path, status, code, options) {
+    async expectError(path, status, code, options, trackUnexpectedCreation) {
       const result = await request(path, options);
+      if (result.status >= 200 && result.status < 300) {
+        trackUnexpectedCreation?.(result.body);
+      }
       if (result.status !== status || result.body?.code !== code) {
         throw new DeploySmokeError(
           `${options?.method ?? 'GET'} ${path} no rechazó con HTTP ${status} y código ${code}.`
