@@ -360,8 +360,8 @@ test('aplica transiciones y versionado', async () => {
     },
     body: JSON.stringify(
       appointmentPayload({
-        startsAt: '2025-01-06T16:00:00.000Z',
-        endsAt: '2025-01-06T16:30:00.000Z'
+        startsAt: '2025-01-06T11:00:00.000Z',
+        endsAt: '2025-01-06T11:30:00.000Z'
       })
     )
   });
