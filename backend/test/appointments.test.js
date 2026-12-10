@@ -80,6 +80,14 @@ const professional = {
   updatedBy: 'admin-a'
 };
 
+const inactiveProfessional = {
+  ...professional,
+  id: 'pro-inactive',
+  licenseNumber: 'MAT-2',
+  email: 'inactive@example.com',
+  active: false
+};
+
 let baseUrl;
 let server;
 let appointmentStore;
@@ -154,7 +162,7 @@ before(async () => {
       }
     ]),
     institutionStore: new InstitutionStore([institution]),
-    professionalStore: new ProfessionalStore([professional]),
+    professionalStore: new ProfessionalStore([professional, inactiveProfessional]),
     specialtyStore: new SpecialtyStore(),
     appointmentStore,
     deploymentInstitutionId: '',
@@ -198,6 +206,41 @@ test('crea turno pendiente dentro de la disponibilidad', async () => {
   const body = await response.json();
   assert.equal(body.status, 'pending');
   assert.equal(body.professionalId, 'pro-1');
+});
+
+test('consulta detalle y listado filtrado del turno creado', async () => {
+  const createResponse = await fetch(`${baseUrl}/api/v1/appointments`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(
+      appointmentPayload({
+        patientId: 'patient-2',
+        startsAt: '2025-01-13T14:00:00.000Z',
+        endsAt: '2025-01-13T14:30:00.000Z'
+      })
+    )
+  });
+  assert.equal(createResponse.status, 201);
+  const created = await createResponse.json();
+
+  const detailResponse = await fetch(`${baseUrl}/api/v1/appointments/${created.id}`, {
+    headers: authHeaders('admin-a-token')
+  });
+  assert.equal(detailResponse.status, 200);
+  const detail = await detailResponse.json();
+  assert.equal(detail.id, created.id);
+  assert.equal(detail.history.length, 1);
+
+  const listResponse = await fetch(
+    `${baseUrl}/api/v1/appointments?from=2025-01-13&to=2025-01-13&patientId=patient-2&status=pending`,
+    { headers: authHeaders('admin-a-token') }
+  );
+  assert.equal(listResponse.status, 200);
+  const page = await listResponse.json();
+  assert.ok(page.items.some((item) => item.id === created.id));
 });
 
 test('permite sobreturno solapado cuando el profesional lo acepta', async () => {
@@ -271,6 +314,111 @@ test('rechaza turno solapado del mismo profesional', async () => {
   assert.equal(response.status, 409);
   const body = await response.json();
   assert.equal(body.code, 'PROFESSIONAL_BUSY');
+});
+
+test('rechaza turno solapado del mismo paciente incluso como sobreturno', async () => {
+  const first = await fetch(`${baseUrl}/api/v1/appointments`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(
+      appointmentPayload({
+        startsAt: '2025-01-06T12:00:00.000Z',
+        endsAt: '2025-01-06T12:30:00.000Z'
+      })
+    )
+  });
+  assert.equal(first.status, 201);
+
+  const response = await fetch(`${baseUrl}/api/v1/appointments`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(
+      appointmentPayload({
+        startsAt: '2025-01-06T12:00:00.000Z',
+        endsAt: '2025-01-06T12:30:00.000Z',
+        overbooking: true
+      })
+    )
+  });
+
+  assert.equal(response.status, 409);
+  const body = await response.json();
+  assert.equal(body.code, 'PATIENT_BUSY');
+});
+
+test('una cancelación libera el horario para otro turno', async () => {
+  const first = await fetch(`${baseUrl}/api/v1/appointments`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(
+      appointmentPayload({
+        startsAt: '2025-01-06T13:00:00.000Z',
+        endsAt: '2025-01-06T13:30:00.000Z'
+      })
+    )
+  });
+  assert.equal(first.status, 201);
+  const created = await first.json();
+
+  const cancellation = await fetch(
+    `${baseUrl}/api/v1/appointments/${created.id}/transitions`,
+    {
+      method: 'POST',
+      headers: {
+        ...authHeaders('admin-a-token'),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ status: 'cancelled', version: created.version })
+    }
+  );
+  assert.equal(cancellation.status, 200);
+
+  const replacement = await fetch(`${baseUrl}/api/v1/appointments`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(
+      appointmentPayload({
+        patientId: 'patient-2',
+        startsAt: '2025-01-06T13:00:00.000Z',
+        endsAt: '2025-01-06T13:30:00.000Z'
+      })
+    )
+  });
+
+  assert.equal(replacement.status, 201);
+});
+
+test('rechaza turnos con profesionales inactivos', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/appointments`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(
+      appointmentPayload({
+        professionalId: 'pro-inactive',
+        startsAt: '2025-01-06T10:00:00.000Z',
+        endsAt: '2025-01-06T10:30:00.000Z'
+      })
+    )
+  });
+
+  assert.equal(response.status, 409);
+  const body = await response.json();
+  assert.equal(body.code, 'PROFESSIONAL_INACTIVE');
 });
 
 test('permite extremos contiguos para el mismo profesional', async () => {
@@ -381,6 +529,91 @@ test('aplica transiciones y versionado', async () => {
   const confirmed = await transition.json();
   assert.equal(confirmed.status, 'confirmed');
   assert.equal(confirmed.version, created.version + 1);
+});
+
+test('completa los estados attended y absent y bloquea transiciones terminales', async () => {
+  async function createAndConfirm(patientId, startsAt, endsAt) {
+    const createResponse = await fetch(`${baseUrl}/api/v1/appointments`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders('admin-a-token'),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(appointmentPayload({ patientId, startsAt, endsAt }))
+    });
+    assert.equal(createResponse.status, 201);
+    const created = await createResponse.json();
+
+    const confirmResponse = await fetch(
+      `${baseUrl}/api/v1/appointments/${created.id}/transitions`,
+      {
+        method: 'POST',
+        headers: {
+          ...authHeaders('admin-a-token'),
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ status: 'confirmed', version: created.version })
+      }
+    );
+    assert.equal(confirmResponse.status, 200);
+    return confirmResponse.json();
+  }
+
+  const confirmedForAttendance = await createAndConfirm(
+    'patient-1',
+    '2025-01-13T14:30:00.000Z',
+    '2025-01-13T15:00:00.000Z'
+  );
+  const attendedResponse = await fetch(
+    `${baseUrl}/api/v1/appointments/${confirmedForAttendance.id}/transitions`,
+    {
+      method: 'POST',
+      headers: {
+        ...authHeaders('admin-a-token'),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        status: 'attended',
+        version: confirmedForAttendance.version
+      })
+    }
+  );
+  assert.equal(attendedResponse.status, 200);
+  const attended = await attendedResponse.json();
+  assert.equal(attended.status, 'attended');
+
+  const terminalResponse = await fetch(
+    `${baseUrl}/api/v1/appointments/${attended.id}/transitions`,
+    {
+      method: 'POST',
+      headers: {
+        ...authHeaders('admin-a-token'),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ status: 'cancelled', version: attended.version })
+    }
+  );
+  assert.equal(terminalResponse.status, 409);
+
+  const confirmedForAbsence = await createAndConfirm(
+    'patient-2',
+    '2025-01-13T15:00:00.000Z',
+    '2025-01-13T15:30:00.000Z'
+  );
+  const absentResponse = await fetch(
+    `${baseUrl}/api/v1/appointments/${confirmedForAbsence.id}/transitions`,
+    {
+      method: 'POST',
+      headers: {
+        ...authHeaders('admin-a-token'),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ status: 'absent', version: confirmedForAbsence.version })
+    }
+  );
+  assert.equal(absentResponse.status, 200);
+  const absent = await absentResponse.json();
+  assert.equal(absent.status, 'absent');
 });
 
 test('reprogramar valida superposición y version', async () => {
