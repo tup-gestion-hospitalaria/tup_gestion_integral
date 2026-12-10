@@ -14,6 +14,7 @@ function appointment(overrides: Partial<Appointment>): Appointment {
     id: 'a1',
     institutionId: 'inst-1',
     professionalId: 'pro-1',
+    specialtyId: 'specialty-1',
     patientId: 'p1',
     startsAt: '2026-12-09T12:00:00.000Z',
     endsAt: '2026-12-09T12:30:00.000Z',

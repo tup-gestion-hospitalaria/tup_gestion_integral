@@ -44,6 +44,7 @@ describe('AppointmentService', () => {
     service
       .create({
         professionalId: 'pro-1',
+        specialtyId: 'specialty-1',
         patientId: 'patient-1',
         startsAt: '2025-01-06T14:00:00.000Z',
         endsAt: '2025-01-06T14:30:00.000Z',
