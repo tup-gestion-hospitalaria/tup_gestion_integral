@@ -1,14 +1,64 @@
-.items-page {
+:host {
+  display: block;
   margin: -1.5rem;
-  padding: 2rem;
-  background-color: var(--background-item-color);
-  min-height: calc(100vh - 4.5rem);
+  padding: 1.5rem 1.5rem 2rem;
+  min-height: calc(100dvh - 4rem);
+  background: var(--login-brand-gradient);
+  color: var(--text-color);
+}
+
+.items-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 64rem;
+  margin: 0 auto;
+}
+
+.page-brand {
+  width: 100%;
+}
+
+.brand-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-align: left;
+}
+
+.brand-logo {
+  flex: none;
+  width: 5.5rem;
+  height: 5.5rem;
+  object-fit: contain;
+}
+
+.brand-copy h1 {
+  margin: 0 0 0.35rem;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--primary-color);
+}
+
+.brand-copy p {
+  margin: 0;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+.page-panel {
+  width: 100%;
+  padding: 1.5rem 1.75rem;
+  background: var(--secondary-color);
+  border-radius: 1.25rem;
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.08);
 }
 
 .list-header {
   display: flex;
   justify-content: flex-end;
-  margin-bottom: 1rem;
+  margin-bottom: 0.5rem;
 }
 
 .new-patient-btn {
@@ -17,114 +67,75 @@
 
 .filters-bar {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 0.75rem;
-  margin-bottom: 1.5rem;
 }
 
 .search-field {
-  width: 22rem;
+  flex: 1 1 14rem;
+  min-width: 12rem;
 }
 
 .filter-field {
-  width: 16rem;
+  flex: 0 1 12rem;
+  min-width: 10rem;
 }
 
-.spinner-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 40vh;
-  margin-top: 1rem;
+.patients-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
 }
 
-.error-message {
-  color: var(--error-color);
-  margin-top: 1rem;
-  text-align: center;
+.patient-card {
+  cursor: pointer;
+  border-radius: 1rem !important;
+  transition: box-shadow 0.15s ease;
 }
 
-.items-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.patient-card:hover {
+  box-shadow: 0 0.35rem 1rem rgba(0, 0, 0, 0.12);
 }
 
-.item-card {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 1.25rem;
-  padding: 1.25rem 1.5rem;
-  border-radius: 1rem;
-  background-color: var(--white);
-  box-shadow: 0 0.125rem 0.5rem var(--mdc-elevation-overlay-color);
-}
-
-.patient-image {
-  width: 5rem;
-  height: 5rem;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.patient-info mat-card-title {
-  font-size: 1.25rem;
-  font-weight: 600;
-  margin-bottom: 0.35rem;
-}
-
-.patient-info mat-card-content {
-  padding: 0;
-}
-
-.patient-info p {
-  margin: 0.15rem 0;
-  font-size: 0.95rem;
-}
-
-.healthsite-line,
-.status-line {
-  margin-top: 0.35rem;
-  color: var(--healthsite-text-color);
-  font-size: 0.95rem;
+.patient-card mat-card-content {
+  padding: 1.1rem 1.15rem !important;
 }
 
 .pagination-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 1rem;
-  margin-top: 1.5rem;
+  margin-top: 1.25rem;
 }
 
 .pagination-summary {
   font-size: 0.95rem;
 }
 
-.empty-message {
-  text-align: center;
-  margin-top: 1rem;
-  color: var(--healthsite-text-color);
+@media (max-width: 48rem) {
+  .patients-list {
+    grid-template-columns: 1fr;
+  }
 }
 
-@media (max-width: 768px) {
-  .items-page {
-    padding: 1rem;
+@media (max-width: 900px) {
+  :host {
+    padding: 1rem 1rem 1.5rem;
   }
 
-  .filters-bar {
-    flex-direction: column;
-    align-items: stretch;
+  .page-panel {
+    padding: 1.25rem 1rem;
+    border-radius: 1rem;
   }
 
-  .search-field,
-  .filter-field {
-    width: 100%;
+  .brand-logo {
+    width: 4rem;
+    height: 4rem;
   }
 
-  .item-card {
-    align-items: flex-start;
+  .brand-copy h1 {
+    font-size: 1.45rem;
   }
 }

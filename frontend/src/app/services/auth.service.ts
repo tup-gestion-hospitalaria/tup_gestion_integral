@@ -221,6 +221,10 @@ export class AuthService {
     return ['admin', 'administrative'].includes(this.accountProfile?.role ?? '');
   }
 
+  canManageAppointments(): boolean {
+    return ['admin', 'administrative'].includes(this.accountProfile?.role ?? '');
+  }
+
   getCurrentUser(): User | null {
     return this.user;
   }

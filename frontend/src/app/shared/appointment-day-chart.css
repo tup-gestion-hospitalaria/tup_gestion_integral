@@ -1,0 +1,137 @@
+.appointment-day-chart {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 35%, transparent);
+  background: color-mix(in srgb, var(--mat-sys-surface) 96%, var(--mat-sys-primary) 4%);
+}
+
+.chart-header h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.chart-hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+  color: color-mix(in srgb, var(--mat-sys-on-surface) 70%, transparent);
+}
+
+.chart-track {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: color-mix(in srgb, var(--mat-sys-on-surface) 75%, transparent);
+}
+
+.chart-lane {
+  position: relative;
+  height: 2.5rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--mat-sys-outline) 12%, transparent);
+  overflow: hidden;
+}
+
+.segment {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.segment--availability {
+  background: color-mix(in srgb, var(--mat-sys-primary) 18%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--mat-sys-primary) 35%, transparent);
+}
+
+.segment--busy {
+  background: color-mix(in srgb, var(--mat-sys-error) 55%, transparent);
+  opacity: 0.85;
+}
+
+.segment--selected {
+  border: 2px solid color-mix(in srgb, var(--mat-sys-tertiary) 80%, black);
+  background: color-mix(in srgb, var(--mat-sys-tertiary) 35%, transparent);
+  box-sizing: border-box;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8rem;
+}
+
+.chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.swatch {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 0.15rem;
+  display: inline-block;
+}
+
+.swatch--availability {
+  background: color-mix(in srgb, var(--mat-sys-primary) 35%, transparent);
+}
+
+.swatch--busy {
+  background: color-mix(in srgb, var(--mat-sys-error) 55%, transparent);
+}
+
+.swatch--selected {
+  background: color-mix(in srgb, var(--mat-sys-tertiary) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-tertiary) 80%, black);
+}
+
+.bookable-slots {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.bookable-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.bookable-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.bookable-chip {
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 50%, transparent);
+  background: #fff;
+  padding: 0.35rem 0.65rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.bookable-chip--active,
+.bookable-chip:hover,
+.bookable-chip:focus-visible {
+  border-color: color-mix(in srgb, var(--mat-sys-primary) 60%, transparent);
+  background: color-mix(in srgb, var(--mat-sys-primary) 12%, #fff);
+}
+
+.chart-loading,
+.empty-state {
+  margin: 0;
+  font-size: 0.9rem;
+  color: color-mix(in srgb, var(--mat-sys-on-surface) 70%, transparent);
+}

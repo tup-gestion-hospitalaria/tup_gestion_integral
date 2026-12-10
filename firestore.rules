@@ -105,6 +105,10 @@ service cloud.firestore {
     match /professionalUsers/{userId} {
       allow read, write: if false;
     }
+
+    match /appointments/{appointmentId} {
+      allow read, write: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }

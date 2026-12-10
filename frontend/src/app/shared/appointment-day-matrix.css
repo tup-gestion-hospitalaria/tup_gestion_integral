@@ -1,0 +1,126 @@
+.day-matrix {
+  width: 100%;
+}
+
+.matrix-day-banner {
+  margin: 0 0 0.65rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 0.65rem;
+  background: color-mix(in srgb, var(--primary-color) 12%, var(--secondary-color));
+  border: 1px solid color-mix(in srgb, var(--primary-color) 35%, transparent);
+}
+
+.matrix-day-banner__label {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--primary-color);
+  text-transform: capitalize;
+}
+
+.matrix-scroll {
+  overflow-x: auto;
+  margin: 0 -0.25rem;
+  padding: 0 0.25rem;
+}
+
+.matrix-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.matrix-table th,
+.matrix-table td {
+  border: 1px solid var(--border-color);
+  padding: 0.35rem 0.45rem;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.matrix-table thead th {
+  font-weight: 600;
+  background: var(--background-item-color);
+  white-space: nowrap;
+}
+
+.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--secondary-color);
+  text-align: left;
+  min-width: 10rem;
+  max-width: 12rem;
+}
+
+.pro-col {
+  display: table-cell;
+}
+
+.pro-col-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+
+.pro-name {
+  display: block;
+  font-weight: 600;
+  color: var(--primary-color);
+}
+
+.pro-spec,
+.no-agenda {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted-text-color);
+  font-weight: 400;
+}
+
+.cell-btn {
+  border: 1px solid var(--healthsite-text-color);
+  background: color-mix(in srgb, var(--healthsite-text-color) 12%, transparent);
+  color: var(--healthsite-text-color);
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cell-btn:hover {
+  background: color-mix(in srgb, var(--healthsite-text-color) 22%, transparent);
+}
+
+td.selected .cell-btn {
+  background: var(--healthsite-text-color);
+  color: var(--white);
+}
+
+.cell-busy {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-text-color);
+  cursor: help;
+}
+
+:host ::ng-deep .matrix-busy-tooltip {
+  white-space: pre-line;
+  max-width: 18rem;
+}
+
+.cell-off {
+  color: var(--muted-text-color);
+}
+
+td[data-kind='busy'] {
+  background: color-mix(in srgb, var(--muted-text-color) 12%, transparent);
+}
+
+.empty-day {
+  margin: 0;
+  color: var(--muted-text-color);
+}

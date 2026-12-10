@@ -1,0 +1,19 @@
+<div class="unsaved-changes-dialog">
+  <h2 id="unsaved-changes-dialog-title">{{ data.titleKey | translate }}</h2>
+
+  <p id="unsaved-changes-dialog-message">{{ data.messageKey | translate }}</p>
+
+  <div class="unsaved-changes-dialog-actions">
+    <button type="button" mat-button (click)="cancel()">
+      {{ data.cancelKey ?? 'COMMON.CANCEL' | translate }}
+    </button>
+
+    <button type="button" mat-button (click)="discard()">
+      {{ data.discardKey ?? 'COMMON.UNSAVED_CHANGES_DISCARD' | translate }}
+    </button>
+
+    <button type="button" mat-flat-button color="primary" cdkFocusInitial (click)="save()">
+      {{ data.saveKey ?? 'COMMON.UNSAVED_CHANGES_SAVE' | translate }}
+    </button>
+  </div>
+</div>

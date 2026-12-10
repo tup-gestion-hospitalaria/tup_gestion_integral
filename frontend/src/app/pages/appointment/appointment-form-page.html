@@ -1,0 +1,125 @@
+<section class="appointment-flow">
+  <header>
+    <h2>{{ 'APPOINTMENTS.TITLE_CREATE' | translate }}</h2>
+    <p *ngIf="patient">{{ 'APPOINTMENTS.PATIENT_LABEL' | translate }}: {{ patientName() }}</p>
+  </header>
+
+  <app-ui-state
+    [loading]="isLoading"
+    [errorKey]="errorMessageKey"
+    loadingKey="APPOINTMENTS.LOADING_FORM"
+  >
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <div class="patient-lookup" *ngIf="!patient">
+        <label>
+          <span>{{ 'APPOINTMENTS.PATIENT_DNI_LABEL' | translate }}</span>
+          <input
+            type="text"
+            inputmode="numeric"
+            [value]="patientSearch"
+            (input)="onPatientDniInput($event)"
+            (focus)="onPatientLookupFocus()"
+            (blur)="onPatientLookupBlur()"
+            [placeholder]="'APPOINTMENTS.PATIENT_DNI_PLACEHOLDER' | translate"
+            autocomplete="off"
+            aria-autocomplete="list"
+            [attr.aria-expanded]="showPatientSuggestions"
+          />
+        </label>
+
+        <ul
+          class="patient-suggestions"
+          *ngIf="showPatientSuggestions && patientSuggestions.length > 0"
+          role="listbox"
+        >
+          <li
+            *ngFor="let option of patientSuggestions"
+            role="option"
+            [attr.aria-selected]="selectedPatient?.id === option.id"
+          >
+            <button type="button" (mousedown)="selectPatient(option)">
+              <strong>{{ patientOptionLabel(option) }}</strong>
+            </button>
+          </li>
+        </ul>
+
+        <p
+          class="hint"
+          *ngIf="isSearchingPatients && patientSearch.trim().length >= minPatientQueryLength"
+        >
+          {{ 'APPOINTMENTS.PATIENT_SEARCHING' | translate }}
+        </p>
+
+        <p
+          class="empty-state"
+          *ngIf="
+            showPatientSuggestions &&
+            patientSearch.trim().length >= minPatientQueryLength &&
+            !isSearchingPatients &&
+            patientSuggestions.length === 0
+          "
+        >
+          {{ 'APPOINTMENTS.PATIENT_SEARCH_EMPTY' | translate }}
+        </p>
+
+        <p class="selected-patient" *ngIf="selectedPatient">
+          {{ 'APPOINTMENTS.PATIENT_SELECTED' | translate }}:
+          {{ patientOptionLabel(selectedPatient) }}
+        </p>
+      </div>
+
+      <label>
+        <span>{{ 'APPOINTMENTS.FIELD_PROFESSIONAL' | translate }}</span>
+        <select formControlName="professionalId">
+          <option *ngFor="let professional of professionals" [value]="professional.id">
+            {{ professional.lastName }}, {{ professional.firstName }}
+          </option>
+        </select>
+      </label>
+
+      <label>
+        <span>{{ 'APPOINTMENTS.FIELD_DATE' | translate }}</span>
+        <input type="date" formControlName="date" />
+      </label>
+
+      <p *ngIf="selectedProfessional" class="slot-duration-hint">
+        {{ 'APPOINTMENTS.SLOT_DURATION' | translate }}:
+        <strong>{{ appointmentDurationMinutes }} min</strong>
+        <span class="hint">{{ 'APPOINTMENTS.SLOT_DURATION_HINT' | translate }}</span>
+      </p>
+
+      <app-appointment-day-chart
+        *ngIf="selectedProfessional"
+        [dateYmd]="form.controls.date.value"
+        [availability]="selectedProfessional.availability"
+        [appointments]="dayAppointments"
+        [durationMinutes]="appointmentDurationMinutes"
+        [selectedStartTime]="form.controls.startTime.value"
+        [loading]="isLoadingDaySchedule"
+        (startTimeSelected)="onBookableStartSelected($event)"
+      />
+
+      <p *ngIf="selectedProfessional && form.controls.startTime.value" class="selected-slot">
+        {{ 'APPOINTMENTS.SELECTED_SLOT' | translate }}:
+        <strong>{{ form.controls.startTime.value }}</strong>
+      </p>
+
+      <label>
+        <span>{{ 'APPOINTMENTS.FIELD_REASON' | translate }}</span>
+        <input type="text" formControlName="reason" />
+      </label>
+
+      <label>
+        <span>{{ 'APPOINTMENTS.FIELD_NOTES' | translate }}</span>
+        <textarea rows="3" formControlName="notes"></textarea>
+      </label>
+
+      <div class="actions">
+        <button type="submit" [disabled]="form.invalid || isSubmitting || !hasValidBookableStart">
+          {{ 'APPOINTMENTS.SAVE' | translate }}
+        </button>
+        <a routerLink="/turnos" class="btn">{{ 'COMMON.CANCEL' | translate }}</a>
+      </div>
+    </form>
+  </app-ui-state>
+</section>

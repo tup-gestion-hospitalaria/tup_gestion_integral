@@ -7,7 +7,9 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { patientDisplayName } from '../../core/validators/patient-validators';
 import { Patient } from '../../models/patient';
+import { Appointment, AppointmentStatus } from '../../models/appointment';
 import { Referral, ReferralStatus } from '../../models/referral';
+import { AppointmentService } from '../../services/appointment.service';
 import { PatientService } from '../../services/patient.service';
 import { ReferralService } from '../../services/referral.service';
 import { UserService } from '../../services/user.service';
@@ -28,6 +30,7 @@ export class PatientDetail implements OnInit {
   private readonly router = inject(Router);
   private readonly patientService = inject(PatientService);
   private readonly referralService = inject(ReferralService);
+  private readonly appointmentService = inject(AppointmentService);
   private readonly userService = inject(UserService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
@@ -37,6 +40,9 @@ export class PatientDetail implements OnInit {
   patient: Patient | null = null;
   referrals: Referral[] = [];
   referralsLoading = false;
+  appointments: Appointment[] = [];
+  appointmentsLoading = false;
+  hasInstitution = false;
   isLoading = true;
   isDeleting = false;
   errorMessageKey = '';
@@ -63,6 +69,10 @@ export class PatientDetail implements OnInit {
     this.userService.getMe().subscribe({
       next: (profile) => {
         this.isAdmin = profile.role === 'admin' || profile.role === 'administrative';
+        this.hasInstitution = !!profile.institutionId;
+        if (this.hasInstitution && this.patient) {
+          this.loadAppointments(this.patient.id);
+        }
       },
       error: () => {
         this.isAdmin = false;
@@ -75,12 +85,35 @@ export class PatientDetail implements OnInit {
         this.patient = patient;
         this.isLoading = false;
         this.loadReferrals(patient.id);
+        if (this.hasInstitution) {
+          this.loadAppointments(patient.id);
+        }
       },
       error: (error: HttpErrorResponse) => {
         this.isLoading = false;
         this.errorMessageKey = httpErrorMessageKey(error, 'patient');
       },
     });
+  }
+
+  scheduleAppointment(): void {
+    if (!this.patient) {
+      return;
+    }
+    this.router.navigate(['/turnos/buscar'], {
+      queryParams: { patientId: this.patient.id },
+    });
+  }
+
+  appointmentStatusLabel(status: AppointmentStatus): string {
+    const keys: Record<AppointmentStatus, string> = {
+      pending: 'APPOINTMENTS.STATUS_PENDING',
+      confirmed: 'APPOINTMENTS.STATUS_CONFIRMED',
+      attended: 'APPOINTMENTS.STATUS_ATTENDED',
+      cancelled: 'APPOINTMENTS.STATUS_CANCELLED',
+      absent: 'APPOINTMENTS.STATUS_ABSENT',
+    };
+    return this.translate.instant(keys[status]);
   }
 
   referPatient(): void {
@@ -152,6 +185,20 @@ export class PatientDetail implements OnInit {
     this.patientService.getPatient(this.patient.id).subscribe({
       next: (patient) => {
         this.patient = patient;
+      },
+    });
+  }
+
+  private loadAppointments(patientId: string): void {
+    this.appointmentsLoading = true;
+    this.appointmentService.list({ patientId, page: 1, limit: 50 }).subscribe({
+      next: (page) => {
+        this.appointments = page.items;
+        this.appointmentsLoading = false;
+      },
+      error: () => {
+        this.appointments = [];
+        this.appointmentsLoading = false;
       },
     });
   }
