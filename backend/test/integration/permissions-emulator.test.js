@@ -9,6 +9,7 @@ import {
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 import { auth, db } from '../../src/firebase.js';
+import { cuilCheckDigitFromBody } from '../../src/cuil-utils.js';
 import { startServer } from '../../src/start-server.js';
 import {
   EMULATOR_PROJECT_ID,
@@ -300,6 +301,80 @@ test('persiste la configuración institucional y aplica permisos en el emulador'
   assert.equal(persisted.data().address, 'Diagonal 74 1234, La Plata');
 });
 
+test('GI-24 persiste especialidades y profesionales dentro del horario institucional', async () => {
+  const specialtyResponse = await request('/api/v1/specialties', {
+    token: tokens.admin,
+    method: 'POST',
+    body: { name: 'Cardiologia' }
+  });
+  assert.equal(specialtyResponse.status, 201);
+  const specialty = await specialtyResponse.json();
+
+  const cuilBody = '2730123499';
+  const professionalResponse = await request('/api/v1/professionals', {
+    token: tokens.admin,
+    method: 'POST',
+    body: {
+      firstName: 'Elena',
+      lastName: 'Mendez',
+      documentType: 'DNI',
+      documentNumber: '30123499',
+      cuil: `${cuilBody}${cuilCheckDigitFromBody(cuilBody)}`,
+      birthDate: '15-03-1990',
+      sex: 'F',
+      licenseNumber: 'EMU-GI24-1',
+      licenseJurisdiction: 'Buenos Aires',
+      profession: 'medico',
+      email: 'elena.gi24@example.test',
+      phone: '',
+      landline: '',
+      specialtyIds: [specialty.id],
+      userId: null,
+      availability: [{ dayOfWeek: 1, startTime: '09:00', endTime: '11:00' }]
+    }
+  });
+  assert.equal(professionalResponse.status, 201);
+  const professional = await professionalResponse.json();
+
+  const persistedSpecialty = await db.collection('specialties').doc(specialty.id).get();
+  const persistedProfessional = await db.collection('professionals').doc(professional.id).get();
+  assert.equal(persistedSpecialty.data().institutionId, emulatorInstitutions[0].id);
+  assert.deepEqual(persistedProfessional.data().specialtyIds, [specialty.id]);
+  assert.deepEqual(persistedProfessional.data().availability, [
+    { dayOfWeek: 1, startTime: '09:00', endTime: '11:00' }
+  ]);
+
+  const outsideHours = await request(
+    `/api/v1/professionals/${professional.id}/availability`,
+    {
+      token: tokens.admin,
+      method: 'PUT',
+      body: {
+        availability: [{ dayOfWeek: 1, startTime: '12:00', endTime: '13:00' }]
+      }
+    }
+  );
+  assert.equal(outsideHours.status, 400);
+
+  const incompatibleInstitutionChange = await request('/api/v1/institutions/me', {
+    token: tokens.admin,
+    method: 'PATCH',
+    body: { openingHours: [{ dayOfWeek: 1, startTime: '08:00', endTime: '10:00' }] }
+  });
+  assert.equal(incompatibleInstitutionChange.status, 409);
+
+  const deactivateResponse = await request(`/api/v1/professionals/${professional.id}`, {
+    token: tokens.admin,
+    method: 'DELETE'
+  });
+  assert.equal(deactivateResponse.status, 200);
+  assert.equal((await deactivateResponse.json()).active, false);
+  assert.equal(
+    (await db.collection('professionals').doc(professional.id).get()).data().active,
+    false
+  );
+});
+
 test('se bloquean escalamiento de perfil, roles legados y administración propia', async () => {
   const ownProfileUpdate = await request('/api/v1/users/me', {
     token: tokens.professional,
@@ -476,6 +551,8 @@ test('las reglas Firestore rechazan lecturas y escrituras directas para todo rol
     await assertFails(getDoc(doc(clientDb, 'users/user-1')));
     await assertFails(getDoc(doc(clientDb, 'referrals/referral-direct')));
     await assertFails(getDoc(doc(clientDb, 'institutions/inst-hospital-italiano')));
+    await assertFails(getDoc(doc(clientDb, 'specialties/specialty-direct')));
+    await assertFails(getDoc(doc(clientDb, 'professionals/professional-direct')));
     await assertFails(
       setDoc(doc(clientDb, 'users/role-escalation'), {
         role: 'admin',
@@ -491,6 +568,16 @@ test('las reglas Firestore rechazan lecturas y escrituras directas para todo rol
     await assertFails(
       setDoc(doc(clientDb, 'institutions/direct-write'), {
         name: 'Institución no autorizada'
+      })
+    );
+    await assertFails(
+      setDoc(doc(clientDb, 'specialties/direct-write'), {
+        name: 'Especialidad no autorizada'
+      })
+    );
+    await assertFails(
+      setDoc(doc(clientDb, 'professionals/direct-write'), {
+        firstName: 'Profesional no autorizado'
       })
     );
   }

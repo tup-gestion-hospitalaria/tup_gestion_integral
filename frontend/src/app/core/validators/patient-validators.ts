@@ -3,6 +3,8 @@ import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { isValidBirthDate, normalizeBirthDateInput } from '../birth-date.util';
 import { PatientWritePayload } from '../../models/patient';
 
+export { isValidBirthDate } from '../birth-date.util';
+
 const EMAIL_PATTERN =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 

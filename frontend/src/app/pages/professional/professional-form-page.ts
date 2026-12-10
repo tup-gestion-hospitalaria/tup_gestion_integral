@@ -52,6 +52,7 @@ import { UserService } from '../../services/user.service';
 import { AppToastService } from '../../shared/app-toast.service';
 import { ScheduleEditor } from '../../shared/schedule-editor';
 import { UiState } from '../../shared/ui-state';
+import { validateProfessionalSchedule } from './professional-schedule.validators';
 
 type FormMode = 'create' | 'edit';
 
@@ -406,6 +407,14 @@ export class ProfessionalFormPage implements OnInit {
     }
   }
 
+  get availabilityErrorKey(): string {
+    const error = validateProfessionalSchedule(
+      this.availability,
+      this.institution?.openingHours ?? [],
+    );
+    return error ? `PROFESSIONALS.SCHEDULE_${error.toUpperCase()}` : '';
+  }
+
   save(): void {
     if (this.isSaving) {
       return;
@@ -429,6 +438,11 @@ export class ProfessionalFormPage implements OnInit {
           }
         }
       }
+      return;
+    }
+
+    if (this.availabilityErrorKey) {
+      this.currentStep = 5;
       return;
     }
 
