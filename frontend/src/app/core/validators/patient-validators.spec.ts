@@ -1,7 +1,7 @@
 import { FormControl, FormGroup } from '@angular/forms';
 
+import { isValidBirthDate } from '../birth-date.util';
 import {
-  isValidBirthDate,
   normalizeDocumentNumber,
   normalizePatientFormValue,
   patientAffiliateNumberValidator,

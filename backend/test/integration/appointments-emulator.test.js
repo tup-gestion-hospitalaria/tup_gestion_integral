@@ -1,9 +1,35 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
+import { cuilCheckDigitFromBody } from '../../src/cuil-utils.js';
 import { startServer } from '../../src/start-server.js';
 import { resetAndSeedEmulators } from '../support/emulators.js';
 import { headersFor as buildHeaders, signIn } from '../support/referral-emulator-helpers.js';
+
+function emulatorProfessionalBody(overrides = {}) {
+  const stamp = Date.now();
+  const documentNumber = String(30_123_456 + (stamp % 10_000));
+  const cuilBody = `20${documentNumber}`;
+  return {
+    firstName: 'Juan',
+    lastName: 'Pérez',
+    documentType: 'DNI',
+    documentNumber,
+    cuil: `${cuilBody}${cuilCheckDigitFromBody(cuilBody)}`,
+    birthDate: '15-03-1990',
+    sex: 'M',
+    licenseNumber: `LIC-${stamp}`,
+    licenseJurisdiction: 'Buenos Aires',
+    profession: 'medico',
+    email: `juan-${stamp}@example.test`,
+    phone: '',
+    landline: '',
+    specialtyIds: [],
+    userId: null,
+    availability: [{ dayOfWeek: 1, startTime: '08:00', endTime: '18:00' }],
+    ...overrides
+  };
+}
 
 let baseUrl;
 let server;
@@ -51,16 +77,11 @@ describe('appointments emulator', { concurrency: false }, () => {
         'Content-Type': 'application/json',
         ...headersFor('admin')
       },
-      body: JSON.stringify({
-        firstName: 'Juan',
-        lastName: 'Pérez',
-        licenseNumber: `LIC-${Date.now()}`,
-        email: `juan-${Date.now()}@example.test`,
-        phone: '',
-        specialtyIds: [specialty.id],
-        userId: null,
-        availability: [{ dayOfWeek: 1, startTime: '08:00', endTime: '18:00' }]
-      })
+      body: JSON.stringify(
+        emulatorProfessionalBody({
+          specialtyIds: [specialty.id]
+        })
+      )
     });
     assert.equal(professionalResponse.status, 201);
     const professional = await professionalResponse.json();

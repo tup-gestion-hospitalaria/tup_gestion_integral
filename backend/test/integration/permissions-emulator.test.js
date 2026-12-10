@@ -281,8 +281,11 @@ test('persiste la configuración institucional y aplica permisos en el emulador'
       phone: '+54 221 555-0303',
       email: 'staging@hospital.example',
       openingHours: [
-        { dayOfWeek: 1, startTime: '08:00', endTime: '12:00' },
-        { dayOfWeek: 1, startTime: '13:00', endTime: '18:00' }
+        { dayOfWeek: 1, startTime: '08:00', endTime: '18:00' },
+        { dayOfWeek: 2, startTime: '08:00', endTime: '18:00' },
+        { dayOfWeek: 3, startTime: '08:00', endTime: '18:00' },
+        { dayOfWeek: 4, startTime: '08:00', endTime: '18:00' },
+        { dayOfWeek: 5, startTime: '08:00', endTime: '18:00' }
       ]
     }
   });

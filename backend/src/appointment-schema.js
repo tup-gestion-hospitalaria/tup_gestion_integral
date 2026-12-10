@@ -304,6 +304,7 @@ export function appointmentToResponse(appointment) {
     return null;
   }
 
-  const { dayOfWeek, startMinutes, endMinutes, ...publicFields } = normalized;
+  const { dayOfWeek: _dayOfWeek, startMinutes: _startMinutes, endMinutes: _endMinutes, ...publicFields } =
+    normalized;
   return publicFields;
 }
