@@ -20,10 +20,19 @@ function handleAppointmentServiceError(error, response) {
 export function registerAppointmentRoutes(app, options) {
   const { appointmentService, allowAuthenticatedUsers } = options;
   const withInstitution = [...allowAuthenticatedUsers, requireInstitution()];
+  const actorFrom = (request) => ({
+    uid: request.user.uid,
+    role: request.user.role,
+    institutionId: request.institutionId
+  });
 
   const listAppointmentsHandler = async (request, response, next) => {
     try {
-      const page = await appointmentService.list(request.institutionId, request.query);
+      const page = await appointmentService.list(
+        request.institutionId,
+        request.query,
+        actorFrom(request)
+      );
       response.json(page);
     } catch (error) {
       try {
@@ -36,9 +45,12 @@ export function registerAppointmentRoutes(app, options) {
 
   const getAppointmentHandler = async (request, response, next) => {
     try {
-      const appointment = await appointmentService.getById(request.params.id, request.institutionId, {
-        includeHistory: true
-      });
+      const appointment = await appointmentService.getById(
+        request.params.id,
+        request.institutionId,
+        actorFrom(request),
+        { includeHistory: true }
+      );
       if (!appointment) {
         return response.status(404).json({ message: 'Turno no encontrado.' });
       }
@@ -60,11 +72,7 @@ export function registerAppointmentRoutes(app, options) {
         return response.status(400).json({ message: validation.message });
       }
 
-      const appointment = await appointmentService.create(validation.value, {
-        uid: request.user.uid,
-        role: request.user.role,
-        institutionId: request.institutionId
-      });
+      const appointment = await appointmentService.create(validation.value, actorFrom(request));
       response.status(201).json(appointment);
     } catch (error) {
       try {
@@ -85,11 +93,7 @@ export function registerAppointmentRoutes(app, options) {
       const appointment = await appointmentService.patch(
         request.params.id,
         validation.value,
-        {
-          uid: request.user.uid,
-          role: request.user.role,
-          institutionId: request.institutionId
-        }
+        actorFrom(request)
       );
       if (!appointment) {
         return response.status(404).json({ message: 'Turno no encontrado.' });
@@ -115,11 +119,7 @@ export function registerAppointmentRoutes(app, options) {
       const appointment = await appointmentService.transition(
         request.params.id,
         validation.value,
-        {
-          uid: request.user.uid,
-          role: request.user.role,
-          institutionId: request.institutionId
-        }
+        actorFrom(request)
       );
       if (!appointment) {
         return response.status(404).json({ message: 'Turno no encontrado.' });

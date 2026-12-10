@@ -311,11 +311,6 @@
             </mat-form-field>
             <p class="field-hint">{{ 'PROFESSIONALS.APPOINTMENT_DURATION_HINT' | translate }}</p>
 
-            <mat-checkbox formControlName="acceptsOverbookings" class="full-width">
-              {{ 'PROFESSIONALS.ACCEPTS_OVERBOOKINGS' | translate }}
-            </mat-checkbox>
-            <p class="field-hint">{{ 'PROFESSIONALS.ACCEPTS_OVERBOOKINGS_HINT' | translate }}</p>
-
             <h4>{{ 'PROFESSIONALS.AVAILABILITY' | translate }}</h4>
             <app-schedule-editor
               [slots]="availability"

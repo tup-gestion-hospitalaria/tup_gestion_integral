@@ -20,6 +20,7 @@ import { ProfessionalService } from '../../services/professional.service';
 import { AppToastService } from '../../shared/app-toast.service';
 import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
 import { UiState } from '../../shared/ui-state';
+import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-appointment-detail',
@@ -36,6 +37,7 @@ export class AppointmentDetail implements OnInit {
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(AppToastService);
   private readonly translate = inject(TranslateService);
+  private readonly authService = inject(AuthService);
 
   readonly APPOINTMENT_TIMEZONE = APPOINTMENT_TIMEZONE;
 
@@ -86,7 +88,11 @@ export class AppointmentDetail implements OnInit {
   }
 
   get canReschedule(): boolean {
-    return !!this.appointment && ['pending', 'confirmed'].includes(this.appointment.status);
+    return (
+      this.authService.canManageAppointments() &&
+      !!this.appointment &&
+      ['pending', 'confirmed'].includes(this.appointment.status)
+    );
   }
 
   get allowedTransitions(): AppointmentStatus[] {
@@ -94,10 +100,19 @@ export class AppointmentDetail implements OnInit {
       return [];
     }
 
-    const map: Partial<Record<AppointmentStatus, AppointmentStatus[]>> = {
-      pending: ['confirmed', 'cancelled'],
-      confirmed: ['attended', 'absent', 'cancelled'],
-    };
+    const role =
+      this.authService.accountProfile?.role === 'user'
+        ? 'professional'
+        : this.authService.accountProfile?.role;
+    const ownAppointment = this.professional?.userId === this.authService.user?.uid;
+    const map: Partial<Record<AppointmentStatus, AppointmentStatus[]>> =
+      role === 'admin'
+        ? { pending: ['confirmed', 'cancelled'], confirmed: ['attended', 'absent', 'cancelled'] }
+        : role === 'administrative'
+          ? { pending: ['confirmed', 'cancelled'], confirmed: ['cancelled'] }
+          : ownAppointment
+            ? { confirmed: ['attended', 'absent'] }
+            : {};
     return map[this.appointment.status] ?? [];
   }
 

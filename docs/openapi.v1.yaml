@@ -615,6 +615,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Professional'
+        '409':
+          description: La reducción dejaría turnos futuros pendientes o confirmados fuera de horario; no se modifica ningún registro
   /api/v1/appointments:
     get:
       summary: Listar turnos de la institución
@@ -639,6 +641,10 @@ paths:
           in: query
           schema:
             type: string
+        - name: specialtyId
+          in: query
+          schema:
+            type: string
         - name: status
           in: query
           schema:
@@ -647,13 +653,33 @@ paths:
       responses:
         '200':
           description: Lista paginada de turnos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentPage'
+        '400': { description: Filtros inválidos }
+        '403': { description: Institución ausente o agenda ajena al profesional }
     post:
       summary: Crear turno en estado pendiente
       security:
         - bearerAuth: []
+      description: Disponible para admin y administrative. Exige especialidad activa, institucional y asociada al profesional.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentCreate'
       responses:
         '201':
           description: Turno creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400': { description: Cuerpo, fecha, duración o zona horaria inválidos }
+        '403': { description: Rol sin permiso o institución ausente }
+        '404': { description: Paciente, profesional o especialidad inexistente }
         '409':
           description: Superposición u horario inválido
   /api/v1/appointments/{id}:
@@ -670,6 +696,11 @@ paths:
       responses:
         '200':
           description: Detalle del turno
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '404': { description: Turno inexistente, de otra institución o ajeno al profesional }
     patch:
       summary: Reprogramar turno
       security:
@@ -680,12 +711,27 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentPatch'
       responses:
         '200':
           description: Turno actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400': { description: Cuerpo inválido }
+        '403': { description: Rol sin permiso }
+        '404': { description: Turno o recursos asociados inexistentes }
+        '409': { description: Versión, estado, superposición, disponibilidad o especialidad inválidos }
   /api/v1/appointments/{id}/transitions:
     post:
       summary: Cambiar estado del turno
+      description: Admin aplica transiciones válidas; administrative confirma o cancela; professional marca sus propios turnos confirmados como atendidos o ausentes. Los estados terminales son inmutables.
       security:
         - bearerAuth: []
       parameters:
@@ -694,9 +740,23 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentTransition'
       responses:
         '200':
           description: Transición aplicada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400': { description: Cuerpo inválido }
+        '403': { description: Transición no autorizada o turno ajeno }
+        '404': { description: Turno no encontrado }
+        '409': { description: Estado terminal, transición o versión inválida }
 components:
   securitySchemes:
     bearerAuth:
@@ -1002,3 +1062,72 @@ components:
           type: integer
         totalPages:
           type: integer
+    Appointment:
+      type: object
+      required: [id, institutionId, professionalId, patientId, startsAt, endsAt, date, status, version]
+      properties:
+        id: { type: string }
+        institutionId: { type: string }
+        professionalId: { type: string }
+        specialtyId:
+          type: string
+          nullable: true
+          description: Nulo sólo en registros preexistentes; obligatorio en nuevas reservas.
+        patientId: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        date: { type: string, format: date }
+        status:
+          type: string
+          enum: [pending, confirmed, attended, cancelled, absent]
+        reason: { type: string, nullable: true, maxLength: 500 }
+        notes: { type: string, nullable: true, maxLength: 2000 }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        updatedAt: { type: string, format: date-time }
+        updatedBy: { type: string }
+    AppointmentCreate:
+      type: object
+      additionalProperties: false
+      required: [professionalId, specialtyId, patientId, startsAt, endsAt]
+      properties:
+        professionalId: { type: string }
+        specialtyId: { type: string }
+        patientId: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        reason: { type: string, nullable: true, maxLength: 500 }
+        notes: { type: string, nullable: true, maxLength: 2000 }
+    AppointmentPatch:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        reason: { type: string, nullable: true, maxLength: 500 }
+        notes: { type: string, nullable: true, maxLength: 2000 }
+    AppointmentTransition:
+      type: object
+      additionalProperties: false
+      required: [status, version]
+      properties:
+        status:
+          type: string
+          enum: [confirmed, attended, cancelled, absent]
+        version: { type: integer, minimum: 1 }
+        reason: { type: string, nullable: true, maxLength: 500 }
+    AppointmentPage:
+      type: object
+      required: [items, page, limit, total, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Appointment'
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }

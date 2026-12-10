@@ -1,7 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
@@ -12,12 +11,7 @@ import {
   timeToMinutes,
 } from '../core/appointment-availability';
 import { APPOINTMENT_GRID_STEP_MINUTES } from '../core/appointment-lookahead';
-import {
-  APPOINTMENT_TIMEZONE,
-  formatAppointmentDayLabel,
-  formatYmd,
-} from '../core/appointment-date';
-import { OverbookingSlotDialog, OverbookingSlotDialogResult } from './overbooking-slot-dialog';
+import { APPOINTMENT_TIMEZONE, formatAppointmentDayLabel } from '../core/appointment-date';
 import { professionalAppointmentDurationMinutes } from '../core/professional-appointment-duration';
 import { titledFullName, primarySpecialtyName } from '../core/professional-display';
 import { Appointment } from '../models/appointment';
@@ -28,7 +22,6 @@ export interface AppointmentSlotSelection {
   dateYmd: string;
   professionalId: string;
   startTime: string;
-  overbooking?: boolean;
 }
 
 export interface AppointmentMatrixPatientSummary {
@@ -56,13 +49,12 @@ interface MatrixRow {
 @Component({
   selector: 'app-appointment-day-matrix',
   standalone: true,
-  imports: [CommonModule, MatButtonModule, MatDialogModule, MatTooltipModule, TranslateModule],
+  imports: [CommonModule, MatButtonModule, MatTooltipModule, TranslateModule],
   templateUrl: './appointment-day-matrix.html',
   styleUrl: './appointment-day-matrix.css',
 })
 export class AppointmentDayMatrix {
   private readonly translate = inject(TranslateService);
-  private readonly dialog = inject(MatDialog);
 
   dateYmd = input.required<string>();
   professionals = input.required<Professional[]>();
@@ -202,35 +194,6 @@ export class AppointmentDayMatrix {
       dateYmd: this.dateYmd(),
       professionalId: row.professional.id,
       startTime,
-    });
-  }
-
-  canAddOverbooking(row: MatrixRow): boolean {
-    return row.professional.acceptsOverbookings === true;
-  }
-
-  openOverbookingDialog(row: MatrixRow, event: MouseEvent): void {
-    event.stopPropagation();
-    const ref = this.dialog.open(OverbookingSlotDialog, {
-      width: '22rem',
-      data: {
-        professional: row.professional,
-        defaultDateYmd: this.dateYmd(),
-        minDateYmd: formatYmd(new Date()),
-        appointments: this.appointmentsByProfessional().get(row.professional.id) ?? [],
-      },
-    });
-
-    ref.afterClosed().subscribe((result: OverbookingSlotDialogResult | undefined) => {
-      if (!result) {
-        return;
-      }
-      this.slotSelected.emit({
-        dateYmd: result.dateYmd,
-        professionalId: row.professional.id,
-        startTime: result.startTime,
-        overbooking: true,
-      });
     });
   }
 

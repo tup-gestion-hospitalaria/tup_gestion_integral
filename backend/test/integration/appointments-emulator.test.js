@@ -88,6 +88,7 @@ describe('appointments emulator', { concurrency: false }, () => {
 
     const payload = {
       professionalId: professional.id,
+      specialtyId: specialty.id,
       patientId: 'patient-1',
       startsAt: '2025-02-03T14:00:00.000Z',
       endsAt: '2025-02-03T14:30:00.000Z',
@@ -116,5 +117,48 @@ describe('appointments emulator', { concurrency: false }, () => {
 
     const statuses = [first.status, second.status].sort();
     assert.deepEqual(statuses, [201, 409]);
+  });
+
+  test('alta y reducción concurrentes no dejan un turno fuera de disponibilidad', async () => {
+    const specialtyResponse = await fetch(`${baseUrl}/api/v1/specialties`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headersFor('admin') },
+      body: JSON.stringify({ name: `Concurrente-${Date.now()}` })
+    });
+    assert.equal(specialtyResponse.status, 201);
+    const specialty = await specialtyResponse.json();
+
+    const professionalResponse = await fetch(`${baseUrl}/api/v1/professionals`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headersFor('admin') },
+      body: JSON.stringify(emulatorProfessionalBody({ specialtyIds: [specialty.id] }))
+    });
+    assert.equal(professionalResponse.status, 201);
+    const professional = await professionalResponse.json();
+
+    const [createResult, reductionResult] = await Promise.all([
+      fetch(`${baseUrl}/api/v1/appointments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headersFor('admin') },
+        body: JSON.stringify({
+          professionalId: professional.id,
+          specialtyId: specialty.id,
+          patientId: 'patient-1',
+          startsAt: '2030-01-07T14:00:00.000Z',
+          endsAt: '2030-01-07T14:30:00.000Z'
+        })
+      }),
+      fetch(`${baseUrl}/api/v1/professionals/${professional.id}/availability`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...headersFor('admin') },
+        body: JSON.stringify({
+          availability: [{ dayOfWeek: 1, startTime: '08:00', endTime: '10:00' }]
+        })
+      })
+    ]);
+
+    const statuses = [createResult.status, reductionResult.status];
+    assert.equal(statuses.filter((status) => status === 409).length, 1);
+    assert.equal(statuses.filter((status) => status < 300).length, 1);
   });
 });

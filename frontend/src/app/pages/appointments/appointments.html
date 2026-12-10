@@ -11,7 +11,12 @@
 
   <div class="page-panel toolbar-panel">
     <div class="list-header">
-      <a mat-flat-button routerLink="/turnos/buscar" [queryParams]="newTurnQueryParams()">
+      <a
+        *ngIf="authService.canManageAppointments()"
+        mat-flat-button
+        routerLink="/turnos/buscar"
+        [queryParams]="newTurnQueryParams()"
+      >
         {{ 'APPOINTMENTS.NEW' | translate }}
       </a>
     </div>

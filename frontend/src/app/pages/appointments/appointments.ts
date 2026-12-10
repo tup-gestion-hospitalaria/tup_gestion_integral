@@ -23,6 +23,7 @@ import { PatientService } from '../../services/patient.service';
 import { ProfessionalService } from '../../services/professional.service';
 import { SpecialtyService } from '../../services/specialty.service';
 import { UiState } from '../../shared/ui-state';
+import { AuthService } from '../../services/auth.service';
 
 interface AgendaRow {
   appointment: Appointment;
@@ -54,6 +55,7 @@ export class AppointmentsPage implements OnInit {
   private readonly patientService = inject(PatientService);
   private readonly specialtyService = inject(SpecialtyService);
   private readonly translate = inject(TranslateService);
+  readonly authService = inject(AuthService);
 
   readonly APPOINTMENT_TIMEZONE = APPOINTMENT_TIMEZONE;
 
@@ -122,22 +124,13 @@ export class AppointmentsPage implements OnInit {
       limit: 50,
       page: 1,
       ...(this.professionalFilter ? { professionalId: this.professionalFilter } : {}),
+      ...(this.specialtyFilter ? { specialtyId: this.specialtyFilter } : {}),
       ...(this.statusFilter ? { status: this.statusFilter } : {}),
     };
 
     this.appointmentService.list(params).subscribe({
       next: (page) => {
-        let items = page.items;
-        if (this.specialtyFilter && !this.professionalFilter) {
-          const allowed = new Set(
-            this.professionals
-              .filter((item) => item.specialtyIds.includes(this.specialtyFilter))
-              .map((item) => item.id),
-          );
-          items = items.filter((item) => allowed.has(item.professionalId));
-        }
-
-        this.buildRows(items);
+        this.buildRows(page.items);
         this.isLoading = false;
       },
       error: (error: HttpErrorResponse) => {

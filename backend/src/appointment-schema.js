@@ -13,12 +13,12 @@ export const TERMINAL_APPOINTMENT_STATUSES = ['attended', 'cancelled', 'absent']
 
 export const APPOINTMENT_CREATE_FIELDS = [
   'professionalId',
+  'specialtyId',
   'patientId',
   'startsAt',
   'endsAt',
   'reason',
-  'notes',
-  'overbooking'
+  'notes'
 ];
 
 export const APPOINTMENT_PATCH_FIELDS = ['startsAt', 'endsAt', 'reason', 'notes', 'version'];
@@ -136,6 +136,17 @@ export function validateAppointmentCreateInput(data) {
     return professionalId;
   }
 
+  for (const field of Object.keys(data)) {
+    if (!APPOINTMENT_CREATE_FIELDS.includes(field)) {
+      return { ok: false, message: `La propiedad "${field}" no puede enviarse al crear.` };
+    }
+  }
+
+  const specialtyId = validateResourceId('specialtyId', data.specialtyId);
+  if (!specialtyId.ok) {
+    return specialtyId;
+  }
+
   const patientId = validateResourceId('patientId', data.patientId);
   if (!patientId.ok) {
     return patientId;
@@ -156,23 +167,15 @@ export function validateAppointmentCreateInput(data) {
     return notes;
   }
 
-  let overbooking = false;
-  if (data.overbooking !== undefined) {
-    if (typeof data.overbooking !== 'boolean') {
-      return { ok: false, message: 'La propiedad "overbooking" debe ser booleana.' };
-    }
-    overbooking = data.overbooking;
-  }
-
   return {
     ok: true,
     value: {
       professionalId: professionalId.value,
+      specialtyId: specialtyId.value,
       patientId: patientId.value,
       interval: interval.value,
       reason: reason.value,
-      notes: notes.value,
-      overbooking
+      notes: notes.value
     }
   };
 }
@@ -293,7 +296,7 @@ export function normalizeStoredAppointment(appointment) {
     ...appointment,
     reason: appointment.reason ?? null,
     notes: appointment.notes ?? null,
-    overbooking: appointment.overbooking === true,
+    specialtyId: appointment.specialtyId ?? null,
     version: appointment.version ?? 1
   };
 }

@@ -37,7 +37,6 @@ export interface Professional {
   userId: string | null;
   availability: ScheduleSlot[];
   appointmentDurationMinutes: number;
-  acceptsOverbookings: boolean;
   active: boolean;
   createdAt: string;
   createdBy: string;
@@ -81,7 +80,6 @@ export interface ProfessionalWritePayload {
   userId?: string | null;
   availability?: ScheduleSlot[];
   appointmentDurationMinutes?: number;
-  acceptsOverbookings?: boolean;
   active?: boolean;
 }
 

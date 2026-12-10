@@ -328,7 +328,6 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
       specialtyIds: [[] as string[]],
       active: [true],
       appointmentDurationMinutes: [30, Validators.required],
-      acceptsOverbookings: [false],
     });
   }
 
@@ -354,7 +353,6 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
           userId: professional.userId,
           active: professional.active,
           appointmentDurationMinutes: professional.appointmentDurationMinutes,
-          acceptsOverbookings: professional.acceptsOverbookings === true,
         });
         this.availability = professional.availability.map((slot) => ({ ...slot }));
         this.form.updateValueAndValidity();

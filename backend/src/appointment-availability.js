@@ -102,8 +102,7 @@ export function appointmentStartAlignedToGrid(interval, availability, durationMi
 
 export function assertProfessionalAppointmentInterval(
   interval,
-  professional,
-  { overbooking = false } = {}
+  professional
 ) {
   const durationMinutes = resolveProfessionalAppointmentDurationMinutes(professional);
   const actualDuration = interval.endMinutes - interval.startMinutes;
@@ -116,10 +115,7 @@ export function assertProfessionalAppointmentInterval(
     };
   }
 
-  if (
-    !overbooking &&
-    !appointmentStartAlignedToGrid(interval, professional.availability, durationMinutes)
-  ) {
+  if (!appointmentStartAlignedToGrid(interval, professional.availability, durationMinutes)) {
     return {
       ok: false,
       message: 'El horario no coincide con la grilla de turnos del profesional.',

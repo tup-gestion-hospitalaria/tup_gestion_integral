@@ -58,6 +58,7 @@ export class AppointmentFormPage implements OnInit, OnDestroy {
   readonly form = this.formBuilder.nonNullable.group({
     patientId: ['', Validators.required],
     professionalId: ['', Validators.required],
+    specialtyId: ['', Validators.required],
     date: [formatYmd(new Date()), Validators.required],
     startTime: ['', Validators.required],
     reason: [''],
@@ -292,6 +293,7 @@ export class AppointmentFormPage implements OnInit, OnDestroy {
       .create({
         patientId: value.patientId,
         professionalId: value.professionalId,
+        specialtyId: value.specialtyId,
         startsAt,
         endsAt,
         reason: value.reason || null,

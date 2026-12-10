@@ -30,9 +30,6 @@
               {{ appointment.startsAt | date: 'dd/MM/yyyy HH:mm' : APPOINTMENT_TIMEZONE }}
               –
               {{ appointment.endsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE }}
-              <span *ngIf="appointment.overbooking" class="overbooking-badge">{{
-                'APPOINTMENTS.OVERBOOKING_LABEL' | translate
-              }}</span>
             </dd>
           </div>
           <div>

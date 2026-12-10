@@ -60,6 +60,30 @@ const institution = {
   updatedBy: 'admin-a'
 };
 
+const specialty = {
+  id: 'specialty-1',
+  institutionId: 'inst-a',
+  name: 'Clínica médica',
+  active: true,
+  createdAt: '2024-01-01T00:00:00.000Z',
+  updatedAt: '2024-01-01T00:00:00.000Z',
+  createdBy: 'admin-a',
+  updatedBy: 'admin-a'
+};
+
+const unrelatedSpecialty = {
+  ...specialty,
+  id: 'specialty-2',
+  name: 'Cardiología'
+};
+
+const inactiveSpecialty = {
+  ...specialty,
+  id: 'specialty-inactive',
+  name: 'Especialidad inactiva',
+  active: false
+};
+
 const professional = {
   id: 'pro-1',
   institutionId: 'inst-a',
@@ -68,12 +92,11 @@ const professional = {
   licenseNumber: 'MAT-1',
   email: 'maria@example.com',
   phone: '',
-  specialtyIds: [],
-  userId: null,
+  specialtyIds: ['specialty-1'],
+  userId: 'professional-a',
   availability: [{ dayOfWeek: 1, startTime: '08:00', endTime: '18:00' }],
   active: true,
   appointmentDurationMinutes: 30,
-  acceptsOverbookings: true,
   createdAt: '2024-01-01T00:00:00.000Z',
   updatedAt: '2024-01-01T00:00:00.000Z',
   createdBy: 'admin-a',
@@ -85,7 +108,16 @@ const inactiveProfessional = {
   id: 'pro-inactive',
   licenseNumber: 'MAT-2',
   email: 'inactive@example.com',
+  userId: null,
   active: false
+};
+
+const professionalTwo = {
+  ...professional,
+  id: 'pro-2',
+  licenseNumber: 'MAT-3',
+  email: 'second@example.com',
+  userId: null
 };
 
 let baseUrl;
@@ -94,7 +126,12 @@ let appointmentStore;
 
 const decodedTokens = {
   'admin-a-token': { uid: 'admin-a', email: 'admin-a@example.com', role: 'admin' },
-  'user-a-token': { uid: 'user-a', email: 'user-a@example.com', role: 'user' },
+  'user-a-token': { uid: 'user-a', email: 'user-a@example.com', role: 'administrative' },
+  'professional-a-token': {
+    uid: 'professional-a',
+    email: 'professional-a@example.com',
+    role: 'professional'
+  },
   'admin-no-inst-token': { uid: 'admin-new', email: 'admin-new@example.com', role: 'admin' }
 };
 
@@ -113,6 +150,7 @@ function authHeaders(tokenKey) {
 function appointmentPayload(overrides = {}) {
   return {
     professionalId: 'pro-1',
+    specialtyId: 'specialty-1',
     patientId: 'patient-1',
     startsAt: '2025-01-06T14:00:00.000Z',
     endsAt: '2025-01-06T14:30:00.000Z',
@@ -142,7 +180,7 @@ before(async () => {
         uid: 'user-a',
         email: 'user-a@example.com',
         displayName: 'User A',
-        role: 'user',
+        role: 'administrative',
         status: 'approved',
         active: true,
         institutionId: 'inst-a',
@@ -159,11 +197,26 @@ before(async () => {
         institutionId: null,
         createdAt: '2024-01-01T00:00:00.000Z',
         updatedAt: '2024-01-01T00:00:00.000Z'
+      },
+      {
+        uid: 'professional-a',
+        email: 'professional-a@example.com',
+        displayName: 'Profesional A',
+        role: 'professional',
+        status: 'approved',
+        active: true,
+        institutionId: 'inst-a',
+        createdAt: '2024-01-01T00:00:00.000Z',
+        updatedAt: '2024-01-01T00:00:00.000Z'
       }
     ]),
     institutionStore: new InstitutionStore([institution]),
-    professionalStore: new ProfessionalStore([professional, inactiveProfessional]),
-    specialtyStore: new SpecialtyStore(),
+    professionalStore: new ProfessionalStore([
+      professional,
+      professionalTwo,
+      inactiveProfessional
+    ]),
+    specialtyStore: new SpecialtyStore([specialty, unrelatedSpecialty, inactiveSpecialty]),
     appointmentStore,
     deploymentInstitutionId: '',
     healthsitesService: { getHealthsites: async () => [] }
@@ -243,7 +296,7 @@ test('consulta detalle y listado filtrado del turno creado', async () => {
   assert.ok(page.items.some((item) => item.id === created.id));
 });
 
-test('permite sobreturno solapado cuando el profesional lo acepta', async () => {
+test('rechaza el campo de sobreturno fuera del MVP', async () => {
   const first = await fetch(`${baseUrl}/api/v1/appointments`, {
     method: 'POST',
     headers: {
@@ -275,9 +328,7 @@ test('permite sobreturno solapado cuando el profesional lo acepta', async () => 
     )
   });
 
-  assert.equal(response.status, 201);
-  const body = await response.json();
-  assert.equal(body.overbooking, true);
+  assert.equal(response.status, 400);
 });
 
 test('rechaza turno solapado del mismo profesional', async () => {
@@ -316,7 +367,7 @@ test('rechaza turno solapado del mismo profesional', async () => {
   assert.equal(body.code, 'PROFESSIONAL_BUSY');
 });
 
-test('rechaza turno solapado del mismo paciente incluso como sobreturno', async () => {
+test('rechaza turno solapado del mismo paciente con otro profesional', async () => {
   const first = await fetch(`${baseUrl}/api/v1/appointments`, {
     method: 'POST',
     headers: {
@@ -340,9 +391,9 @@ test('rechaza turno solapado del mismo paciente incluso como sobreturno', async 
     },
     body: JSON.stringify(
       appointmentPayload({
+        professionalId: 'pro-2',
         startsAt: '2025-01-06T12:00:00.000Z',
-        endsAt: '2025-01-06T12:30:00.000Z',
-        overbooking: true
+        endsAt: '2025-01-06T12:30:00.000Z'
       })
     )
   });
@@ -649,5 +700,92 @@ test('reprogramar valida superposición y version', async () => {
   assert.equal(patch.status, 200);
   const updated = await patch.json();
   assert.equal(updated.startsAt, '2025-01-06T17:30:00.000Z');
+});
+
+test('exige una especialidad activa y asociada al profesional', async () => {
+  for (const specialtyId of ['specialty-2', 'specialty-inactive']) {
+    const response = await fetch(`${baseUrl}/api/v1/appointments`, {
+      method: 'POST',
+      headers: { ...authHeaders('admin-a-token'), 'Content-Type': 'application/json' },
+      body: JSON.stringify(appointmentPayload({ specialtyId, startsAt: '2030-01-07T14:00:00.000Z', endsAt: '2030-01-07T14:30:00.000Z' }))
+    });
+    assert.equal(response.status, 409);
+  }
+});
+
+test('aplica la matriz de permisos y limita al profesional a su propia agenda', async () => {
+  const forbiddenCreate = await fetch(`${baseUrl}/api/v1/appointments`, {
+    method: 'POST',
+    headers: { ...authHeaders('professional-a-token'), 'Content-Type': 'application/json' },
+    body: JSON.stringify(appointmentPayload({ startsAt: '2030-01-07T14:00:00.000Z', endsAt: '2030-01-07T14:30:00.000Z' }))
+  });
+  assert.equal(forbiddenCreate.status, 403);
+
+  const ownCreate = await fetch(`${baseUrl}/api/v1/appointments`, {
+    method: 'POST',
+    headers: { ...authHeaders('admin-a-token'), 'Content-Type': 'application/json' },
+    body: JSON.stringify(appointmentPayload({ startsAt: '2030-01-07T14:00:00.000Z', endsAt: '2030-01-07T14:30:00.000Z' }))
+  });
+  assert.equal(ownCreate.status, 201);
+  const own = await ownCreate.json();
+  const confirm = await fetch(`${baseUrl}/api/v1/appointments/${own.id}/transitions`, {
+    method: 'POST',
+    headers: { ...authHeaders('admin-a-token'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'confirmed', version: own.version })
+  });
+  assert.equal(confirm.status, 200);
+  const confirmed = await confirm.json();
+
+  const administrativeAttendance = await fetch(`${baseUrl}/api/v1/appointments/${own.id}/transitions`, {
+    method: 'POST',
+    headers: { ...authHeaders('user-a-token'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'attended', version: confirmed.version })
+  });
+  assert.equal(administrativeAttendance.status, 403);
+  const professionalAttendance = await fetch(`${baseUrl}/api/v1/appointments/${own.id}/transitions`, {
+    method: 'POST',
+    headers: { ...authHeaders('professional-a-token'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'attended', version: confirmed.version })
+  });
+  assert.equal(professionalAttendance.status, 200);
+
+  const otherCreate = await fetch(`${baseUrl}/api/v1/appointments`, {
+    method: 'POST',
+    headers: { ...authHeaders('admin-a-token'), 'Content-Type': 'application/json' },
+    body: JSON.stringify(appointmentPayload({ professionalId: 'pro-2', patientId: 'patient-2', startsAt: '2030-01-07T15:00:00.000Z', endsAt: '2030-01-07T15:30:00.000Z' }))
+  });
+  assert.equal(otherCreate.status, 201);
+  const ownAgenda = await fetch(`${baseUrl}/api/v1/appointments?from=2030-01-07&to=2030-01-07`, {
+    headers: authHeaders('professional-a-token')
+  });
+  assert.equal(ownAgenda.status, 200);
+  const page = await ownAgenda.json();
+  assert.ok(page.items.length > 0);
+  assert.ok(page.items.every((item) => item.professionalId === 'pro-1'));
+});
+
+test('rechaza sin cambios una reducción de disponibilidad que deja turnos futuros afuera', async () => {
+  const createResponse = await fetch(`${baseUrl}/api/v1/appointments`, {
+    method: 'POST',
+    headers: { ...authHeaders('admin-a-token'), 'Content-Type': 'application/json' },
+    body: JSON.stringify(appointmentPayload({ patientId: 'patient-2', startsAt: '2030-01-07T16:00:00.000Z', endsAt: '2030-01-07T16:30:00.000Z' }))
+  });
+  assert.equal(createResponse.status, 201);
+
+  const reduction = await fetch(`${baseUrl}/api/v1/professionals/pro-1/availability`, {
+    method: 'PUT',
+    headers: { ...authHeaders('admin-a-token'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ availability: [{ dayOfWeek: 1, startTime: '08:00', endTime: '12:00' }] })
+  });
+  assert.equal(reduction.status, 409);
+  const error = await reduction.json();
+  assert.equal(error.code, 'APPOINTMENT_AVAILABILITY_CONFLICT');
+
+  const professionalResponse = await fetch(`${baseUrl}/api/v1/professionals/pro-1`, {
+    headers: authHeaders('admin-a-token')
+  });
+  assert.equal(professionalResponse.status, 200);
+  const current = await professionalResponse.json();
+  assert.deepEqual(current.availability, professional.availability);
 });
 });

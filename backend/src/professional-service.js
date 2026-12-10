@@ -19,6 +19,7 @@ import {
 } from './professional-query.js';
 import { FirestoreProfessionalStoreError } from './firestore-professional-store.js';
 import { ProfessionalStoreError } from './professional-store.js';
+import { assertIntervalWithinAvailability } from './appointment-schema.js';
 
 export class ProfessionalServiceError extends Error {
   constructor(status, message, code) {
@@ -37,6 +38,8 @@ export class ProfessionalService {
       options.resolveSpecialtyIds ?? (async () => ({ ok: true, value: [] }));
     this.resolveLinkedUser =
       options.resolveLinkedUser ?? (async () => ({ ok: true, value: null }));
+    this.listAppointmentsForProfessional =
+      options.listAppointmentsForProfessional ?? (async () => []);
   }
 
   handleStoreError(error) {
@@ -81,6 +84,40 @@ export class ProfessionalService {
     }
 
     return professional;
+  }
+
+  async getByUserId(userId, institutionId) {
+    const professionals = await this.listRawByInstitution(institutionId);
+    return professionals.find((item) => item.userId === userId) ?? null;
+  }
+
+  assertAvailabilityKeepsAppointments(availability, appointments, now = Date.now()) {
+    const conflict = appointments.find(
+      (appointment) =>
+        ['pending', 'confirmed'].includes(appointment.status) &&
+        new Date(appointment.startsAt).getTime() > now &&
+        !assertIntervalWithinAvailability(appointment, availability).ok
+    );
+
+    if (conflict) {
+      throw new ProfessionalServiceError(
+        409,
+        'La disponibilidad dejaría turnos futuros pendientes o confirmados fuera de horario.',
+        'APPOINTMENT_AVAILABILITY_CONFLICT'
+      );
+    }
+  }
+
+  async availabilitySaveOptions(id, institutionId, availability) {
+    const appointments = await this.listAppointmentsForProfessional(institutionId, id);
+    this.assertAvailabilityKeepsAppointments(availability, appointments);
+    return {
+      onBeforeSave: ({ appointments: freshAppointments }) => {
+        if (freshAppointments) {
+          this.assertAvailabilityKeepsAppointments(availability, freshAppointments);
+        }
+      }
+    };
   }
 
   async assertSpecialties(institutionId, specialtyIds) {
@@ -167,6 +204,7 @@ export class ProfessionalService {
     );
 
     try {
+      const saveOptions = await this.availabilitySaveOptions(id, institutionId, availability);
       const professional = await this.store.save(id, {
         ...validation.value,
         specialtyIds,
@@ -176,7 +214,7 @@ export class ProfessionalService {
         createdBy: existing.createdBy,
         updatedAt: new Date().toISOString(),
         updatedBy: actorId
-      });
+      }, saveOptions);
       return normalizeStoredProfessional(professional);
     } catch (error) {
       this.handleStoreError(error);
@@ -212,12 +250,15 @@ export class ProfessionalService {
     }
 
     try {
+      const saveOptions = validation.value.availability !== undefined
+        ? await this.availabilitySaveOptions(id, institutionId, merged.availability)
+        : undefined;
       const professional = await this.store.save(id, {
         ...merged,
         institutionId,
         updatedAt: new Date().toISOString(),
         updatedBy: actorId
-      });
+      }, saveOptions);
       return normalizeStoredProfessional(professional);
     } catch (error) {
       this.handleStoreError(error);
@@ -238,12 +279,13 @@ export class ProfessionalService {
     const availability = await this.assertAvailability(institutionId, validation.value);
 
     try {
+      const saveOptions = await this.availabilitySaveOptions(id, institutionId, availability);
       const professional = await this.store.save(id, {
         ...existing,
         availability,
         updatedAt: new Date().toISOString(),
         updatedBy: actorId
-      });
+      }, saveOptions);
       return normalizeStoredProfessional(professional);
     } catch (error) {
       this.handleStoreError(error);

@@ -11,6 +11,8 @@ export class FirestoreAppointmentStore {
   constructor(db) {
     this.db = db;
     this.appointments = db.collection('appointments');
+    this.professionals = db.collection('professionals');
+    this.specialties = db.collection('specialties');
   }
 
   createId() {
@@ -83,6 +85,13 @@ export class FirestoreAppointmentStore {
         throw error;
       }
 
+      const professionalDocument = await transaction.get(
+        this.professionals.doc(appointment.professionalId)
+      );
+      const specialtyDocument = appointment.specialtyId
+        ? await transaction.get(this.specialties.doc(appointment.specialtyId))
+        : null;
+
       const professionalSnap = await transaction.get(
         this.appointmentCollectionQuery(
           appointment.institutionId,
@@ -101,7 +110,13 @@ export class FirestoreAppointmentStore {
 
       await onBeforeSave({
         professionalCandidates: this.mapSnapshot(professionalSnap),
-        patientCandidates: this.mapSnapshot(patientSnap)
+        patientCandidates: this.mapSnapshot(patientSnap),
+        professional: professionalDocument.exists
+          ? { id: professionalDocument.id, ...professionalDocument.data() }
+          : null,
+        specialty: specialtyDocument?.exists
+          ? { id: specialtyDocument.id, ...specialtyDocument.data() }
+          : null
       });
 
       const { id: _ignored, ...payload } = appointment;

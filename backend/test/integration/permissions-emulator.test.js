@@ -14,7 +14,9 @@ import { startServer } from '../../src/start-server.js';
 import {
   EMULATOR_PROJECT_ID,
   emulatorInstitutions,
-  emulatorPatients
+  emulatorPatients,
+  emulatorProfessionals,
+  emulatorSpecialties
 } from '../fixtures/emulator-data.js';
 import { resetAndSeedEmulators } from '../support/emulators.js';
 import {
@@ -166,6 +168,50 @@ test('una cuenta pending solo puede consultar su perfil hasta ser aprobada', asy
     token: tokens.approvedPending
   });
   assert.equal(accessResponse.status, 200);
+});
+
+test('turnos aplica permisos y aislamiento de agenda profesional en emuladores', async () => {
+  const ownProfessional = emulatorProfessionals.find((item) => item.userId === 'professional-1');
+  const otherProfessional = emulatorProfessionals.find((item) => item.userId === null);
+  assert.ok(ownProfessional);
+  assert.ok(otherProfessional);
+
+  const forbiddenCreate = await request('/api/v1/appointments', {
+    token: tokens.professional,
+    method: 'POST',
+    body: {
+      professionalId: ownProfessional.id,
+      specialtyId: ownProfessional.specialtyIds[0],
+      patientId: emulatorPatients[0].id,
+      startsAt: '2030-01-07T11:00:00.000Z',
+      endsAt: '2030-01-07T11:30:00.000Z'
+    }
+  });
+  assert.equal(forbiddenCreate.status, 403);
+
+  const ownAgenda = await request(
+    `/api/v1/appointments?professionalId=${ownProfessional.id}`,
+    { token: tokens.professional }
+  );
+  assert.equal(ownAgenda.status, 200);
+  const ownPage = await ownAgenda.json();
+  assert.ok(ownPage.items.every((item) => item.professionalId === ownProfessional.id));
+
+  const otherAgenda = await request(
+    `/api/v1/appointments?professionalId=${otherProfessional.id}`,
+    { token: tokens.professional }
+  );
+  assert.equal(otherAgenda.status, 200);
+  assert.equal((await otherAgenda.json()).total, 0);
+
+  const administrativeAgenda = await request(
+    `/api/v1/appointments?professionalId=${otherProfessional.id}`,
+    { token: tokens.administrative }
+  );
+  assert.equal(administrativeAgenda.status, 200);
+  assert.ok((await administrativeAgenda.json()).total > 0);
+
+  assert.ok(emulatorSpecialties.some((item) => item.id === ownProfessional.specialtyIds[0]));
 });
 
 test('los usuarios no pueden administrar roles ni modificar pacientes', async () => {
@@ -353,7 +399,7 @@ test('GI-24 persiste especialidades y profesionales dentro del horario instituci
       token: tokens.admin,
       method: 'PUT',
       body: {
-        availability: [{ dayOfWeek: 1, startTime: '12:00', endTime: '13:00' }]
+        availability: [{ dayOfWeek: 1, startTime: '19:00', endTime: '20:00' }]
       }
     }
   );

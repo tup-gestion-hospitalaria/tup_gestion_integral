@@ -6,6 +6,7 @@ import { institutionAccountGuard } from './core/guards/institution-account-guard
 import { authGuard } from './core/guards/auth-guard';
 import { autoLoginGuard } from './core/guards/auto-login-guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
+import { appointmentManagementGuard } from './core/guards/appointment-management-guard';
 
 export const routes: Routes = [
   {
@@ -91,7 +92,7 @@ export const routes: Routes = [
         path: 'turnos/nuevo',
         loadComponent: () =>
           import('./pages/appointment/appointment-form-page').then((m) => m.AppointmentFormPage),
-        canActivate: [institutionAccountGuard],
+        canActivate: [institutionAccountGuard, appointmentManagementGuard],
       },
       {
         path: 'turnos/buscar',
@@ -99,7 +100,7 @@ export const routes: Routes = [
           import('./pages/appointment/appointment-search-page').then(
             (m) => m.AppointmentSearchPage,
           ),
-        canActivate: [institutionAccountGuard],
+        canActivate: [institutionAccountGuard, appointmentManagementGuard],
       },
       {
         path: 'turnos/:id/reprogramar',
@@ -107,7 +108,7 @@ export const routes: Routes = [
           import('./pages/appointment/appointment-reschedule-page').then(
             (m) => m.AppointmentReschedulePage,
           ),
-        canActivate: [institutionAccountGuard],
+        canActivate: [institutionAccountGuard, appointmentManagementGuard],
       },
       {
         path: 'turnos/:id',

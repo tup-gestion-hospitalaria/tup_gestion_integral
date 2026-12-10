@@ -117,6 +117,14 @@ export function parseAppointmentListQuery(query) {
     patientId = query.patientId.trim();
   }
 
+  let specialtyId;
+  if (query.specialtyId !== undefined) {
+    if (typeof query.specialtyId !== 'string' || query.specialtyId.trim().length === 0) {
+      return { ok: false, status: 400, message: 'El parámetro "specialtyId" debe ser texto.' };
+    }
+    specialtyId = query.specialtyId.trim();
+  }
+
   let status;
   if (query.status !== undefined) {
     if (!APPOINTMENT_STATUSES.includes(query.status)) {
@@ -141,6 +149,7 @@ export function parseAppointmentListQuery(query) {
       from,
       to,
       professionalId,
+      specialtyId,
       patientId,
       status
     }
@@ -162,6 +171,10 @@ export function filterAndPaginateAppointments(appointments, query) {
 
   if (query.patientId) {
     filtered = filtered.filter((item) => item.patientId === query.patientId);
+  }
+
+  if (query.specialtyId) {
+    filtered = filtered.filter((item) => item.specialtyId === query.specialtyId);
   }
 
   if (query.status) {

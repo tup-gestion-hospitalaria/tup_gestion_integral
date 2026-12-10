@@ -86,7 +86,9 @@ export class AppointmentStore {
           appointment.institutionId,
           appointment.patientId,
           appointment.date
-        )
+        ),
+        professional: null,
+        specialty: null
       });
 
       const { id: _ignored, ...payload } = appointment;

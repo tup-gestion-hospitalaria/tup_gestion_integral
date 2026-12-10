@@ -54,7 +54,7 @@
       <mat-form-field appearance="outline">
         <mat-label>{{ 'PROFESSIONALS.FILTER_SPECIALTY' | translate }}</mat-label>
         <mat-select formControlName="specialtyId" (selectionChange)="onFiltersChange()">
-          <mat-option value="">{{ 'PROFESSIONALS.ALL_SPECIALTIES' | translate }}</mat-option>
+          <mat-option value="">{{ 'APPOINTMENTS.SPECIALTY_REQUIRED' | translate }}</mat-option>
           <mat-option *ngFor="let specialty of specialties" [value]="specialty.id">
             {{ specialty.name }}
           </mat-option>
@@ -97,37 +97,27 @@
 
   <div class="page-panel confirm-panel" *ngIf="selectedSlot">
     <p class="confirm-summary">
-      <ng-container *ngIf="selectedSlot.overbooking; else regularSlotSummary">
-        {{
-          'APPOINTMENTS.CONFIRM_OVERBOOKING_SUMMARY'
-            | translate
-              : {
-                  date: selectedDayLabel(),
-                  time: selectedSlot.startTime,
-                  professional: selectedProfessionalLabel(),
-                  minutes: selectedDurationMinutes(),
-                }
-        }}
-      </ng-container>
-      <ng-template #regularSlotSummary>
-        {{
-          'APPOINTMENTS.CONFIRM_SLOT_SUMMARY'
-            | translate
-              : {
-                  date: selectedDayLabel(),
-                  time: selectedSlot.startTime,
-                  professional: selectedProfessionalLabel(),
-                  minutes: selectedDurationMinutes(),
-                }
-        }}
-      </ng-template>
+      {{
+        'APPOINTMENTS.CONFIRM_SLOT_SUMMARY'
+          | translate
+            : {
+                date: selectedDayLabel(),
+                time: selectedSlot.startTime,
+                professional: selectedProfessionalLabel(),
+                minutes: selectedDurationMinutes(),
+              }
+      }}
     </p>
     <form [formGroup]="confirmForm" (ngSubmit)="submit()">
       <mat-form-field appearance="outline" class="notes-field">
         <mat-label>{{ 'APPOINTMENTS.FIELD_NOTES' | translate }}</mat-label>
         <textarea matInput rows="2" formControlName="notes"></textarea>
       </mat-form-field>
-      <button mat-flat-button type="submit" [disabled]="isSubmitting || needsPatient">
+      <button
+        mat-flat-button
+        type="submit"
+        [disabled]="isSubmitting || needsPatient || filtersForm.controls.specialtyId.invalid"
+      >
         {{ 'APPOINTMENTS.CONFIRM_TURN' | translate }}
       </button>
     </form>

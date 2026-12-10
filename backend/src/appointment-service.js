@@ -14,6 +14,7 @@ import {
 } from './appointment-schema.js';
 import { AppointmentStoreError } from './appointment-store.js';
 import { FirestoreAppointmentStoreError } from './firestore-appointment-store.js';
+import { effectiveRole } from './user-roles.js';
 
 export class AppointmentServiceError extends Error {
   constructor(status, message, code) {
@@ -40,6 +41,7 @@ export class AppointmentService {
     this.store = appointmentStore;
     this.patientService = dependencies.patientService;
     this.professionalService = dependencies.professionalService;
+    this.specialtyService = dependencies.specialtyService;
   }
 
   handleStoreError(error) {
@@ -77,26 +79,58 @@ export class AppointmentService {
     return institutionId;
   }
 
-  assertTransitionPermission(_appointment, _actor, toStatus) {
+  assertManagementPermission(actor) {
+    if (!['admin', 'administrative'].includes(effectiveRole(actor.role))) {
+      throw new AppointmentServiceError(403, 'No tenés permiso para gestionar turnos.', 'FORBIDDEN');
+    }
+  }
+
+  async linkedProfessional(actor, institutionId) {
+    if (effectiveRole(actor.role) !== 'professional') {
+      return null;
+    }
+
+    const professional = await this.professionalService.getByUserId(actor.uid, institutionId);
+    if (!professional) {
+      throw new AppointmentServiceError(
+        403,
+        'Tu cuenta no está vinculada a un profesional de la institución.',
+        'PROFESSIONAL_LINK_REQUIRED'
+      );
+    }
+    return professional;
+  }
+
+  async assertTransitionPermission(appointment, actor, toStatus, institutionId) {
     const matrix = {
-      user: {
+      administrative: {
         pending: ['confirmed', 'cancelled'],
-        confirmed: ['attended', 'absent', 'cancelled']
+        confirmed: ['cancelled']
       },
       admin: {
         pending: ['confirmed', 'cancelled'],
         confirmed: ['attended', 'absent', 'cancelled']
+      },
+      professional: {
+        confirmed: ['attended', 'absent']
       }
     };
 
-    const role = _actor.role === 'admin' ? 'admin' : 'user';
-    const allowed = matrix[role][_appointment.status] ?? [];
+    const role = effectiveRole(actor.role);
+    const allowed = matrix[role]?.[appointment.status] ?? [];
     if (!allowed.includes(toStatus)) {
       throw new AppointmentServiceError(
         403,
         'No tenés permiso para aplicar esa transición.',
         'FORBIDDEN'
       );
+    }
+
+    if (role === 'professional') {
+      const professional = await this.linkedProfessional(actor, institutionId);
+      if (professional.id !== appointment.professionalId) {
+        throw new AppointmentServiceError(403, 'Solo podés actualizar tus propios turnos.', 'FORBIDDEN');
+      }
     }
   }
 
@@ -134,26 +168,67 @@ export class AppointmentService {
     return professional;
   }
 
+  async assertSpecialtyBookable(specialtyId, professional, institutionId) {
+    const specialty = await this.specialtyService.getById(specialtyId, institutionId);
+    if (!specialty) {
+      throw new AppointmentServiceError(404, 'Especialidad no encontrada.', 'SPECIALTY_NOT_FOUND');
+    }
+    if (specialty.active === false) {
+      throw new AppointmentServiceError(409, 'La especialidad está inactiva.', 'SPECIALTY_INACTIVE');
+    }
+    if (!(professional.specialtyIds ?? []).includes(specialty.id)) {
+      throw new AppointmentServiceError(
+        409,
+        'La especialidad no corresponde al profesional.',
+        'PROFESSIONAL_SPECIALTY_MISMATCH'
+      );
+    }
+    return specialty;
+  }
+
+  assertTransactionalResources({ professional, specialty }, appointment) {
+    if (!professional || professional.institutionId !== appointment.institutionId) {
+      throw new AppointmentServiceError(404, 'Profesional no encontrado.', 'PROFESSIONAL_NOT_FOUND');
+    }
+    if (professional.active === false) {
+      throw new AppointmentServiceError(409, 'El profesional está inactivo.', 'PROFESSIONAL_INACTIVE');
+    }
+    if (!specialty || specialty.institutionId !== appointment.institutionId) {
+      throw new AppointmentServiceError(404, 'Especialidad no encontrada.', 'SPECIALTY_NOT_FOUND');
+    }
+    if (specialty.active === false) {
+      throw new AppointmentServiceError(409, 'La especialidad está inactiva.', 'SPECIALTY_INACTIVE');
+    }
+    if (!(professional.specialtyIds ?? []).includes(appointment.specialtyId)) {
+      throw new AppointmentServiceError(409, 'La especialidad no corresponde al profesional.', 'PROFESSIONAL_SPECIALTY_MISMATCH');
+    }
+    const availabilityCheck = assertIntervalWithinAvailability(appointment, professional.availability);
+    if (!availabilityCheck.ok) {
+      throw new AppointmentServiceError(409, availabilityCheck.message, availabilityCheck.code);
+    }
+    const durationCheck = assertProfessionalAppointmentInterval(appointment, professional);
+    if (!durationCheck.ok) {
+      throw new AppointmentServiceError(409, durationCheck.message, durationCheck.code);
+    }
+  }
+
   async assertNoConflicts({
     professionalCandidates,
     patientCandidates,
     interval,
-    excludeId,
-    ignoreProfessionalConflict = false
+    excludeId
   }) {
-    if (!ignoreProfessionalConflict) {
-      const professionalConflict = findAppointmentConflict(
-        professionalCandidates,
-        interval,
-        { excludeId, field: 'professionalId' }
+    const professionalConflict = findAppointmentConflict(
+      professionalCandidates,
+      interval,
+      { excludeId, field: 'professionalId' }
+    );
+    if (professionalConflict) {
+      throw new AppointmentServiceError(
+        409,
+        'El profesional ya tiene un turno en ese horario.',
+        professionalConflict
       );
-      if (professionalConflict) {
-        throw new AppointmentServiceError(
-          409,
-          'El profesional ya tiene un turno en ese horario.',
-          professionalConflict
-        );
-      }
     }
 
     const patientConflict = findAppointmentConflict(patientCandidates, interval, {
@@ -169,22 +244,28 @@ export class AppointmentService {
     }
   }
 
-  async list(institutionId, query) {
+  async list(institutionId, query, actor) {
     const parsed = parseAppointmentListQuery(query);
     if (!parsed.ok) {
       throw new AppointmentServiceError(parsed.status, parsed.message, 'INVALID_QUERY');
     }
 
+    const linkedProfessional = await this.linkedProfessional(actor, institutionId);
     const appointments = (await this.store.listAll())
       .filter((item) => item.institutionId === institutionId)
+      .filter((item) => !linkedProfessional || item.professionalId === linkedProfessional.id)
       .map((item) => appointmentToResponse(item));
 
     return filterAndPaginateAppointments(appointments, parsed.value);
   }
 
-  async getById(id, institutionId, { includeHistory = false } = {}) {
+  async getById(id, institutionId, actor, { includeHistory = false } = {}) {
     const appointment = normalizeStoredAppointment(await this.store.findById(id));
     if (!appointment || appointment.institutionId !== institutionId) {
+      return null;
+    }
+    const linkedProfessional = await this.linkedProfessional(actor, institutionId);
+    if (linkedProfessional && appointment.professionalId !== linkedProfessional.id) {
       return null;
     }
 
@@ -200,17 +281,10 @@ export class AppointmentService {
 
   async create(input, actor) {
     const institutionId = this.assertInstitutionActor(actor);
+    this.assertManagementPermission(actor);
     const professional = await this.assertProfessionalBookable(input.professionalId, institutionId);
+    await this.assertSpecialtyBookable(input.specialtyId, professional, institutionId);
     await this.assertPatientBookable(input.patientId);
-
-    const overbooking = input.overbooking === true;
-    if (overbooking && professional.acceptsOverbookings !== true) {
-      throw new AppointmentServiceError(
-        409,
-        'Este profesional no acepta sobreturnos.',
-        'OVERBOOKING_NOT_ALLOWED'
-      );
-    }
 
     const availabilityCheck = assertIntervalWithinAvailability(
       input.interval,
@@ -224,9 +298,7 @@ export class AppointmentService {
       );
     }
 
-    const durationCheck = assertProfessionalAppointmentInterval(input.interval, professional, {
-      overbooking
-    });
+    const durationCheck = assertProfessionalAppointmentInterval(input.interval, professional);
     if (!durationCheck.ok) {
       throw new AppointmentServiceError(409, durationCheck.message, durationCheck.code);
     }
@@ -240,11 +312,11 @@ export class AppointmentService {
         id,
         institutionId,
         professionalId: input.professionalId,
+        specialtyId: input.specialtyId,
         patientId: input.patientId,
         status: 'pending',
         reason: input.reason,
         notes: input.notes,
-        overbooking,
         version: 1,
         ...audit
       },
@@ -267,13 +339,15 @@ export class AppointmentService {
       const saved = await this.store.saveAtomic({
         appointment,
         event,
-        onBeforeSave: async ({ professionalCandidates, patientCandidates }) => {
+        onBeforeSave: async ({ professionalCandidates, patientCandidates, professional: freshProfessional, specialty }) => {
+          if (freshProfessional || specialty) {
+            this.assertTransactionalResources({ professional: freshProfessional, specialty }, appointment);
+          }
           await this.assertNoConflicts({
             professionalCandidates,
             patientCandidates,
             interval: input.interval,
-            excludeId: null,
-            ignoreProfessionalConflict: overbooking
+            excludeId: null
           });
         }
       });
@@ -286,6 +360,7 @@ export class AppointmentService {
 
   async patch(id, input, actor) {
     const institutionId = this.assertInstitutionActor(actor);
+    this.assertManagementPermission(actor);
     const existing = normalizeStoredAppointment(await this.store.findById(id));
 
     if (!existing || existing.institutionId !== institutionId) {
@@ -312,6 +387,14 @@ export class AppointmentService {
       existing.professionalId,
       institutionId
     );
+    if (!existing.specialtyId) {
+      throw new AppointmentServiceError(
+        409,
+        'El turno preexistente no tiene una especialidad asociada.',
+        'APPOINTMENT_SPECIALTY_REQUIRED'
+      );
+    }
+    await this.assertSpecialtyBookable(existing.specialtyId, professional, institutionId);
     await this.assertPatientBookable(existing.patientId);
 
     const interval =
@@ -372,7 +455,10 @@ export class AppointmentService {
       const saved = await this.store.saveAtomic({
         appointment,
         event,
-        onBeforeSave: async ({ professionalCandidates, patientCandidates }) => {
+        onBeforeSave: async ({ professionalCandidates, patientCandidates, professional: freshProfessional, specialty }) => {
+          if (freshProfessional || specialty) {
+            this.assertTransactionalResources({ professional: freshProfessional, specialty }, appointment);
+          }
           await this.assertNoConflicts({
             professionalCandidates,
             patientCandidates,
@@ -412,7 +498,7 @@ export class AppointmentService {
       );
     }
 
-    this.assertTransitionPermission(existing, actor, input.status);
+    await this.assertTransitionPermission(existing, actor, input.status, institutionId);
 
     const now = new Date().toISOString();
     const appointment = {
@@ -455,6 +541,7 @@ export class AppointmentService {
 export function createAppointmentService(options) {
   return new AppointmentService(options.appointmentStore, {
     patientService: options.patientService,
-    professionalService: options.professionalService
+    professionalService: options.professionalService,
+    specialtyService: options.specialtyService
   });
 }

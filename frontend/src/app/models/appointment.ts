@@ -4,6 +4,7 @@ export interface Appointment {
   id: string;
   institutionId: string;
   professionalId: string;
+  specialtyId: string | null;
   patientId: string;
   startsAt: string;
   endsAt: string;
@@ -11,7 +12,6 @@ export interface Appointment {
   status: AppointmentStatus;
   reason: string | null;
   notes: string | null;
-  overbooking: boolean;
   version: number;
   createdAt: string;
   createdBy: string;
@@ -34,6 +34,7 @@ export interface AppointmentListParams {
   from?: string;
   to?: string;
   professionalId?: string;
+  specialtyId?: string;
   patientId?: string;
   status?: AppointmentStatus;
   page?: number;
@@ -50,12 +51,12 @@ export interface AppointmentListPage {
 
 export interface AppointmentCreatePayload {
   professionalId: string;
+  specialtyId: string;
   patientId: string;
   startsAt: string;
   endsAt: string;
   reason?: string | null;
   notes?: string | null;
-  overbooking?: boolean;
 }
 
 export interface AppointmentPatchPayload {

@@ -73,6 +73,7 @@ export function createApp(store = new PatientStore(), options = {}) {
   const institutionStore = options.institutionStore ?? new InstitutionStore();
   const specialtyStore = options.specialtyStore ?? new SpecialtyStore();
   const professionalStore = options.professionalStore ?? new ProfessionalStore();
+  const appointmentStore = options.appointmentStore ?? new AppointmentStore();
   const specialtyService = options.specialtyService ?? new SpecialtyService(specialtyStore);
   const professionalService =
     options.professionalService ??
@@ -116,7 +117,13 @@ export function createApp(store = new PatientStore(), options = {}) {
         }
 
         return { ok: true, value: linkedUser };
-      }
+      },
+      listAppointmentsForProfessional: async (institutionId, professionalId) =>
+        (await appointmentStore.listAll()).filter(
+          (appointment) =>
+            appointment.institutionId === institutionId &&
+            appointment.professionalId === professionalId
+        )
     });
   const institutionService =
     options.institutionService ??
@@ -127,13 +134,13 @@ export function createApp(store = new PatientStore(), options = {}) {
         await specialtyService.ensureDefaultSpecialties(institutionId, actorId);
       }
     });
-  const appointmentStore = options.appointmentStore ?? new AppointmentStore();
   const appointmentService =
     options.appointmentService ??
     createAppointmentService({
       appointmentStore,
       patientService,
-      professionalService
+      professionalService,
+      specialtyService
     });
   const setCustomUserClaims =
     options.setCustomUserClaims ??

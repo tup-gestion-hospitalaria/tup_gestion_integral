@@ -21,7 +21,6 @@ function appointment(overrides: Partial<Appointment>): Appointment {
     status: 'confirmed',
     reason: null,
     notes: null,
-    overbooking: false,
     version: 1,
     createdAt: '',
     createdBy: '',

@@ -94,7 +94,7 @@ export class AppointmentSearchPage implements OnInit, OnDestroy {
 
   readonly filtersForm = this.formBuilder.nonNullable.group({
     fromDate: [formatYmd(new Date()), Validators.required],
-    specialtyId: [''],
+    specialtyId: ['', Validators.required],
     searchText: [''],
     showFullDays: [false],
   });
@@ -293,17 +293,22 @@ export class AppointmentSearchPage implements OnInit, OnDestroy {
     );
     const endsAt = addMinutesToIso(startsAt, duration);
     const notes = this.confirmForm.controls.notes.value.trim();
+    const specialtyId = this.filtersForm.controls.specialtyId.value;
+    if (!specialtyId || !professional.specialtyIds.includes(specialtyId)) {
+      this.toast.show(this.translate.instant('APPOINTMENTS.SPECIALTY_REQUIRED'), 'err');
+      return;
+    }
 
     this.isSubmitting = true;
     this.appointmentService
       .create({
         professionalId: professional.id,
+        specialtyId,
         patientId,
         startsAt,
         endsAt,
         reason: null,
         notes: notes || null,
-        overbooking: this.selectedSlot.overbooking === true,
       })
       .subscribe({
         next: (created) => {
