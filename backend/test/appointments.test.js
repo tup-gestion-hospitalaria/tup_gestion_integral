@@ -40,6 +40,15 @@ const activePatient = {
   ...auditFields
 };
 
+const activePatientTwo = {
+  ...activePatient,
+  id: 'patient-2',
+  fullName: 'Luis',
+  lastName: 'Díaz',
+  documentNumber: '30987654',
+  email: 'luis@example.com'
+};
+
 const institution = {
   id: 'inst-a',
   name: 'Institución A',
@@ -64,6 +73,7 @@ const professional = {
   availability: [{ dayOfWeek: 1, startTime: '08:00', endTime: '18:00' }],
   active: true,
   appointmentDurationMinutes: 30,
+  acceptsOverbookings: true,
   createdAt: '2024-01-01T00:00:00.000Z',
   updatedAt: '2024-01-01T00:00:00.000Z',
   createdBy: 'admin-a',
@@ -106,7 +116,7 @@ function appointmentPayload(overrides = {}) {
 
 before(async () => {
   appointmentStore = new AppointmentStore();
-  const app = createApp(new PatientStore([activePatient]), {
+  const app = createApp(new PatientStore([activePatient, activePatientTwo]), {
     verifyIdToken,
     userStore: new UserStore([
       {
@@ -188,6 +198,43 @@ test('crea turno pendiente dentro de la disponibilidad', async () => {
   const body = await response.json();
   assert.equal(body.status, 'pending');
   assert.equal(body.professionalId, 'pro-1');
+});
+
+test('permite sobreturno solapado cuando el profesional lo acepta', async () => {
+  const first = await fetch(`${baseUrl}/api/v1/appointments`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(
+      appointmentPayload({
+        startsAt: '2025-01-06T16:00:00.000Z',
+        endsAt: '2025-01-06T16:30:00.000Z'
+      })
+    )
+  });
+  assert.equal(first.status, 201);
+
+  const response = await fetch(`${baseUrl}/api/v1/appointments`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders('admin-a-token'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(
+      appointmentPayload({
+        patientId: 'patient-2',
+        startsAt: '2025-01-06T16:00:00.000Z',
+        endsAt: '2025-01-06T16:30:00.000Z',
+        overbooking: true
+      })
+    )
+  });
+
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.overbooking, true);
 });
 
 test('rechaza turno solapado del mismo profesional', async () => {

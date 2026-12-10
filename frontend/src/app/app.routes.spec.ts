@@ -10,6 +10,7 @@ describe('rutas principales', () => {
     expect(paths).toContain('derivaciones/:id');
     expect(paths).toContain('turnos');
     expect(paths).toContain('turnos/nuevo');
+    expect(paths).toContain('turnos/buscar');
     expect(paths).toContain('turnos/:id/reprogramar');
     expect(paths).toContain('profesionales');
     expect(paths).toContain('profesionales/nuevo');

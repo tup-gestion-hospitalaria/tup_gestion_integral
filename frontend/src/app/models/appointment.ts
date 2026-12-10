@@ -11,6 +11,7 @@ export interface Appointment {
   status: AppointmentStatus;
   reason: string | null;
   notes: string | null;
+  overbooking: boolean;
   version: number;
   createdAt: string;
   createdBy: string;
@@ -54,6 +55,7 @@ export interface AppointmentCreatePayload {
   endsAt: string;
   reason?: string | null;
   notes?: string | null;
+  overbooking?: boolean;
 }
 
 export interface AppointmentPatchPayload {

@@ -1,97 +1,119 @@
 <section class="appointments-page">
-  <header>
-    <h2>{{ 'APPOINTMENTS.TITLE' | translate }}</h2>
-    <p>{{ 'APPOINTMENTS.SUBTITLE' | translate }}</p>
+  <header class="page-brand">
+    <div class="brand-content">
+      <img src="/logo-proyect.png" alt="" class="brand-logo" width="88" height="88" />
+      <div class="brand-copy">
+        <h1>{{ 'APPOINTMENTS.TITLE' | translate }}</h1>
+        <p>{{ 'APPOINTMENTS.SUBTITLE' | translate }}</p>
+      </div>
+    </div>
   </header>
 
-  <div class="toolbar">
-    <label>
-      <span>{{ 'APPOINTMENTS.FIELD_PROFESSIONAL' | translate }}</span>
-      <select [(ngModel)]="professionalId" (ngModelChange)="loadAppointments()">
-        <option *ngFor="let professional of professionals" [value]="professional.id">
-          {{ professional.lastName }}, {{ professional.firstName }}
-        </option>
-      </select>
-    </label>
-
-    <label>
-      <span>{{ 'APPOINTMENTS.FIELD_DATE' | translate }}</span>
-      <input type="date" [(ngModel)]="selectedDate" (ngModelChange)="loadAppointments()" />
-    </label>
-
-    <div class="view-toggle" role="group" [attr.aria-label]="'APPOINTMENTS.VIEW_MODE' | translate">
-      <button type="button" [class.active]="viewMode === 'day'" (click)="setView('day')">
-        {{ 'APPOINTMENTS.VIEW_DAY' | translate }}
-      </button>
-      <button type="button" [class.active]="viewMode === 'week'" (click)="setView('week')">
-        {{ 'APPOINTMENTS.VIEW_WEEK' | translate }}
-      </button>
+  <div class="page-panel toolbar-panel">
+    <div class="list-header">
+      <a mat-flat-button routerLink="/turnos/buscar" [queryParams]="newTurnQueryParams()">
+        {{ 'APPOINTMENTS.NEW' | translate }}
+      </a>
     </div>
 
-    <a class="btn" routerLink="/turnos/nuevo" [queryParams]="{ professionalId }">
-      {{ 'APPOINTMENTS.NEW' | translate }}
-    </a>
+    <div class="filters-bar">
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'APPOINTMENTS.FIELD_DATE' | translate }}</mat-label>
+        <input
+          matInput
+          type="date"
+          [(ngModel)]="selectedDate"
+          (ngModelChange)="loadAppointments()"
+        />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'PROFESSIONALS.FILTER_SPECIALTY' | translate }}</mat-label>
+        <mat-select [(ngModel)]="specialtyFilter" (selectionChange)="onFiltersChange()">
+          <mat-option value="">{{ 'PROFESSIONALS.ALL_SPECIALTIES' | translate }}</mat-option>
+          <mat-option *ngFor="let specialty of specialties" [value]="specialty.id">
+            {{ specialty.name }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'APPOINTMENTS.FIELD_PROFESSIONAL' | translate }}</mat-label>
+        <mat-select [(ngModel)]="professionalFilter" (selectionChange)="onFiltersChange()">
+          <mat-option value="">{{ 'APPOINTMENTS.ALL_PROFESSIONALS' | translate }}</mat-option>
+          <mat-option *ngFor="let professional of filteredProfessionals" [value]="professional.id">
+            {{ professional.lastName }}, {{ professional.firstName }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'APPOINTMENTS.FILTER_STATUS' | translate }}</mat-label>
+        <mat-select [(ngModel)]="statusFilter" (selectionChange)="onFiltersChange()">
+          <mat-option value="">{{ 'APPOINTMENTS.FILTER_STATUS_ALL' | translate }}</mat-option>
+          <mat-option value="pending">{{ 'APPOINTMENTS.STATUS_PENDING' | translate }}</mat-option>
+          <mat-option value="confirmed">{{
+            'APPOINTMENTS.STATUS_CONFIRMED' | translate
+          }}</mat-option>
+          <mat-option value="attended">{{ 'APPOINTMENTS.STATUS_ATTENDED' | translate }}</mat-option>
+          <mat-option value="cancelled">{{
+            'APPOINTMENTS.STATUS_CANCELLED' | translate
+          }}</mat-option>
+          <mat-option value="absent">{{ 'APPOINTMENTS.STATUS_ABSENT' | translate }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <div
+        class="view-toggle"
+        role="group"
+        [attr.aria-label]="'APPOINTMENTS.VIEW_MODE' | translate"
+      >
+        <button type="button" [class.active]="viewMode === 'day'" (click)="setView('day')">
+          {{ 'APPOINTMENTS.VIEW_DAY' | translate }}
+        </button>
+        <button type="button" [class.active]="viewMode === 'week'" (click)="setView('week')">
+          {{ 'APPOINTMENTS.VIEW_WEEK' | translate }}
+        </button>
+      </div>
+    </div>
   </div>
 
-  <app-ui-state
-    [loading]="isLoading"
-    [errorKey]="errorMessageKey"
-    loadingKey="APPOINTMENTS.LOADING"
-  >
-    <div *ngIf="viewMode === 'day'" class="agenda-day">
-      <h3>{{ selectedDate | date: 'fullDate' : undefined : 'es-AR' }}</h3>
-      <p *ngIf="dayAvailabilitySlots.length" class="availability-band">
-        {{ 'APPOINTMENTS.AVAILABILITY' | translate }}:
-        <ng-container *ngFor="let slot of dayAvailabilitySlots; let last = last">
-          {{ slot.startTime }}–{{ slot.endTime }}<span *ngIf="!last">, </span>
-        </ng-container>
-      </p>
-      <p *ngIf="!dayAvailabilitySlots.length" class="empty-state">
-        {{ 'APPOINTMENTS.NO_AVAILABILITY' | translate }}
-      </p>
+  <div class="page-panel list-panel">
+    <app-ui-state
+      [loading]="isLoading"
+      [errorKey]="errorMessageKey"
+      [empty]="!isLoading && !errorMessageKey && rows.length === 0"
+      [emptyKey]="'APPOINTMENTS.EMPTY_DAY'"
+      [loadingKey]="'APPOINTMENTS.LOADING'"
+    >
+      <h3 *ngIf="viewMode === 'day'" class="agenda-period-title">
+        {{ selectedDate | date: 'fullDate' : undefined : 'es-AR' }}
+      </h3>
 
-      <div class="slot-grid" *ngIf="dayAppointments.length; else emptyDay">
+      <div class="appointment-cards" role="list">
         <a
-          *ngFor="let appointment of dayAppointments"
-          class="appointment-chip"
-          [routerLink]="['/turnos', appointment.id]"
-          [attr.data-status]="appointment.status"
+          *ngFor="let row of rows"
+          class="appointment-card"
+          role="listitem"
+          [routerLink]="['/turnos', row.appointment.id]"
+          [attr.data-status]="row.appointment.status"
         >
-          <strong
-            >{{ appointment.startsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE }}–{{
-              appointment.endsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE
-            }}</strong
-          >
-          <small>{{ statusLabel(appointment.status) }}</small>
+          <header class="appointment-card__when">
+            <span class="appointment-card__day">{{
+              row.appointment.startsAt | date: 'EEE d/M' : APPOINTMENT_TIMEZONE : 'es-AR'
+            }}</span>
+            <span class="appointment-card__time"
+              >{{ row.appointment.startsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE }}–{{
+                row.appointment.endsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE
+              }}</span
+            >
+          </header>
+          <p class="appointment-card__patient">{{ row.patientName }}</p>
+          <p class="appointment-card__professional">{{ row.professionalName }}</p>
+          <span class="status-chip">{{ statusLabel(row.appointment.status) }}</span>
+          <p *ngIf="row.notesPreview" class="appointment-card__notes">{{ row.notesPreview }}</p>
         </a>
       </div>
-      <ng-template #emptyDay>
-        <p class="empty-state">{{ 'APPOINTMENTS.EMPTY_DAY' | translate }}</p>
-      </ng-template>
-    </div>
-
-    <div *ngIf="viewMode === 'week'" class="agenda-week">
-      <div class="week-columns">
-        <div *ngFor="let day of weekDays" class="week-day">
-          <h4>{{ day.date | date: 'EEE d/M' : undefined : 'es-AR' }}</h4>
-          <a
-            *ngFor="let appointment of appointmentsForDay(day.date)"
-            class="appointment-chip"
-            [routerLink]="['/turnos', appointment.id]"
-            [attr.data-status]="appointment.status"
-          >
-            <strong
-              >{{ appointment.startsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE }}–{{
-                appointment.endsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE
-              }}</strong
-            >
-            <small>{{ statusLabel(appointment.status) }}</small>
-          </a>
-          <p *ngIf="!appointmentsForDay(day.date).length" class="empty-state">
-            {{ 'APPOINTMENTS.EMPTY_DAY' | translate }}
-          </p>
-        </div>
-      </div>
-    </div>
-  </app-ui-state>
+    </app-ui-state>
+  </div>
 </section>

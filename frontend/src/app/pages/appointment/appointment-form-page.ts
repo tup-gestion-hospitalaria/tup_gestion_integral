@@ -84,36 +84,8 @@ export class AppointmentFormPage implements OnInit, OnDestroy {
   private readonly patientQuery$ = new Subject<string>();
 
   ngOnInit(): void {
-    const patientId = this.route.snapshot.queryParamMap.get('patientId') ?? '';
-    const professionalId = this.route.snapshot.queryParamMap.get('professionalId') ?? '';
-
-    if (patientId) {
-      this.form.patchValue({ patientId });
-      this.patientService.getPatient(patientId).subscribe({
-        next: (patient) => (this.patient = patient),
-        error: () => (this.patient = null),
-      });
-    }
-
-    this.setupPatientLookup();
-    this.setupDayScheduleLoader();
-    this.setupProfessionalChangeHandler();
-
-    this.professionalService.getProfessionals({ active: true, limit: 50, page: 1 }).subscribe({
-      next: (page) => {
-        this.professionals = page.items;
-        if (professionalId) {
-          this.form.patchValue({ professionalId });
-        } else if (page.items[0]) {
-          this.form.patchValue({ professionalId: page.items[0].id });
-        }
-        this.isLoading = false;
-      },
-      error: (error: HttpErrorResponse) => {
-        this.errorMessageKey = httpErrorMessageKey(error, 'appointments');
-        this.isLoading = false;
-      },
-    });
+    const queryParams = this.route.snapshot.queryParams;
+    void this.router.navigate(['/turnos/buscar'], { queryParams, replaceUrl: true });
   }
 
   ngOnDestroy(): void {

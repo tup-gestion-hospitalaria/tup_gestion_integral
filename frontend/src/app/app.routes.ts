@@ -94,6 +94,14 @@ export const routes: Routes = [
         canActivate: [institutionAccountGuard],
       },
       {
+        path: 'turnos/buscar',
+        loadComponent: () =>
+          import('./pages/appointment/appointment-search-page').then(
+            (m) => m.AppointmentSearchPage,
+          ),
+        canActivate: [institutionAccountGuard],
+      },
+      {
         path: 'turnos/:id/reprogramar',
         loadComponent: () =>
           import('./pages/appointment/appointment-reschedule-page').then(

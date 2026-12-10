@@ -138,6 +138,15 @@
   color: var(--healthsite-text-color) !important;
 }
 
+.wizard-header-alert {
+  margin: 0.5rem 0 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.35rem;
+  color: var(--error-color);
+  background: rgba(176, 0, 32, 0.08);
+  font-weight: 600;
+}
+
 .wizard-alert {
   grid-column: 1 / -1;
   margin: 0;

@@ -42,6 +42,7 @@ export const PROFESSIONAL_BUSINESS_FIELDS = [
   'userId',
   'availability',
   'appointmentDurationMinutes',
+  'acceptsOverbookings',
   'active'
 ];
 
@@ -141,6 +142,9 @@ function normalizeProfessionalSlice(data) {
     }
     result.appointmentDurationMinutes = duration.value;
   }
+  if (data.acceptsOverbookings !== undefined) {
+    result.acceptsOverbookings = data.acceptsOverbookings;
+  }
   if (data.active !== undefined) {
     result.active = data.active;
   }
@@ -167,6 +171,7 @@ function validateProfessionalFields(value, { requireAll = false, existing = {} }
   for (const field of fields) {
     if (
       field === 'active' ||
+      field === 'acceptsOverbookings' ||
       field === 'availability' ||
       field === 'appointmentDurationMinutes' ||
       field === 'specialtyIds' ||
@@ -282,6 +287,13 @@ function validateProfessionalFields(value, { requireAll = false, existing = {} }
     return { ok: false, message: 'La propiedad "active" debe ser booleana.' };
   }
 
+  if (
+    merged.acceptsOverbookings !== undefined &&
+    typeof merged.acceptsOverbookings !== 'boolean'
+  ) {
+    return { ok: false, message: 'La propiedad "acceptsOverbookings" debe ser booleana.' };
+  }
+
   if (merged.specialtyIds !== undefined && !Array.isArray(merged.specialtyIds)) {
     return { ok: false, message: 'La propiedad "specialtyIds" debe ser un arreglo.' };
   }
@@ -310,6 +322,7 @@ function buildNormalizedProfessional(value) {
     appointmentDurationMinutes:
       value.appointmentDurationMinutes ??
       normalizeProfessionalAppointmentDurationMinutes(undefined).value,
+    acceptsOverbookings: value.acceptsOverbookings === true,
     active: value.active !== false
   };
 }
@@ -474,6 +487,7 @@ export function normalizeStoredProfessional(professional) {
     appointmentDurationMinutes: normalizeProfessionalAppointmentDurationMinutes(
       professional.appointmentDurationMinutes
     ).value,
+    acceptsOverbookings: professional.acceptsOverbookings === true,
     userId: professional.userId ?? null,
     active: professional.active !== false
   };

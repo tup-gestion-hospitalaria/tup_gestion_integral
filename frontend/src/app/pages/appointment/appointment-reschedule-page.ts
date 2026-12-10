@@ -3,12 +3,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Subject, combineLatest, of } from 'rxjs';
+import { Subject, combineLatest, from, of } from 'rxjs';
 import {
   catchError,
   debounceTime,
   map,
+  mergeMap,
   startWith,
   switchMap,
   takeUntil,
@@ -20,15 +24,20 @@ import {
   addMinutesToIso,
   localIsoFromDateAndTime,
 } from '../../core/appointment-date';
-import { dayScheduleFromContext } from '../../core/appointment-availability';
 import { httpErrorMessageKey } from '../../core/http-error-message';
 import { professionalAppointmentDurationMinutes } from '../../core/professional-appointment-duration';
+import { patientDisplayName } from '../../core/validators/patient-validators';
 import { Appointment } from '../../models/appointment';
 import { Professional } from '../../models/professional';
 import { AppointmentService } from '../../services/appointment.service';
+import { PatientService } from '../../services/patient.service';
 import { ProfessionalService } from '../../services/professional.service';
 import { AppToastService } from '../../shared/app-toast.service';
-import { AppointmentDayChart } from '../../shared/appointment-day-chart';
+import {
+  AppointmentDayMatrix,
+  AppointmentMatrixPatientSummary,
+  AppointmentSlotSelection,
+} from '../../shared/appointment-day-matrix';
 import { UiState } from '../../shared/ui-state';
 
 @Component({
@@ -39,11 +48,14 @@ import { UiState } from '../../shared/ui-state';
     ReactiveFormsModule,
     RouterLink,
     TranslateModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
     UiState,
-    AppointmentDayChart,
+    AppointmentDayMatrix,
   ],
   templateUrl: './appointment-reschedule-page.html',
-  styleUrl: './appointment-flow.css',
+  styleUrl: './appointment-reschedule-page.css',
 })
 export class AppointmentReschedulePage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
@@ -51,6 +63,7 @@ export class AppointmentReschedulePage implements OnInit, OnDestroy {
   private readonly formBuilder = inject(FormBuilder);
   private readonly appointmentService = inject(AppointmentService);
   private readonly professionalService = inject(ProfessionalService);
+  private readonly patientService = inject(PatientService);
   private readonly toast = inject(AppToastService);
   private readonly translate = inject(TranslateService);
 
@@ -63,7 +76,10 @@ export class AppointmentReschedulePage implements OnInit, OnDestroy {
 
   appointment: Appointment | null = null;
   professional: Professional | null = null;
-  dayAppointments: Appointment[] = [];
+  appointmentsByProfessional = new Map<string, Appointment[]>();
+  patientSummaries = new Map<string, AppointmentMatrixPatientSummary>();
+  selectedSlot: AppointmentSlotSelection | null = null;
+
   isLoading = true;
   isLoadingDaySchedule = false;
   isSubmitting = false;
@@ -78,15 +94,21 @@ export class AppointmentReschedulePage implements OnInit, OnDestroy {
     this.appointmentService.getById(id).subscribe({
       next: (appointment) => {
         this.appointment = appointment;
+        const startTime = new Date(appointment.startsAt).toLocaleTimeString('en-GB', {
+          timeZone: APPOINTMENT_TIMEZONE,
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        });
         this.form.patchValue({
           date: appointment.date,
-          startTime: new Date(appointment.startsAt).toLocaleTimeString('en-GB', {
-            timeZone: APPOINTMENT_TIMEZONE,
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false,
-          }),
+          startTime,
         });
+        this.selectedSlot = {
+          dateYmd: appointment.date,
+          professionalId: appointment.professionalId,
+          startTime,
+        };
 
         this.professionalService.getProfessional(appointment.professionalId).subscribe({
           next: (professional) => {
@@ -118,24 +140,9 @@ export class AppointmentReschedulePage implements OnInit, OnDestroy {
     return professionalAppointmentDurationMinutes(this.professional);
   }
 
-  get hasValidBookableStart(): boolean {
-    const schedule = this.currentDaySchedule();
-    const startTime = this.form.controls.startTime.value;
-    return Boolean(startTime && schedule.bookableTimes.includes(startTime));
-  }
-
-  onBookableStartSelected(startTime: string): void {
-    this.form.patchValue({ startTime });
-  }
-
-  private currentDaySchedule() {
-    return dayScheduleFromContext({
-      availability: this.professional?.availability ?? [],
-      appointments: this.dayAppointments,
-      dateYmd: this.form.controls.date.value,
-      durationMinutes: this.appointmentDurationMinutes,
-      excludeAppointmentId: this.appointment?.id,
-    });
+  onSlotSelected(selection: AppointmentSlotSelection): void {
+    this.selectedSlot = selection;
+    this.form.patchValue({ date: selection.dateYmd, startTime: selection.startTime });
   }
 
   private setupDayScheduleLoader(): void {
@@ -148,7 +155,7 @@ export class AppointmentReschedulePage implements OnInit, OnDestroy {
           const professionalId = this.appointment?.professionalId;
           if (!professionalId || !date) {
             this.isLoadingDaySchedule = false;
-            this.dayAppointments = [];
+            this.appointmentsByProfessional = new Map();
             return of([] as Appointment[]);
           }
 
@@ -162,7 +169,6 @@ export class AppointmentReschedulePage implements OnInit, OnDestroy {
               }),
               catchError(() => {
                 this.isLoadingDaySchedule = false;
-                this.dayAppointments = [];
                 return of([] as Appointment[]);
               }),
             );
@@ -170,35 +176,60 @@ export class AppointmentReschedulePage implements OnInit, OnDestroy {
         takeUntil(this.destroy$),
       )
       .subscribe((items) => {
-        this.dayAppointments = items;
-        this.reconcileSelectedStartTime();
+        const professionalId = this.appointment?.professionalId;
+        if (professionalId) {
+          this.appointmentsByProfessional = new Map([[professionalId, items]]);
+        }
+        this.loadPatientSummariesFromAppointments(items);
       });
   }
 
-  private reconcileSelectedStartTime(): void {
-    const schedule = this.currentDaySchedule();
-    const current = this.form.controls.startTime.value;
-    if (current && schedule.bookableTimes.includes(current)) {
+  private loadPatientSummariesFromAppointments(items: Appointment[]): void {
+    const ids = new Set(items.map((item) => item.patientId));
+    const next = new Map(this.patientSummaries);
+    const missing = [...ids].filter((id) => !next.has(id));
+
+    if (missing.length === 0) {
       return;
     }
-    this.form.patchValue({ startTime: schedule.bookableTimes[0] ?? '' });
+
+    from(missing)
+      .pipe(
+        mergeMap(
+          (id) =>
+            this.patientService.getPatient(id).pipe(
+              catchError(() => of(null)),
+              map((patient) => ({ id, patient })),
+            ),
+          3,
+        ),
+        takeUntil(this.destroy$),
+      )
+      .subscribe((entry) => {
+        if (!entry.patient) {
+          return;
+        }
+        const updated = new Map(this.patientSummaries);
+        updated.set(entry.id, {
+          displayName: patientDisplayName(entry.patient.fullName, entry.patient.lastName),
+          documentNumber: entry.patient.documentNumber,
+        });
+        this.patientSummaries = updated;
+      });
   }
 
   submit(): void {
-    if (
-      !this.appointment ||
-      this.form.invalid ||
-      this.isSubmitting ||
-      !this.hasValidBookableStart
-    ) {
-      if (!this.hasValidBookableStart && !this.isSubmitting) {
+    if (!this.appointment || !this.selectedSlot || this.isSubmitting) {
+      if (!this.selectedSlot && !this.isSubmitting) {
         this.toast.show(this.translate.instant('APPOINTMENTS.PICK_AVAILABLE_SLOT'), 'err');
       }
       return;
     }
 
-    const value = this.form.getRawValue();
-    const startsAt = localIsoFromDateAndTime(value.date, value.startTime);
+    const startsAt = localIsoFromDateAndTime(
+      this.selectedSlot.dateYmd,
+      this.selectedSlot.startTime,
+    );
     const endsAt = addMinutesToIso(startsAt, this.appointmentDurationMinutes);
 
     this.isSubmitting = true;

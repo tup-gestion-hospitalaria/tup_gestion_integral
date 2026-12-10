@@ -1,0 +1,87 @@
+<div class="day-matrix">
+  <header class="matrix-day-banner">
+    <span class="matrix-day-banner__label">{{ dayLabel() }}</span>
+  </header>
+
+  <div class="matrix-scroll" *ngIf="columnTimes().length; else noColumns">
+    <table class="matrix-table">
+      <thead>
+        <tr>
+          <th class="sticky-col">{{ 'APPOINTMENTS.MATRIX_PROFESSIONAL' | translate }}</th>
+          <th *ngFor="let time of columnTimes()">{{ time }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of rows()">
+          <th class="sticky-col pro-col" scope="row">
+            <div class="pro-col-inner">
+              <button
+                *ngIf="canAddOverbooking(row)"
+                type="button"
+                class="overbooking-btn"
+                [attr.aria-label]="'APPOINTMENTS.OVERBOOKING_ADD' | translate"
+                [matTooltip]="'APPOINTMENTS.OVERBOOKING_ADD' | translate"
+                matTooltipPosition="above"
+                (click)="openOverbookingDialog(row, $event)"
+              >
+                <svg
+                  class="overbooking-btn__icon"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    fill="currentColor"
+                    d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 0 1 2 0v1h1a2 2 0 0 1 2 2v3h-2V7H5v12h7v2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1V3a1 1 0 0 1 1-1Z"
+                  />
+                  <path
+                    fill="currentColor"
+                    d="M18 11a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 1.8a.9.9 0 0 1 .9.9v1.5h1.4a.9.9 0 1 1 0 1.8H18.9v1.5a.9.9 0 1 1-1.8 0v-1.5h-1.4a.9.9 0 1 1 0-1.8h1.4v-1.5a.9.9 0 0 1 .9-.9Z"
+                  />
+                </svg>
+              </button>
+              <span class="pro-name">{{ row.displayName }}</span>
+            </div>
+            <span class="pro-spec">{{ row.specialtyLabel }}</span>
+            <span class="no-agenda" *ngIf="row.noAgenda">{{
+              'APPOINTMENTS.MATRIX_NO_AGENDA' | translate
+            }}</span>
+          </th>
+          <td
+            *ngFor="let cell of row.cells; let i = index"
+            [attr.data-kind]="cell.kind"
+            [class.selected]="
+              cell.kind === 'free' && isSelected(row.professional.id, columnTimes()[i])
+            "
+          >
+            <ng-container *ngIf="!row.noAgenda">
+              <button
+                *ngIf="cell.kind === 'free'"
+                type="button"
+                class="cell-btn"
+                (click)="onFreeCell(row, columnTimes()[i])"
+              >
+                {{ 'APPOINTMENTS.MATRIX_FREE' | translate }}
+              </button>
+              <span
+                *ngIf="cell.kind === 'busy'"
+                class="cell-busy"
+                tabindex="0"
+                [attr.aria-label]="busyAriaLabel(cell)"
+                [matTooltip]="busyTooltip(cell)"
+                matTooltipClass="matrix-busy-tooltip"
+                matTooltipPosition="above"
+              >
+                {{ 'APPOINTMENTS.MATRIX_BUSY' | translate }}
+              </span>
+              <span *ngIf="cell.kind === 'off'" class="cell-off" aria-hidden="true">—</span>
+            </ng-container>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <ng-template #noColumns>
+    <p class="empty-day">{{ 'APPOINTMENTS.NO_AVAILABILITY' | translate }}</p>
+  </ng-template>
+</div>

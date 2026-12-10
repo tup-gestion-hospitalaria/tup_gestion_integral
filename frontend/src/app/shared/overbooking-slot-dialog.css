@@ -1,0 +1,25 @@
+.overbooking-dialog-content {
+  min-width: 16rem;
+}
+
+.overbooking-professional {
+  margin: 0 0 1rem;
+  font-weight: 600;
+  color: var(--primary-color);
+}
+
+.overbooking-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.no-agenda-hint {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted-text-color);
+}

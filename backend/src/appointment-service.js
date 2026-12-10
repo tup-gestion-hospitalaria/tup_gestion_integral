@@ -134,18 +134,26 @@ export class AppointmentService {
     return professional;
   }
 
-  async assertNoConflicts({ professionalCandidates, patientCandidates, interval, excludeId }) {
-    const professionalConflict = findAppointmentConflict(
-      professionalCandidates,
-      interval,
-      { excludeId, field: 'professionalId' }
-    );
-    if (professionalConflict) {
-      throw new AppointmentServiceError(
-        409,
-        'El profesional ya tiene un turno en ese horario.',
-        professionalConflict
+  async assertNoConflicts({
+    professionalCandidates,
+    patientCandidates,
+    interval,
+    excludeId,
+    ignoreProfessionalConflict = false
+  }) {
+    if (!ignoreProfessionalConflict) {
+      const professionalConflict = findAppointmentConflict(
+        professionalCandidates,
+        interval,
+        { excludeId, field: 'professionalId' }
       );
+      if (professionalConflict) {
+        throw new AppointmentServiceError(
+          409,
+          'El profesional ya tiene un turno en ese horario.',
+          professionalConflict
+        );
+      }
     }
 
     const patientConflict = findAppointmentConflict(patientCandidates, interval, {
@@ -195,6 +203,15 @@ export class AppointmentService {
     const professional = await this.assertProfessionalBookable(input.professionalId, institutionId);
     await this.assertPatientBookable(input.patientId);
 
+    const overbooking = input.overbooking === true;
+    if (overbooking && professional.acceptsOverbookings !== true) {
+      throw new AppointmentServiceError(
+        409,
+        'Este profesional no acepta sobreturnos.',
+        'OVERBOOKING_NOT_ALLOWED'
+      );
+    }
+
     const availabilityCheck = assertIntervalWithinAvailability(
       input.interval,
       professional.availability
@@ -207,7 +224,9 @@ export class AppointmentService {
       );
     }
 
-    const durationCheck = assertProfessionalAppointmentInterval(input.interval, professional);
+    const durationCheck = assertProfessionalAppointmentInterval(input.interval, professional, {
+      overbooking
+    });
     if (!durationCheck.ok) {
       throw new AppointmentServiceError(409, durationCheck.message, durationCheck.code);
     }
@@ -225,6 +244,7 @@ export class AppointmentService {
         status: 'pending',
         reason: input.reason,
         notes: input.notes,
+        overbooking,
         version: 1,
         ...audit
       },
@@ -252,7 +272,8 @@ export class AppointmentService {
             professionalCandidates,
             patientCandidates,
             interval: input.interval,
-            excludeId: null
+            excludeId: null,
+            ignoreProfessionalConflict: overbooking
           });
         }
       });

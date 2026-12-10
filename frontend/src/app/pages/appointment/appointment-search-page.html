@@ -1,0 +1,135 @@
+<section class="appointment-search-page">
+  <header class="page-brand">
+    <div class="brand-content">
+      <img src="/logo-proyect.png" alt="" class="brand-logo" width="88" height="88" />
+      <div class="brand-copy">
+        <h1>{{ 'APPOINTMENTS.TITLE_BOOK' | translate }}</h1>
+        <p>{{ 'APPOINTMENTS.SUBTITLE_BOOK' | translate }}</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="page-panel toolbar-panel">
+    <a mat-button routerLink="/turnos">{{ 'APPOINTMENTS.BACK_LIST' | translate }}</a>
+
+    <div class="patient-banner" *ngIf="patient">
+      <strong>{{ 'APPOINTMENTS.PATIENT_LABEL' | translate }}:</strong>
+      <span>{{ patient.fullName }} {{ patient.lastName }} — {{ patient.documentNumber }}</span>
+    </div>
+
+    <div class="patient-lookup" *ngIf="needsPatient">
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-label>{{ 'APPOINTMENTS.PATIENT_DNI_LABEL' | translate }}</mat-label>
+        <input
+          matInput
+          [(ngModel)]="patientSearch"
+          [ngModelOptions]="{ standalone: true }"
+          (input)="onPatientSearchInput()"
+          [placeholder]="'APPOINTMENTS.PATIENT_DNI_PLACEHOLDER' | translate"
+        />
+      </mat-form-field>
+      <p *ngIf="isSearchingPatients" class="hint">
+        {{ 'APPOINTMENTS.PATIENT_SEARCHING' | translate }}
+      </p>
+      <ul class="suggestions" *ngIf="showPatientSuggestions">
+        <li *ngFor="let suggestion of patientSuggestions">
+          <button type="button" (mousedown)="selectPatient(suggestion)">
+            {{ suggestion.fullName }} {{ suggestion.lastName }} — {{ suggestion.documentNumber }}
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <form class="filters-bar" [formGroup]="filtersForm" (ngSubmit)="$event.preventDefault()">
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'APPOINTMENTS.FIELD_FROM_DATE' | translate }}</mat-label>
+        <input matInput type="date" formControlName="fromDate" (change)="onFiltersChange()" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-label>{{ 'PROFESSIONALS.SEARCH' | translate }}</mat-label>
+        <input matInput formControlName="searchText" (input)="onFiltersChange()" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'PROFESSIONALS.FILTER_SPECIALTY' | translate }}</mat-label>
+        <mat-select formControlName="specialtyId" (selectionChange)="onFiltersChange()">
+          <mat-option value="">{{ 'PROFESSIONALS.ALL_SPECIALTIES' | translate }}</mat-option>
+          <mat-option *ngFor="let specialty of specialties" [value]="specialty.id">
+            {{ specialty.name }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-checkbox formControlName="showFullDays" (change)="onShowFullDaysChange()">
+        {{ 'APPOINTMENTS.SHOW_FULL_DAYS' | translate }}
+      </mat-checkbox>
+    </form>
+  </div>
+
+  <div class="page-panel list-panel">
+    <app-ui-state
+      [loading]="isLoading"
+      [errorKey]="errorMessageKey"
+      [empty]="!isLoading && !errorMessageKey && displayedDays.length === 0"
+      [emptyKey]="'APPOINTMENTS.NO_DAYS_WITH_SLOTS'"
+      [loadingKey]="'APPOINTMENTS.LOADING_AVAILABILITY'"
+    >
+      <div class="day-block" *ngFor="let day of displayedDays">
+        <app-appointment-day-matrix
+          [dateYmd]="day"
+          [professionals]="professionals"
+          [appointmentsByProfessional]="appointmentsByProfessional"
+          [patientSummaries]="patientSummaries"
+          [specialties]="specialties"
+          [selectedSlot]="selectedSlot"
+          (slotSelected)="onSlotSelected($event)"
+        />
+      </div>
+
+      <div class="load-more" *ngIf="canLoadMore">
+        <button mat-button type="button" [disabled]="isLoadingMoreDays" (click)="loadMoreDays()">
+          {{ 'APPOINTMENTS.LOAD_MORE_DAYS' | translate }}
+        </button>
+      </div>
+    </app-ui-state>
+  </div>
+
+  <div class="page-panel confirm-panel" *ngIf="selectedSlot">
+    <p class="confirm-summary">
+      <ng-container *ngIf="selectedSlot.overbooking; else regularSlotSummary">
+        {{
+          'APPOINTMENTS.CONFIRM_OVERBOOKING_SUMMARY'
+            | translate
+              : {
+                  date: selectedDayLabel(),
+                  time: selectedSlot.startTime,
+                  professional: selectedProfessionalLabel(),
+                  minutes: selectedDurationMinutes(),
+                }
+        }}
+      </ng-container>
+      <ng-template #regularSlotSummary>
+        {{
+          'APPOINTMENTS.CONFIRM_SLOT_SUMMARY'
+            | translate
+              : {
+                  date: selectedDayLabel(),
+                  time: selectedSlot.startTime,
+                  professional: selectedProfessionalLabel(),
+                  minutes: selectedDurationMinutes(),
+                }
+        }}
+      </ng-template>
+    </p>
+    <form [formGroup]="confirmForm" (ngSubmit)="submit()">
+      <mat-form-field appearance="outline" class="notes-field">
+        <mat-label>{{ 'APPOINTMENTS.FIELD_NOTES' | translate }}</mat-label>
+        <textarea matInput rows="2" formControlName="notes"></textarea>
+      </mat-form-field>
+      <button mat-flat-button type="submit" [disabled]="isSubmitting || needsPatient">
+        {{ 'APPOINTMENTS.CONFIRM_TURN' | translate }}
+      </button>
+    </form>
+  </div>
+</section>

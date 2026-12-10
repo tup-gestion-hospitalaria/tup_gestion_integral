@@ -1,48 +1,49 @@
-<section class="appointment-flow">
-  <header>
-    <h2>{{ 'APPOINTMENTS.TITLE_RESCHEDULE' | translate }}</h2>
+<section class="appointment-reschedule-page">
+  <header class="page-brand">
+    <div class="brand-content">
+      <img src="/logo-proyect.png" alt="" class="brand-logo" width="88" height="88" />
+      <div class="brand-copy">
+        <h1>{{ 'APPOINTMENTS.TITLE_RESCHEDULE' | translate }}</h1>
+      </div>
+    </div>
   </header>
 
-  <app-ui-state
-    [loading]="isLoading"
-    [errorKey]="errorMessageKey"
-    loadingKey="APPOINTMENTS.LOADING"
-  >
-    <form *ngIf="appointment && professional" [formGroup]="form" (ngSubmit)="submit()">
-      <label>
-        <span>{{ 'APPOINTMENTS.FIELD_DATE' | translate }}</span>
-        <input type="date" formControlName="date" />
-      </label>
+  <div class="page-panel">
+    <app-ui-state
+      [loading]="isLoading"
+      [errorKey]="errorMessageKey"
+      loadingKey="APPOINTMENTS.LOADING_FORM"
+    >
+      <form [formGroup]="form" (ngSubmit)="submit()" *ngIf="professional && appointment">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'APPOINTMENTS.FIELD_DATE' | translate }}</mat-label>
+          <input matInput type="date" formControlName="date" />
+        </mat-form-field>
 
-      <p class="slot-duration-hint">
-        {{ 'APPOINTMENTS.SLOT_DURATION' | translate }}:
-        <strong>{{ appointmentDurationMinutes }} min</strong>
-      </p>
+        <app-appointment-day-matrix
+          *ngIf="!isLoadingDaySchedule"
+          [dateYmd]="form.controls.date.value"
+          [professionals]="[professional]"
+          [appointmentsByProfessional]="appointmentsByProfessional"
+          [patientSummaries]="patientSummaries"
+          [selectedSlot]="selectedSlot"
+          [excludeAppointmentId]="appointment.id"
+          (slotSelected)="onSlotSelected($event)"
+        />
 
-      <app-appointment-day-chart
-        [dateYmd]="form.controls.date.value"
-        [availability]="professional.availability"
-        [appointments]="dayAppointments"
-        [durationMinutes]="appointmentDurationMinutes"
-        [selectedStartTime]="form.controls.startTime.value"
-        [excludeAppointmentId]="appointment.id"
-        [loading]="isLoadingDaySchedule"
-        (startTimeSelected)="onBookableStartSelected($event)"
-      />
+        <p *ngIf="isLoadingDaySchedule" class="hint">
+          {{ 'APPOINTMENTS.LOADING_AVAILABILITY' | translate }}
+        </p>
 
-      <p *ngIf="form.controls.startTime.value" class="selected-slot">
-        {{ 'APPOINTMENTS.SELECTED_SLOT' | translate }}:
-        <strong>{{ form.controls.startTime.value }}</strong>
-      </p>
-
-      <div class="actions">
-        <button type="submit" [disabled]="form.invalid || isSubmitting || !hasValidBookableStart">
-          {{ 'APPOINTMENTS.SAVE' | translate }}
-        </button>
-        <a class="btn" [routerLink]="['/turnos', appointment.id]">{{
-          'COMMON.CANCEL' | translate
-        }}</a>
-      </div>
-    </form>
-  </app-ui-state>
+        <div class="actions">
+          <button mat-flat-button type="submit" [disabled]="isSubmitting || !selectedSlot">
+            {{ 'APPOINTMENTS.SAVE' | translate }}
+          </button>
+          <a mat-button [routerLink]="['/turnos', appointment.id]">{{
+            'COMMON.CANCEL' | translate
+          }}</a>
+        </div>
+      </form>
+    </app-ui-state>
+  </div>
 </section>

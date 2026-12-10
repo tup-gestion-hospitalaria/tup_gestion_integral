@@ -17,7 +17,8 @@ export const APPOINTMENT_CREATE_FIELDS = [
   'startsAt',
   'endsAt',
   'reason',
-  'notes'
+  'notes',
+  'overbooking'
 ];
 
 export const APPOINTMENT_PATCH_FIELDS = ['startsAt', 'endsAt', 'reason', 'notes', 'version'];
@@ -155,6 +156,14 @@ export function validateAppointmentCreateInput(data) {
     return notes;
   }
 
+  let overbooking = false;
+  if (data.overbooking !== undefined) {
+    if (typeof data.overbooking !== 'boolean') {
+      return { ok: false, message: 'La propiedad "overbooking" debe ser booleana.' };
+    }
+    overbooking = data.overbooking;
+  }
+
   return {
     ok: true,
     value: {
@@ -162,7 +171,8 @@ export function validateAppointmentCreateInput(data) {
       patientId: patientId.value,
       interval: interval.value,
       reason: reason.value,
-      notes: notes.value
+      notes: notes.value,
+      overbooking
     }
   };
 }
@@ -283,6 +293,7 @@ export function normalizeStoredAppointment(appointment) {
     ...appointment,
     reason: appointment.reason ?? null,
     notes: appointment.notes ?? null,
+    overbooking: appointment.overbooking === true,
     version: appointment.version ?? 1
   };
 }

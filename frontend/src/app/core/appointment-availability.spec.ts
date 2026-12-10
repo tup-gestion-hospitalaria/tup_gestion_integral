@@ -51,4 +51,23 @@ describe('appointment-availability', () => {
     expect(schedule.bookableTimes.length).toBeGreaterThan(0);
     expect(schedule.range).toEqual({ startMinutes: 540, endMinutes: 720 });
   });
+
+  it('ignores appointments on other calendar days when computing free slots', () => {
+    const schedule = dayScheduleFromContext({
+      dateYmd: '2026-03-16',
+      durationMinutes: 30,
+      availability: [{ dayOfWeek: 1, startTime: '09:00', endTime: '12:00' }],
+      appointments: [
+        {
+          id: 'a-other-day',
+          status: 'confirmed',
+          date: '2026-03-09',
+          startsAt: '2026-03-09T12:00:00.000Z',
+          endsAt: '2026-03-09T12:30:00.000Z',
+        } as Appointment,
+      ],
+    });
+
+    expect(schedule.bookableTimes).toEqual(['09:00', '09:30', '10:00', '10:30', '11:00', '11:30']);
+  });
 });

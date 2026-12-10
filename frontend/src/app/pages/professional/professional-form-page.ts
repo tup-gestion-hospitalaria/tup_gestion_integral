@@ -11,6 +11,7 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -66,7 +67,7 @@ const STEP_FIELDS: Record<number, string[]> = {
   2: ['firstName', 'lastName', 'birthDate', 'sex'],
   3: ['landline', 'phone', 'email', 'userId'],
   4: ['licenseNumber', 'licenseJurisdiction', 'profession', 'specialtyIds'],
-  5: [],
+  5: ['appointmentDurationMinutes'],
 };
 
 @Component({
@@ -82,6 +83,7 @@ const STEP_FIELDS: Record<number, string[]> = {
     MatNativeDateModule,
     MatSelectModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatProgressBarModule,
     MatTooltipModule,
     TranslateModule,
@@ -123,6 +125,8 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
   identityChecking = false;
   identityDuplicate: ProfessionalIdentityMatch | null = null;
   identityErrorKey = '';
+  wizardAlertKey = '';
+  wizardAlertParams: Record<string, string | number> = {};
 
   form: FormGroup = this.buildForm();
   isLoading = false;
@@ -208,6 +212,11 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
     this.form.get('documentNumber')?.valueChanges.subscribe(() => this.resetIdentityCheck());
     this.form.get('cuil')?.valueChanges.subscribe(() => this.resetIdentityCheck());
 
+    this.form.valueChanges.subscribe(() => {
+      this.wizardAlertKey = '';
+      this.wizardAlertParams = {};
+    });
+
     if (this.mode === 'edit') {
       this.loadProfessional();
       return;
@@ -262,7 +271,15 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
   }
 
   stepTitleKey(): string {
-    return `PROFESSIONALS.WIZARD_STEP_${this.currentStep}_TITLE`;
+    return this.stepTitleKeyFor(this.currentStep);
+  }
+
+  stepTitleKeyFor(step: number): string {
+    return `PROFESSIONALS.WIZARD_STEP_${step}_TITLE`;
+  }
+
+  stepTitleFor(step: number): string {
+    return this.translate.instant(this.stepTitleKeyFor(step));
   }
 
   professionLabel(profession: ProfessionalProfession): string {
@@ -310,6 +327,7 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
       specialtyIds: [[] as string[]],
       active: [true],
       appointmentDurationMinutes: [30, Validators.required],
+      acceptsOverbookings: [false],
     });
   }
 
@@ -335,9 +353,11 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
           userId: professional.userId,
           active: professional.active,
           appointmentDurationMinutes: professional.appointmentDurationMinutes,
+          acceptsOverbookings: professional.acceptsOverbookings === true,
         });
         this.availability = professional.availability.map((slot) => ({ ...slot }));
-        this.identityVerified = true;
+        this.form.updateValueAndValidity();
+        this.identityVerified = this.isStepValid(1);
         this.captureSnapshot();
         this.isLoading = false;
       },
@@ -383,6 +403,9 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
             return;
           }
           this.identityVerified = true;
+          this.identityErrorKey = '';
+          this.wizardAlertKey = '';
+          this.wizardAlertParams = {};
         },
         error: (error: HttpErrorResponse) => {
           this.identityChecking = false;
@@ -425,28 +448,92 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
     return fields.every((field) => this.form.get(field)?.valid);
   }
 
+  private isStepComplete(step: number): boolean {
+    if (!this.isStepValid(step)) {
+      return false;
+    }
+    if (step === 1 && !this.identityVerified) {
+      return false;
+    }
+    return true;
+  }
+
+  private firstIncompleteStep(): number {
+    for (let step = 1; step <= this.totalSteps; step += 1) {
+      if (!this.isStepComplete(step)) {
+        return step;
+      }
+    }
+    return 0;
+  }
+
+  private touchAllWizardFields(): void {
+    for (let step = 1; step <= this.totalSteps; step += 1) {
+      this.touchStepFields(step);
+    }
+  }
+
+  private showWizardAlert(key: string, params: Record<string, string | number> = {}): void {
+    this.wizardAlertKey = key;
+    this.wizardAlertParams = params;
+  }
+
+  private focusIncompleteStep(step: number, options: { toastOnSave?: boolean } = {}): void {
+    this.currentStep = step;
+    this.stepFieldsShowErrors = true;
+    this.scrollWizardIntoView();
+
+    if (step === 1 && this.isStepValid(1) && !this.identityVerified) {
+      this.identityErrorKey = 'PROFESSIONALS.WIZARD_VERIFY_REQUIRED';
+      this.showWizardAlert('PROFESSIONALS.WIZARD_VERIFY_REQUIRED');
+      if (options.toastOnSave) {
+        this.toast.show(
+          this.translate.instant('PROFESSIONALS.WIZARD_SAVE_BLOCKED_IDENTITY'),
+          'err',
+        );
+      }
+      return;
+    }
+
+    this.identityErrorKey = '';
+    const stepTitle = this.stepTitleFor(step);
+    this.showWizardAlert('PROFESSIONALS.WIZARD_STEP_FIELDS_INVALID', {
+      step,
+      total: this.totalSteps,
+      stepTitle,
+    });
+
+    if (options.toastOnSave) {
+      this.toast.show(
+        this.translate.instant('PROFESSIONALS.WIZARD_SAVE_BLOCKED', {
+          step,
+          total: this.totalSteps,
+          stepTitle,
+        }),
+        'err',
+      );
+    }
+  }
+
+  private scrollWizardIntoView(): void {
+    queueMicrotask(() => {
+      const panel = document.querySelector('.wizard-panel');
+      panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
   nextStep(): void {
     this.touchStepFields(this.currentStep);
 
-    if (this.currentStep === 1) {
-      if (!this.isStepValid(1)) {
-        this.stepFieldsShowErrors = true;
-        return;
-      }
-      if (!this.identityVerified) {
-        this.stepFieldsShowErrors = true;
-        this.identityErrorKey = 'PROFESSIONALS.WIZARD_VERIFY_REQUIRED';
-        return;
-      }
-    }
-
-    if (!this.isStepValid(this.currentStep)) {
-      this.stepFieldsShowErrors = true;
+    if (!this.isStepComplete(this.currentStep)) {
+      this.focusIncompleteStep(this.currentStep);
       return;
     }
 
     this.stepFieldsShowErrors = false;
     this.identityErrorKey = '';
+    this.wizardAlertKey = '';
+    this.wizardAlertParams = {};
 
     if (this.currentStep < this.totalSteps) {
       this.currentStep += 1;
@@ -456,6 +543,8 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
   previousStep(): void {
     if (this.currentStep > 1) {
       this.stepFieldsShowErrors = false;
+      this.wizardAlertKey = '';
+      this.wizardAlertParams = {};
       this.currentStep -= 1;
     }
   }
@@ -465,24 +554,12 @@ export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
       return;
     }
 
-    for (let step = 1; step <= 4; step += 1) {
-      this.touchStepFields(step);
-    }
+    this.touchAllWizardFields();
+    this.form.markAllAsTouched();
 
-    if (this.form.invalid || !this.identityVerified) {
-      this.form.markAllAsTouched();
-      this.stepFieldsShowErrors = true;
-      if (!this.identityVerified) {
-        this.currentStep = 1;
-        this.identityErrorKey = 'PROFESSIONALS.WIZARD_VERIFY_REQUIRED';
-      } else {
-        for (let step = 1; step <= 4; step += 1) {
-          if (!(STEP_FIELDS[step] ?? []).every((field) => this.form.get(field)?.valid)) {
-            this.currentStep = step;
-            break;
-          }
-        }
-      }
+    const incompleteStep = this.firstIncompleteStep();
+    if (incompleteStep > 0) {
+      this.focusIncompleteStep(incompleteStep, { toastOnSave: true });
       return;
     }
 

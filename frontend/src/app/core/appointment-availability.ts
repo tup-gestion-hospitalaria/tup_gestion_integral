@@ -152,6 +152,22 @@ export function bookableStartTimes(
   return times;
 }
 
+/** Horarios alineados a la grilla dentro de las ventanas de agenda (incluye ocupados). */
+export function agendaStartTimesForDay(options: {
+  availability: ScheduleSlot[];
+  dateYmd: string;
+  durationMinutes: number | string;
+  stepMinutes: number;
+}): string[] {
+  const dayOfWeek = dayOfWeekFromYmd(options.dateYmd);
+  const availability = availabilityIntervalsForDay(options.availability, dayOfWeek);
+  return bookableStartTimes(
+    availability,
+    coerceDurationMinutes(options.durationMinutes),
+    options.stepMinutes,
+  );
+}
+
 export function dayScheduleFromContext(options: {
   availability: ScheduleSlot[];
   appointments: Appointment[];
@@ -168,7 +184,8 @@ export function dayScheduleFromContext(options: {
 } {
   const dayOfWeek = dayOfWeekFromYmd(options.dateYmd);
   const availability = availabilityIntervalsForDay(options.availability, dayOfWeek);
-  const busy = busyIntervalsFromAppointments(options.appointments, options.excludeAppointmentId);
+  const appointmentsForDay = options.appointments.filter((item) => item.date === options.dateYmd);
+  const busy = busyIntervalsFromAppointments(appointmentsForDay, options.excludeAppointmentId);
   const free = subtractMinuteIntervals(availability, busy);
   const durationMinutes = coerceDurationMinutes(options.durationMinutes);
   const bookableTimes = bookableStartTimes(free, durationMinutes);

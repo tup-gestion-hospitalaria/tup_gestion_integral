@@ -1,97 +1,171 @@
-.appointments-page {
-  display: grid;
-  gap: 1rem;
-  padding: 1rem;
+:host {
+  display: block;
+  margin: -1.5rem;
+  padding: 1.5rem 1.5rem 2rem;
+  min-height: calc(100dvh - 4rem);
+  background: var(--login-brand-gradient);
+  color: var(--text-color);
 }
 
-.toolbar {
+.appointments-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 64rem;
+  margin: 0 auto;
+}
+
+.page-brand {
+  width: 100%;
+}
+
+.brand-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-align: left;
+}
+
+.brand-logo {
+  flex: none;
+  width: 5.5rem;
+  height: 5.5rem;
+  object-fit: contain;
+}
+
+.brand-copy h1 {
+  margin: 0 0 0.35rem;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--primary-color);
+}
+
+.brand-copy p {
+  margin: 0;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+.page-panel {
+  width: 100%;
+  padding: 1.5rem 1.75rem;
+  background: var(--secondary-color);
+  border-radius: 1.25rem;
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.08);
+}
+
+.list-header {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
+}
+
+.filters-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  align-items: end;
-}
-
-.toolbar label {
-  display: grid;
-  gap: 0.25rem;
-  font-size: 0.875rem;
+  align-items: center;
 }
 
 .view-toggle {
-  display: flex;
-  gap: 0.5rem;
+  display: inline-flex;
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.view-toggle button {
+  border: 0;
+  background: transparent;
+  padding: 0.45rem 0.75rem;
+  font: inherit;
+  cursor: pointer;
 }
 
 .view-toggle button.active {
-  font-weight: 700;
+  background: var(--primary-color);
+  color: var(--white);
 }
 
-.agenda-day,
-.agenda-week {
+.agenda-period-title {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+  color: var(--primary-color);
+}
+
+.appointment-cards {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
   gap: 0.75rem;
 }
 
-.slot-grid {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.slot-row {
-  display: grid;
-  grid-template-columns: 4.5rem 1fr;
-  gap: 0.5rem;
-  align-items: start;
-}
-
-.availability-band {
-  min-height: 2rem;
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
-  border: 1px dashed color-mix(in srgb, var(--mat-sys-primary) 40%, transparent);
-  padding: 0.25rem 0.5rem;
-}
-
-.appointment-chip {
-  display: block;
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 0.35rem;
-  text-decoration: none;
+.appointment-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border-color);
+  background: var(--background-item-color);
   color: inherit;
-  background: color-mix(in srgb, var(--mat-sys-secondary) 18%, transparent);
-  border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 40%, transparent);
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.appointment-chip[data-status='cancelled'],
-.appointment-chip[data-status='absent'] {
+.appointment-card:hover {
+  border-color: var(--healthsite-text-color);
+  box-shadow: 0 0.35rem 1rem rgba(0, 0, 0, 0.06);
+}
+
+.appointment-card[data-status='cancelled'],
+.appointment-card[data-status='absent'] {
   opacity: 0.65;
 }
 
-.week-columns {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.5rem;
+.appointment-card__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.65rem;
 }
 
-.week-day {
-  border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 35%, transparent);
-  border-radius: 0.5rem;
-  padding: 0.5rem;
-  min-height: 8rem;
+.appointment-card__day {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--primary-color);
 }
 
-.week-day h4 {
-  margin: 0 0 0.5rem;
-  font-size: 0.85rem;
+.appointment-card__time {
+  font-weight: 600;
+  font-size: 0.95rem;
 }
 
-.empty-state {
-  color: color-mix(in srgb, var(--mat-sys-on-surface) 70%, transparent);
+.appointment-card__patient {
+  margin: 0;
+  font-weight: 600;
 }
 
-@media (max-width: 47.99rem) {
-  .week-columns {
-    grid-template-columns: 1fr;
-  }
+.appointment-card__professional {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted-text-color);
+}
+
+.appointment-card__notes {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  color: var(--muted-text-color);
+  line-height: 1.35;
+}
+
+.status-chip {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: var(--secondary-color);
+  font-size: 0.8rem;
 }

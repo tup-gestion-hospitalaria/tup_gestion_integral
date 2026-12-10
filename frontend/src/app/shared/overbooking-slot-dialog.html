@@ -1,0 +1,36 @@
+<h2 mat-dialog-title>{{ 'APPOINTMENTS.OVERBOOKING_DIALOG_TITLE' | translate }}</h2>
+
+<mat-dialog-content class="overbooking-dialog-content">
+  <p class="overbooking-professional">{{ professionalLabel }}</p>
+
+  <form [formGroup]="form" class="overbooking-form">
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>{{ 'APPOINTMENTS.FIELD_DATE' | translate }}</mat-label>
+      <input
+        matInput
+        type="date"
+        formControlName="dateYmd"
+        [min]="data.minDateYmd"
+        (change)="onDateChange()"
+      />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width" *ngIf="hasAgendaOnSelectedDay()">
+      <mat-label>{{ 'APPOINTMENTS.FIELD_START_TIME' | translate }}</mat-label>
+      <mat-select formControlName="startTime">
+        <mat-option *ngFor="let time of timeOptions()" [value]="time">{{ time }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <p *ngIf="!hasAgendaOnSelectedDay()" class="no-agenda-hint" role="alert">
+      {{ 'APPOINTMENTS.OVERBOOKING_NO_AGENDA_DAY' | translate }}
+    </p>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="cancel()">{{ 'COMMON.CANCEL' | translate }}</button>
+  <button mat-flat-button type="button" [disabled]="!hasAgendaOnSelectedDay()" (click)="confirm()">
+    {{ 'APPOINTMENTS.OVERBOOKING_CONFIRM' | translate }}
+  </button>
+</mat-dialog-actions>

@@ -2,12 +2,21 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 import { APPOINTMENT_TIMEZONE } from '../../core/appointment-date';
+import { titledFullName } from '../../core/professional-display';
 import { httpErrorMessageKey } from '../../core/http-error-message';
+import { patientDisplayName } from '../../core/validators/patient-validators';
 import { Appointment, AppointmentStatus } from '../../models/appointment';
+import { Patient } from '../../models/patient';
+import { Professional } from '../../models/professional';
 import { AppointmentService } from '../../services/appointment.service';
+import { PatientService } from '../../services/patient.service';
+import { ProfessionalService } from '../../services/professional.service';
 import { AppToastService } from '../../shared/app-toast.service';
 import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
 import { UiState } from '../../shared/ui-state';
@@ -15,13 +24,15 @@ import { UiState } from '../../shared/ui-state';
 @Component({
   selector: 'app-appointment-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, TranslateModule, UiState],
+  imports: [CommonModule, RouterLink, TranslateModule, MatButtonModule, UiState],
   templateUrl: './appointment-detail.html',
-  styleUrl: './appointment-flow.css',
+  styleUrl: './appointment-detail.css',
 })
 export class AppointmentDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly appointmentService = inject(AppointmentService);
+  private readonly patientService = inject(PatientService);
+  private readonly professionalService = inject(ProfessionalService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(AppToastService);
   private readonly translate = inject(TranslateService);
@@ -29,6 +40,8 @@ export class AppointmentDetail implements OnInit {
   readonly APPOINTMENT_TIMEZONE = APPOINTMENT_TIMEZONE;
 
   appointment: Appointment | null = null;
+  patient: Patient | null = null;
+  professional: Professional | null = null;
   isLoading = true;
   isTransitioning = false;
   errorMessageKey = '';
@@ -38,7 +51,18 @@ export class AppointmentDetail implements OnInit {
     this.appointmentService.getById(id).subscribe({
       next: (appointment) => {
         this.appointment = appointment;
-        this.isLoading = false;
+        forkJoin({
+          patient: this.patientService
+            .getPatient(appointment.patientId)
+            .pipe(catchError(() => of(null))),
+          professional: this.professionalService
+            .getProfessional(appointment.professionalId)
+            .pipe(catchError(() => of(null))),
+        }).subscribe(({ patient, professional }) => {
+          this.patient = patient;
+          this.professional = professional;
+          this.isLoading = false;
+        });
       },
       error: (error: HttpErrorResponse) => {
         this.errorMessageKey =
@@ -48,6 +72,17 @@ export class AppointmentDetail implements OnInit {
         this.isLoading = false;
       },
     });
+  }
+
+  patientLabel(): string {
+    if (!this.patient) {
+      return '—';
+    }
+    return `${patientDisplayName(this.patient.fullName, this.patient.lastName)} (${this.patient.documentNumber})`;
+  }
+
+  professionalLabel(): string {
+    return this.professional ? titledFullName(this.professional) : '—';
   }
 
   get canReschedule(): boolean {

@@ -25,6 +25,9 @@
       </p>
       <mat-progress-bar mode="determinate" [value]="progressValue()" />
       <h3 class="wizard-step-title">{{ stepTitleKey() | translate }}</h3>
+      <p *ngIf="wizardAlertKey" class="wizard-header-alert" role="alert">
+        {{ wizardAlertKey | translate: wizardAlertParams }}
+      </p>
       <p *ngIf="currentStep < totalSteps" class="wizard-required-hint">
         {{ 'PROFESSIONALS.WIZARD_REQUIRED_HINT' | translate }}
       </p>
@@ -299,8 +302,19 @@
                   {{ minutes }} min
                 </mat-option>
               </mat-select>
+              <ng-container
+                *ngTemplateOutlet="
+                  wizardFieldError;
+                  context: { $implicit: 'appointmentDurationMinutes' }
+                "
+              />
             </mat-form-field>
             <p class="field-hint">{{ 'PROFESSIONALS.APPOINTMENT_DURATION_HINT' | translate }}</p>
+
+            <mat-checkbox formControlName="acceptsOverbookings" class="full-width">
+              {{ 'PROFESSIONALS.ACCEPTS_OVERBOOKINGS' | translate }}
+            </mat-checkbox>
+            <p class="field-hint">{{ 'PROFESSIONALS.ACCEPTS_OVERBOOKINGS_HINT' | translate }}</p>
 
             <h4>{{ 'PROFESSIONALS.AVAILABILITY' | translate }}</h4>
             <app-schedule-editor

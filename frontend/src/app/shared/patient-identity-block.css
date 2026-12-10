@@ -1,0 +1,79 @@
+.identity-block {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.identity-avatar {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--background-item-color);
+}
+
+.identity-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.identity-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.identity-name {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--primary-color);
+}
+
+.identity-meta {
+  margin: 0.35rem 0 0;
+  font-size: 0.95rem;
+  color: var(--muted-text-color);
+}
+
+.identity-meta-secondary {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.identity-contact {
+  display: flex;
+  gap: 0.15rem;
+  margin-top: 0.35rem;
+}
+
+.contact-btn {
+  color: var(--healthsite-text-color);
+}
+
+.contact-icon {
+  display: block;
+}
+
+.status-chip {
+  flex-shrink: 0;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.status-chip--active {
+  color: #0f6b3f;
+  background: rgba(15, 107, 63, 0.12);
+}
+
+.status-chip--inactive {
+  color: var(--error-color);
+  background: rgba(176, 0, 32, 0.1);
+}

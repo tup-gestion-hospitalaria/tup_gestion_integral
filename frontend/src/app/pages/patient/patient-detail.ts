@@ -100,7 +100,7 @@ export class PatientDetail implements OnInit {
     if (!this.patient) {
       return;
     }
-    this.router.navigate(['/turnos/nuevo'], {
+    this.router.navigate(['/turnos/buscar'], {
       queryParams: { patientId: this.patient.id },
     });
   }

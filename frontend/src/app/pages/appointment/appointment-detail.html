@@ -1,50 +1,77 @@
-<section class="appointment-flow">
-  <app-ui-state
-    [loading]="isLoading"
-    [errorKey]="errorMessageKey"
-    loadingKey="APPOINTMENTS.LOADING"
-  >
-    <ng-container *ngIf="appointment">
-      <header>
-        <h2>{{ 'APPOINTMENTS.TITLE_DETAIL' | translate }}</h2>
-        <p>
-          {{ appointment.startsAt | date: 'dd/MM/yyyy HH:mm' : APPOINTMENT_TIMEZONE }}
-          –
-          {{ appointment.endsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE }}
-        </p>
-        <p>
-          <strong>{{ statusLabel(appointment.status) }}</strong>
-        </p>
-      </header>
-
-      <p *ngIf="appointment.reason">
-        <span>{{ 'APPOINTMENTS.FIELD_REASON' | translate }}:</span> {{ appointment.reason }}
-      </p>
-      <p *ngIf="appointment.notes">
-        <span>{{ 'APPOINTMENTS.FIELD_NOTES' | translate }}:</span> {{ appointment.notes }}
-      </p>
-
-      <div class="actions">
-        <a
-          *ngIf="canReschedule"
-          class="btn"
-          [routerLink]="['/turnos', appointment.id, 'reprogramar']"
-        >
-          {{ 'APPOINTMENTS.RESCHEDULE' | translate }}
-        </a>
-        <a class="btn" routerLink="/turnos">{{ 'APPOINTMENTS.BACK_LIST' | translate }}</a>
+<section class="appointment-detail-page">
+  <header class="page-brand">
+    <div class="brand-content">
+      <img src="/logo-proyect.png" alt="" class="brand-logo" width="88" height="88" />
+      <div class="brand-copy">
+        <h1>{{ 'APPOINTMENTS.TITLE_DETAIL' | translate }}</h1>
       </div>
+    </div>
+  </header>
 
-      <div *ngIf="allowedTransitions.length" class="actions">
-        <button
-          *ngFor="let status of allowedTransitions"
-          type="button"
-          [disabled]="isTransitioning"
-          (click)="transitionTo(status)"
-        >
-          {{ transitionLabel(status) }}
-        </button>
-      </div>
-    </ng-container>
-  </app-ui-state>
+  <div class="page-panel">
+    <app-ui-state
+      [loading]="isLoading"
+      [errorKey]="errorMessageKey"
+      loadingKey="APPOINTMENTS.LOADING"
+    >
+      <ng-container *ngIf="appointment">
+        <dl class="detail-list">
+          <div>
+            <dt>{{ 'APPOINTMENTS.FIELD_PATIENT' | translate }}</dt>
+            <dd>{{ patientLabel() }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'APPOINTMENTS.FIELD_PROFESSIONAL' | translate }}</dt>
+            <dd>{{ professionalLabel() }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'APPOINTMENTS.FIELD_DATE' | translate }}</dt>
+            <dd>
+              {{ appointment.startsAt | date: 'dd/MM/yyyy HH:mm' : APPOINTMENT_TIMEZONE }}
+              –
+              {{ appointment.endsAt | date: 'HH:mm' : APPOINTMENT_TIMEZONE }}
+              <span *ngIf="appointment.overbooking" class="overbooking-badge">{{
+                'APPOINTMENTS.OVERBOOKING_LABEL' | translate
+              }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'APPOINTMENTS.FILTER_STATUS' | translate }}</dt>
+            <dd>{{ statusLabel(appointment.status) }}</dd>
+          </div>
+          <div *ngIf="appointment.notes">
+            <dt>{{ 'APPOINTMENTS.FIELD_NOTES' | translate }}</dt>
+            <dd>{{ appointment.notes }}</dd>
+          </div>
+          <div *ngIf="appointment.reason">
+            <dt>{{ 'APPOINTMENTS.FIELD_REASON' | translate }}</dt>
+            <dd>{{ appointment.reason }}</dd>
+          </div>
+        </dl>
+
+        <div class="actions">
+          <a
+            *ngIf="canReschedule"
+            mat-flat-button
+            [routerLink]="['/turnos', appointment.id, 'reprogramar']"
+          >
+            {{ 'APPOINTMENTS.RESCHEDULE' | translate }}
+          </a>
+          <a mat-button routerLink="/turnos">{{ 'APPOINTMENTS.BACK_LIST' | translate }}</a>
+        </div>
+
+        <div *ngIf="allowedTransitions.length" class="actions transitions">
+          <button
+            *ngFor="let status of allowedTransitions"
+            mat-button
+            type="button"
+            [disabled]="isTransitioning"
+            (click)="transitionTo(status)"
+          >
+            {{ transitionLabel(status) }}
+          </button>
+        </div>
+      </ng-container>
+    </app-ui-state>
+  </div>
 </section>

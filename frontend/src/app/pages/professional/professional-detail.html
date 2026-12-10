@@ -76,6 +76,17 @@
         <dt>{{ 'PROFESSIONALS.APPOINTMENT_DURATION' | translate }}</dt>
         <dd>{{ professional.appointmentDurationMinutes }} min</dd>
       </div>
+      <div>
+        <dt>{{ 'PROFESSIONALS.ACCEPTS_OVERBOOKINGS' | translate }}</dt>
+        <dd>
+          {{
+            (professional.acceptsOverbookings
+              ? 'PROFESSIONALS.ACCEPTS_OVERBOOKINGS_YES'
+              : 'PROFESSIONALS.ACCEPTS_OVERBOOKINGS_NO'
+            ) | translate
+          }}
+        </dd>
+      </div>
     </dl>
 
     <h2 class="section-title">{{ 'INSTITUTION.OPENING_HOURS' | translate }}</h2>
