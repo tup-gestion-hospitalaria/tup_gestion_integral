@@ -1,0 +1,332 @@
+<section class="wizard-page">
+  <header class="wizard-brand">
+    <div class="brand-content">
+      <img src="/logo-proyect.png" alt="" class="brand-logo" width="88" height="88" />
+      <div class="brand-copy">
+        <h1>{{ 'PROFESSIONALS.WIZARD_BRAND_TITLE' | translate }}</h1>
+        <p>{{ 'PROFESSIONALS.WIZARD_BRAND_HINT' | translate }}</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="wizard-panel">
+    <header class="wizard-header">
+      <div class="wizard-top">
+        <a routerLink="/profesionales">{{ 'PROFESSIONALS.BACK_TO_LIST' | translate }}</a>
+        <h2>
+          {{ (mode === 'create' ? 'PROFESSIONALS.NEW' : 'PROFESSIONALS.EDIT') | translate }}
+        </h2>
+      </div>
+
+      <p class="wizard-progress-label">
+        {{
+          'PROFESSIONALS.WIZARD_PROGRESS' | translate: { current: currentStep, total: totalSteps }
+        }}
+      </p>
+      <mat-progress-bar mode="determinate" [value]="progressValue()" />
+      <h3 class="wizard-step-title">{{ stepTitleKey() | translate }}</h3>
+      <p *ngIf="currentStep < totalSteps" class="wizard-required-hint">
+        {{ 'PROFESSIONALS.WIZARD_REQUIRED_HINT' | translate }}
+      </p>
+    </header>
+
+    <app-ui-state
+      [loading]="isLoading"
+      [errorKey]="loadErrorKey"
+      [empty]="false"
+      [loadingKey]="'COMMON.LOADING'"
+    >
+      <form [formGroup]="form" class="wizard-form" (ngSubmit)="save()" novalidate>
+        <ng-template #wizardFieldError let-fieldName>
+          <mat-error *ngIf="fieldError(fieldName) as err">
+            <span
+              class="wizard-field-error"
+              [class.wizard-field-error--hint]="err.hintKey"
+              [matTooltip]="err.hintKey ? (err.hintKey | translate) : ''"
+              [matTooltipDisabled]="!err.hintKey"
+              matTooltipClass="wizard-field-tooltip"
+              matTooltipPosition="above"
+              [attr.aria-describedby]="err.hintKey ? fieldName + '-format-hint' : null"
+            >
+              {{ err.messageKey | translate }}
+            </span>
+            <span *ngIf="err.hintKey" class="cdk-visually-hidden" [id]="fieldName + '-format-hint'">
+              {{ err.hintKey | translate }}
+            </span>
+          </mat-error>
+        </ng-template>
+
+        <ng-container [ngSwitch]="currentStep">
+          <div *ngSwitchCase="1" class="wizard-step">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'PROFESSIONALS.DOCUMENT_TYPE' | translate }} *</mat-label>
+              <mat-select formControlName="documentType">
+                <mat-option *ngFor="let type of documentTypes" [value]="type">
+                  {{ 'PROFESSIONALS.DOCUMENT_TYPE_' + type | translate }}
+                </mat-option>
+              </mat-select>
+              <ng-container
+                *ngTemplateOutlet="wizardFieldError; context: { $implicit: 'documentType' }"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'PROFESSIONALS.DOCUMENT_NUMBER' | translate }} *</mat-label>
+              <input matInput formControlName="documentNumber" inputmode="numeric" />
+              <ng-container
+                *ngTemplateOutlet="wizardFieldError; context: { $implicit: 'documentNumber' }"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>{{ 'PROFESSIONALS.CUIL' | translate }} *</mat-label>
+              <input
+                matInput
+                formControlName="cuil"
+                inputmode="numeric"
+                autocomplete="off"
+                maxlength="11"
+              />
+              <mat-hint>{{ 'PROFESSIONALS.CUIL_FIELD_HINT' | translate }}</mat-hint>
+              <ng-container *ngTemplateOutlet="wizardFieldError; context: { $implicit: 'cuil' }" />
+            </mat-form-field>
+
+            <div class="identity-actions">
+              <button
+                mat-stroked-button
+                type="button"
+                class="verify-button"
+                (click)="verifyIdentity()"
+                [disabled]="identityChecking"
+              >
+                {{ 'PROFESSIONALS.VERIFY_IDENTITY' | translate }}
+              </button>
+            </div>
+
+            <p *ngIf="identityErrorKey" class="wizard-alert" role="alert">
+              {{ identityErrorKey | translate }}
+            </p>
+
+            <p *ngIf="identityVerified" class="wizard-success" role="status">
+              {{ 'PROFESSIONALS.IDENTITY_OK' | translate }}
+            </p>
+
+            <p *ngIf="identityDuplicate" class="wizard-alert" role="alert">
+              {{ 'PROFESSIONALS.DUPLICATE_IN_ROSTER' | translate }}
+              <a [routerLink]="['/profesionales', identityDuplicate.id]">
+                {{ identityDuplicate.lastName }}, {{ identityDuplicate.firstName }}
+              </a>
+            </p>
+          </div>
+
+          <div *ngSwitchCase="2" class="wizard-step">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'PROFESSIONALS.FIRST_NAME' | translate }} *</mat-label>
+              <input matInput formControlName="firstName" />
+              <ng-container
+                *ngTemplateOutlet="wizardFieldError; context: { $implicit: 'firstName' }"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'PROFESSIONALS.LAST_NAME' | translate }} *</mat-label>
+              <input matInput formControlName="lastName" />
+              <ng-container
+                *ngTemplateOutlet="wizardFieldError; context: { $implicit: 'lastName' }"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'PROFESSIONALS.BIRTH_DATE' | translate }} *</mat-label>
+              <input
+                matInput
+                formControlName="birthDate"
+                placeholder="DD-MM-AAAA o DDMMAAAA"
+                autocomplete="bday"
+                (blur)="onBirthDateInputBlur()"
+              />
+              <input
+                class="birth-date-picker-input"
+                matInput
+                [matDatepicker]="birthDatePicker"
+                [formControl]="birthDatePickerControl"
+                [max]="maxBirthDate"
+                tabindex="-1"
+                aria-hidden="true"
+              />
+              <mat-datepicker-toggle matIconSuffix [for]="birthDatePicker" />
+              <mat-datepicker
+                #birthDatePicker
+                startView="multi-year"
+                [startAt]="birthDatePickerStartAt()"
+              />
+              <ng-container
+                *ngTemplateOutlet="wizardFieldError; context: { $implicit: 'birthDate' }"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'PROFESSIONALS.SEX' | translate }} *</mat-label>
+              <mat-select formControlName="sex">
+                <mat-option *ngFor="let option of sexOptions" [value]="option">
+                  {{ 'PROFESSIONALS.SEX_' + option | translate }}
+                </mat-option>
+              </mat-select>
+              <ng-container *ngTemplateOutlet="wizardFieldError; context: { $implicit: 'sex' }" />
+            </mat-form-field>
+          </div>
+
+          <div *ngSwitchCase="3" class="wizard-step">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'PROFESSIONALS.LANDLINE' | translate }}</mat-label>
+              <input matInput formControlName="landline" inputmode="tel" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'PROFESSIONALS.PHONE' | translate }}</mat-label>
+              <input matInput formControlName="phone" inputmode="tel" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>{{ 'PROFESSIONALS.EMAIL' | translate }} *</mat-label>
+              <input matInput type="email" formControlName="email" />
+              <ng-container *ngTemplateOutlet="wizardFieldError; context: { $implicit: 'email' }" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>{{ 'PROFESSIONALS.LINKED_USER' | translate }}</mat-label>
+              <mat-select formControlName="userId">
+                <mat-option [value]="null">{{
+                  'PROFESSIONALS.NO_LINKED_USER' | translate
+                }}</mat-option>
+                <mat-option *ngFor="let user of linkableUsers" [value]="user.uid">
+                  {{ user.displayName || user.email }} ({{ user.uid }})
+                </mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          <div *ngSwitchCase="4" class="wizard-step">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'PROFESSIONALS.LICENSE' | translate }} *</mat-label>
+              <input matInput formControlName="licenseNumber" />
+              <ng-container
+                *ngTemplateOutlet="wizardFieldError; context: { $implicit: 'licenseNumber' }"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'PROFESSIONALS.LICENSE_JURISDICTION' | translate }} *</mat-label>
+              <mat-select formControlName="licenseJurisdiction">
+                <mat-option *ngFor="let jurisdiction of jurisdictions" [value]="jurisdiction">
+                  {{ jurisdiction }}
+                </mat-option>
+              </mat-select>
+              <ng-container
+                *ngTemplateOutlet="wizardFieldError; context: { $implicit: 'licenseJurisdiction' }"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'PROFESSIONALS.PROFESSION' | translate }} *</mat-label>
+              <mat-select formControlName="profession">
+                <mat-option *ngFor="let profession of professions" [value]="profession">
+                  {{ professionLabel(profession) }}
+                </mat-option>
+              </mat-select>
+              <ng-container
+                *ngTemplateOutlet="wizardFieldError; context: { $implicit: 'profession' }"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>{{ 'PROFESSIONALS.SPECIALTIES' | translate }}</mat-label>
+              <mat-select formControlName="specialtyIds" multiple>
+                <mat-option *ngFor="let specialty of specialties" [value]="specialty.id">
+                  {{ specialty.name }}
+                </mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          <div *ngSwitchCase="5" class="wizard-step wizard-summary">
+            <dl class="summary-list">
+              <div>
+                <dt>{{ 'PROFESSIONALS.DOCUMENT' | translate }}</dt>
+                <dd>
+                  {{ form.value.documentType }} {{ form.value.documentNumber }} /
+                  {{ form.value.cuil }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ 'PROFESSIONALS.FULL_NAME' | translate }}</dt>
+                <dd>{{ form.value.lastName }}, {{ form.value.firstName }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'PROFESSIONALS.BIRTH_DATE' | translate }}</dt>
+                <dd>{{ form.value.birthDate }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'PROFESSIONALS.SEX' | translate }}</dt>
+                <dd>{{ 'PROFESSIONALS.SEX_' + form.value.sex | translate }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'PROFESSIONALS.EMAIL' | translate }}</dt>
+                <dd>{{ form.value.email }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'PROFESSIONALS.PHONE' | translate }}</dt>
+                <dd>{{ form.value.phone || '—' }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'PROFESSIONALS.LICENSE' | translate }}</dt>
+                <dd>{{ form.value.licenseNumber }} ({{ form.value.licenseJurisdiction }})</dd>
+              </div>
+              <div>
+                <dt>{{ 'PROFESSIONALS.PROFESSION' | translate }}</dt>
+                <dd>{{ professionLabel(form.value.profession) }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'PROFESSIONALS.SPECIALTIES' | translate }}</dt>
+                <dd>{{ specialtyNames(form.value.specialtyIds ?? []) }}</dd>
+              </div>
+            </dl>
+
+            <h4>{{ 'PROFESSIONALS.AVAILABILITY' | translate }}</h4>
+            <app-schedule-editor
+              [slots]="availability"
+              [referenceSlots]="institution?.openingHours ?? []"
+            />
+            <p class="schedule-validation" *ngIf="availabilityErrorKey">
+              {{ availabilityErrorKey | translate }}
+            </p>
+          </div>
+        </ng-container>
+
+        <footer class="wizard-actions">
+          <button mat-button type="button" (click)="previousStep()" [disabled]="currentStep === 1">
+            {{ 'PROFESSIONALS.WIZARD_BACK' | translate }}
+          </button>
+
+          <button
+            mat-flat-button
+            type="button"
+            *ngIf="currentStep < totalSteps"
+            (click)="nextStep()"
+          >
+            {{ 'PROFESSIONALS.WIZARD_NEXT' | translate }}
+          </button>
+
+          <button
+            mat-flat-button
+            type="submit"
+            *ngIf="currentStep === totalSteps"
+            [disabled]="isSaving || !!availabilityErrorKey"
+          >
+            {{ 'PROFESSIONALS.SAVE' | translate }}
+          </button>
+        </footer>
+      </form>
+    </app-ui-state>
+  </div>
+</section>

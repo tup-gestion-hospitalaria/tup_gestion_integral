@@ -1,0 +1,88 @@
+<section class="professionals-page">
+  <header class="page-brand">
+    <div class="brand-content">
+      <img src="/logo-proyect.png" alt="" class="brand-logo" width="88" height="88" />
+      <div class="brand-copy">
+        <h1>{{ 'PROFESSIONALS.TITLE' | translate }}</h1>
+        <p>{{ 'PROFESSIONALS.LIST_BRAND_HINT' | translate }}</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="page-panel toolbar-panel">
+    <div class="list-header">
+      <button *ngIf="isAdmin" mat-flat-button type="button" (click)="createProfessional()">
+        {{ 'PROFESSIONALS.NEW' | translate }}
+      </button>
+    </div>
+
+    <div class="filters-bar" *ngIf="!isLoading && !errorMessage">
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-label>{{ 'PROFESSIONALS.SEARCH' | translate }}</mat-label>
+        <input
+          matInput
+          [(ngModel)]="filterText"
+          (input)="onSearchInput()"
+          [placeholder]="'PROFESSIONALS.SEARCH_PLACEHOLDER' | translate"
+        />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'PROFESSIONALS.FILTER_SPECIALTY' | translate }}</mat-label>
+        <mat-select [(ngModel)]="specialtyFilter" (selectionChange)="onFiltersChange()">
+          <mat-option value="">{{ 'PROFESSIONALS.ALL_SPECIALTIES' | translate }}</mat-option>
+          <mat-option *ngFor="let specialty of specialties" [value]="specialty.id">
+            {{ specialty.name }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'PROFESSIONALS.STATUS' | translate }}</mat-label>
+        <mat-select [(ngModel)]="activeFilter" (selectionChange)="onFiltersChange()">
+          <mat-option value="all">{{ 'PROFESSIONALS.STATUS_ALL' | translate }}</mat-option>
+          <mat-option value="active">{{ 'PROFESSIONALS.STATUS_ACTIVE' | translate }}</mat-option>
+          <mat-option value="inactive">{{
+            'PROFESSIONALS.STATUS_INACTIVE' | translate
+          }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </div>
+
+  <div class="page-panel list-panel">
+    <app-ui-state
+      [loading]="isLoading"
+      [errorKey]="errorMessage"
+      [empty]="!isLoading && !errorMessage && professionals.length === 0"
+      [emptyKey]="'PROFESSIONALS.NO_RESULTS'"
+    >
+      <div class="professionals-list">
+        <mat-card
+          class="professional-card"
+          *ngFor="let professional of professionals"
+          (click)="openProfessional(professional)"
+        >
+          <mat-card-content>
+            <app-professional-identity-block
+              [professional]="professional"
+              [primarySpecialty]="primarySpecialty(professional)"
+            />
+          </mat-card-content>
+        </mat-card>
+      </div>
+
+      <div class="pagination-bar" *ngIf="totalPages > 0">
+        <button mat-button type="button" (click)="goToPreviousPage()" [disabled]="page <= 1">
+          {{ 'PROFESSIONALS.PREVIOUS_PAGE' | translate }}
+        </button>
+        <span>
+          {{ 'PROFESSIONALS.PAGE_SUMMARY' | translate: { page, totalPages, total } }}
+        </span>
+        <button mat-button type="button" (click)="goToNextPage()" [disabled]="page >= totalPages">
+          {{ 'PROFESSIONALS.NEXT_PAGE' | translate }}
+        </button>
+      </div>
+    </app-ui-state>
+  </div>
+</section>

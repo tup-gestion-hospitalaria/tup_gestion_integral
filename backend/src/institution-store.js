@@ -3,9 +3,19 @@ export class InstitutionStore {
     this.institutions = structuredClone(initialInstitutions);
   }
 
+  async listAll() {
+    return structuredClone(this.institutions);
+  }
+
   async findById(id) {
     const institution = this.institutions.find((item) => item.id === id);
     return institution ? structuredClone(institution) : null;
+  }
+
+  async insert(id, data) {
+    const institution = { id, ...data };
+    this.institutions.push(institution);
+    return structuredClone(institution);
   }
 
   async save(id, data) {

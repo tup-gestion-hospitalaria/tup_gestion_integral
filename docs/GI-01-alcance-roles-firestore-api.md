@@ -12,7 +12,7 @@
 | Tema | Decisión |
 | --- | --- |
 | Funciones principales | Gestión de pacientes y derivaciones |
-| Organización | Una única institución y una única sede |
+| Organización | Instituciones con datos aislados para profesionales; pacientes y derivaciones sin tenant en el MVP actual |
 | Autenticación | Firebase Authentication |
 | Persistencia | Cloud Firestore |
 | Roles | `user` y `admin` |
@@ -77,6 +77,14 @@ Administra pacientes, usuarios y todas las derivaciones. También puede consulta
 | Consultar centros externos | No | Sí | Sí |
 | Consultar auditoría | No | No | Sí |
 | Escribir o eliminar auditoría directamente | No | No | No |
+| Consultar institución propia (`GET /institutions/me`) | No | Sí* | Sí* |
+| Actualizar nombre u horario institucional | No | No | Sí* |
+| Listar especialidades de la institución | No | Sí* | Sí* |
+| Crear, editar o desactivar especialidades | No | No | Sí* |
+| Listar o consultar profesionales de la institución | No | Sí* | Sí* |
+| Crear, editar, desactivar profesionales o su disponibilidad | No | No | Sí* |
+
+\* Requiere cuenta aprobada con `institutionId` (asignado por la instalación o por un admin). Sin institución, las rutas responden `403` (`NO_INSTITUTION`). Los recursos de otra institución responden `404`.
 
 El backend valida el ID token y el custom claim `role` en cada solicitud protegida. La interfaz puede ocultar acciones, pero nunca sustituye la autorización del servidor.
 
@@ -101,12 +109,56 @@ El backend valida el ID token y el custom claim `role` en cada solicitud protegi
 | `photoUrl` | string o null | Sí | Foto opcional |
 | `role` | `user` \| `admin` | Sí | Copia consultable del custom claim |
 | `active` | boolean | Sí | Habilitación dentro del sistema |
+| `institutionId` | string o null | Sí | Institución a la que pertenece el usuario |
 | `createdAt` | Timestamp | Sí | Fecha de alta |
 | `createdBy` | string | Sí | UID creador; puede ser el propio UID en registro |
 | `updatedAt` | Timestamp | Sí | Última modificación |
 | `updatedBy` | string | Sí | UID de última modificación |
 
 El custom claim es la fuente de autorización. El campo `role` del documento facilita consultas y debe actualizarse en la misma operación administrativa.
+
+### `institutions/{institutionId}`
+
+| Campo | Tipo | Obligatorio | Descripción |
+| --- | --- | :---: | --- |
+| `name` | string | Sí | Nombre de la institución |
+| `active` | boolean | Sí | Estado lógico |
+| `openingHours` | array | Sí | Franjas semanales (`dayOfWeek`, `startTime`, `endTime`) |
+| `createdAt` | Timestamp | Sí | Alta |
+| `createdBy` | string | Sí | UID creador |
+| `updatedAt` | Timestamp | Sí | Última modificación |
+| `updatedBy` | string | Sí | UID de última modificación |
+
+### `specialties/{specialtyId}`
+
+| Campo | Tipo | Obligatorio | Descripción |
+| --- | --- | :---: | --- |
+| `institutionId` | string | Sí | Institución propietaria |
+| `name` | string | Sí | Nombre único dentro de la institución |
+| `active` | boolean | Sí | Estado lógico |
+| `createdAt` | Timestamp | Sí | Alta |
+| `createdBy` | string | Sí | UID creador |
+| `updatedAt` | Timestamp | Sí | Última modificación |
+| `updatedBy` | string | Sí | UID de última modificación |
+
+### `professionals/{professionalId}`
+
+| Campo | Tipo | Obligatorio | Descripción |
+| --- | --- | :---: | --- |
+| `institutionId` | string | Sí | Institución propietaria |
+| `firstName` | string | Sí | Nombre |
+| `lastName` | string | Sí | Apellido |
+| `licenseNumber` | string | Sí | Matrícula única dentro de la institución |
+| `email` | string | Sí | Correo de contacto |
+| `phone` | string | No | Teléfono |
+| `specialtyIds` | array | Sí | Especialidades activas de la institución |
+| `userId` | string o null | Sí | Usuario vinculado opcional |
+| `availability` | array | Sí | Franjas dentro del horario institucional |
+| `active` | boolean | Sí | Estado lógico |
+| `createdAt` | Timestamp | Sí | Alta |
+| `createdBy` | string | Sí | UID creador |
+| `updatedAt` | Timestamp | Sí | Última modificación |
+| `updatedBy` | string | Sí | UID de última modificación |
 
 ### `patients/{patientId}`
 
@@ -248,12 +300,23 @@ users/{uid} 1 --- N auditLogs/{auditLogId} mediante actorId
 | POST | `/api/v1/referrals/:id/transitions` | Según transición | Cambiar estado |
 | GET | `/api/v1/healthsites` | `user`, `admin` | Consultar destinos externos |
 | GET | `/api/v1/audit-logs` | `admin` | Consultar auditoría |
+| GET | `/api/v1/institutions/me` | Aprobado con institución | Institución del usuario |
+| PATCH | `/api/v1/institutions/me` | `admin` con institución | Actualizar nombre y `openingHours` |
+| GET | `/api/v1/specialties` | Aprobado con institución | Listar especialidades |
+| POST | `/api/v1/specialties` | `admin` con institución | Crear especialidad |
+| GET/PUT/PATCH/DELETE | `/api/v1/specialties/:id` | Lectura: aprobado; escritura: `admin` | CRUD / desactivación lógica |
+| GET | `/api/v1/professionals` | Aprobado con institución | Listar profesionales (paginado) |
+| POST | `/api/v1/professionals` | `admin` con institución | Crear profesional |
+| GET/PUT/PATCH/DELETE | `/api/v1/professionals/:id` | Lectura: aprobado; escritura: `admin` | CRUD / desactivación lógica |
+| PUT | `/api/v1/professionals/:id/availability` | `admin` con institución | Reemplazar franjas del profesional |
 
 Filtros admitidos en el MVP:
 
 - `GET /patients?active=true`.
 - `GET /referrals?status=submitted&patientId=<id>`.
 - `GET /audit-logs?resourceType=patient&resourceId=<id>`.
+- `GET /specialties?active=true|false`.
+- `GET /professionals?q=&specialtyId=&active=&page=&limit=&sort=&order=`.
 
 ### Ejemplo: crear un paciente
 

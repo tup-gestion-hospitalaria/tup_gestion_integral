@@ -94,15 +94,39 @@
               [class.changed]="isChanged('birthDate')"
             >
               <label for="birthDate">{{ 'PATIENT.FIELD_BIRTH_DATE' | translate }}</label>
-              <input
-                class="inp"
-                id="birthDate"
-                type="text"
-                formControlName="birthDate"
-                placeholder="DD-MM-YYYY"
-                autocomplete="bday"
-                (blur)="onBlur('birthDate')"
-              />
+              <div class="birth-date-row">
+                <input
+                  class="inp"
+                  id="birthDate"
+                  type="text"
+                  formControlName="birthDate"
+                  placeholder="DD-MM-AAAA o DDMMAAAA"
+                  autocomplete="bday"
+                  (blur)="onBlur('birthDate')"
+                />
+                <input
+                  class="birth-date-picker-input"
+                  matInput
+                  [matDatepicker]="patientBirthDatePicker"
+                  [formControl]="birthDatePickerControl"
+                  [max]="maxBirthDate"
+                  tabindex="-1"
+                  aria-hidden="true"
+                />
+                <button
+                  type="button"
+                  class="birth-date-calendar-btn"
+                  [attr.aria-label]="'PATIENT.FIELD_BIRTH_DATE' | translate"
+                  (click)="patientBirthDatePicker.open()"
+                >
+                  <mat-icon aria-hidden="true">calendar_today</mat-icon>
+                </button>
+                <mat-datepicker
+                  #patientBirthDatePicker
+                  startView="multi-year"
+                  [startAt]="birthDatePickerStartAt()"
+                />
+              </div>
               <p class="err" *ngIf="fieldErrorKey('birthDate') as errKey">
                 {{ errKey | translate }}
               </p>

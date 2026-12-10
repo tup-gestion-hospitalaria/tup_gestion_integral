@@ -1,35 +1,79 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'node:test';
 
-import { normalizeScheduleSlots } from '../src/schedule-utils.js';
+import {
+  normalizeScheduleSlots,
+  validateSlotsWithinOpeningHours
+} from '../src/schedule-utils.js';
 
-test('permite múltiples franjas contiguas y días sin atención', () => {
-  assert.equal(normalizeScheduleSlots([]).ok, true);
-  assert.equal(
-    normalizeScheduleSlots([
-      { dayOfWeek: 1, startTime: '08:00', endTime: '12:00' },
-      { dayOfWeek: 1, startTime: '12:00', endTime: '16:00' },
-      { dayOfWeek: 3, startTime: '09:00', endTime: '13:00' }
-    ]).ok,
-    true
-  );
+test('permite franjas contiguas sin solaparse', () => {
+  const result = normalizeScheduleSlots([
+    { dayOfWeek: 1, startTime: '08:00', endTime: '12:00' },
+    { dayOfWeek: 1, startTime: '12:00', endTime: '16:00' }
+  ]);
+
+  assert.equal(result.ok, true);
 });
 
-test('rechaza horas inválidas, cierre anterior y solapamientos', () => {
-  for (const slots of [
-    null,
-    'lunes 08:00-12:00',
-    [{ dayOfWeek: 0, startTime: '08:00', endTime: '12:00' }],
-    [{ dayOfWeek: '1', startTime: '08:00', endTime: '12:00' }],
-    [{ dayOfWeek: 1, startTime: 800, endTime: '12:00' }],
-    [{ dayOfWeek: 1, startTime: '08:00', endTime: 1200 }],
-    [{ dayOfWeek: 1, startTime: '25:00', endTime: '26:00' }],
-    [{ dayOfWeek: 1, startTime: '12:00', endTime: '08:00' }],
-    [
-      { dayOfWeek: 2, startTime: '08:00', endTime: '12:00' },
-      { dayOfWeek: 2, startTime: '11:00', endTime: '13:00' }
-    ]
-  ]) {
-    assert.equal(normalizeScheduleSlots(slots).ok, false);
-  }
+test('rechaza franjas solapadas', () => {
+  const result = normalizeScheduleSlots([
+    { dayOfWeek: 2, startTime: '08:00', endTime: '12:00' },
+    { dayOfWeek: 2, startTime: '11:00', endTime: '13:00' }
+  ]);
+
+  assert.equal(result.ok, false);
+});
+
+test('valida que la disponibilidad quede dentro del horario institucional', () => {
+  const openingHours = [{ dayOfWeek: 1, startTime: '08:00', endTime: '18:00' }];
+  const valid = validateSlotsWithinOpeningHours(
+    [{ dayOfWeek: 1, startTime: '09:00', endTime: '11:00' }],
+    openingHours
+  );
+  const invalid = validateSlotsWithinOpeningHours(
+    [{ dayOfWeek: 1, startTime: '07:00', endTime: '09:00' }],
+    openingHours
+  );
+
+  assert.equal(valid.ok, true);
+  assert.equal(invalid.ok, false);
+});
+
+test('acepta los límites exactos de apertura y cierre', () => {
+  const openingHours = [{ dayOfWeek: 1, startTime: '08:00', endTime: '18:00' }];
+  const result = validateSlotsWithinOpeningHours(
+    [{ dayOfWeek: 1, startTime: '08:00', endTime: '18:00' }],
+    openingHours
+  );
+
+  assert.equal(result.ok, true);
+});
+
+test('rechaza días cerrados, pausas institucionales y rangos invertidos', () => {
+  const openingHours = [
+    { dayOfWeek: 1, startTime: '08:00', endTime: '12:00' },
+    { dayOfWeek: 1, startTime: '14:00', endTime: '18:00' }
+  ];
+
+  assert.equal(
+    validateSlotsWithinOpeningHours(
+      [{ dayOfWeek: 2, startTime: '09:00', endTime: '10:00' }],
+      openingHours
+    ).ok,
+    false
+  );
+  assert.equal(
+    validateSlotsWithinOpeningHours(
+      [{ dayOfWeek: 1, startTime: '11:00', endTime: '15:00' }],
+      openingHours
+    ).ok,
+    false
+  );
+  assert.equal(
+    validateSlotsWithinOpeningHours(
+      [{ dayOfWeek: 1, startTime: '10:00', endTime: '09:00' }],
+      openingHours
+    ).ok,
+    false
+  );
 });

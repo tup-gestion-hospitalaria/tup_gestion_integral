@@ -60,7 +60,16 @@
 
           <a
             mat-list-item
+            routerLink="/profesionales"
+            routerLinkActive="active"
+            [attr.aria-current]="isRouteActive('/profesionales') ? 'page' : null"
+          >
+            {{ 'NAV.PROFESSIONALS' | translate }}
+          </a>
+
+          <a
             *ngIf="isAdmin"
+            mat-list-item
             routerLink="/usuarios"
             routerLinkActive="active"
             [attr.aria-current]="isRouteActive('/usuarios') ? 'page' : null"
@@ -123,6 +132,14 @@
         [attr.aria-current]="isRouteActive('/centros-derivacion') ? 'page' : null"
       >
         {{ 'NAV.REFERRALS' | translate }}
+      </a>
+
+      <a
+        routerLink="/profesionales"
+        routerLinkActive="active"
+        [attr.aria-current]="isRouteActive('/profesionales') ? 'page' : null"
+      >
+        {{ 'NAV.PROFESSIONALS' | translate }}
       </a>
 
       <a

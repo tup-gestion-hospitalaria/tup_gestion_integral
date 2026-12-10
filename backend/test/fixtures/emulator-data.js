@@ -56,10 +56,10 @@ export function buildPatientBusinessFields(overrides = {}) {
 export const emulatorInstitutions = [
   {
     id: 'inst-hospital-italiano',
-    name: 'Hospital Italiano de La Plata',
     address: 'Calle 51 1725, La Plata',
     phone: '+54 221 453-5000',
     email: 'contacto@hospital-italiano.example',
+    name: 'Hospital Italiano de La Plata',
     active: true,
     openingHours: [
       { dayOfWeek: 1, startTime: '08:00', endTime: '18:00' },
@@ -75,12 +75,19 @@ export const emulatorInstitutions = [
   },
   {
     id: 'inst-san-martin',
-    name: 'Hospital San Martín',
     address: 'Avenida 1 1600, La Plata',
     phone: '+54 221 425-1717',
     email: 'contacto@hospital-san-martin.example',
+    name: 'Hospital San Martín',
     active: true,
-    openingHours: [],
+    openingHours: [
+      { dayOfWeek: 1, startTime: '07:00', endTime: '20:00' },
+      { dayOfWeek: 2, startTime: '07:00', endTime: '20:00' },
+      { dayOfWeek: 3, startTime: '07:00', endTime: '20:00' },
+      { dayOfWeek: 4, startTime: '07:00', endTime: '20:00' },
+      { dayOfWeek: 5, startTime: '07:00', endTime: '20:00' },
+      { dayOfWeek: 6, startTime: '08:00', endTime: '13:00' }
+    ],
     createdAt: '2024-01-01T00:00:00.000Z',
     updatedAt: '2024-01-01T00:00:00.000Z',
     createdBy: 'system',

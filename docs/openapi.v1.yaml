@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Gestión Integral Hospitalaria API
   version: 1.0.0
-  description: API REST versionada bajo /api/v1 para gestión de usuarios, pacientes, centros de derivación y derivaciones.
+  description: API REST versionada bajo /api/v1 para gestión de usuarios, instituciones, especialidades, profesionales, pacientes, centros de derivación y derivaciones.
 servers:
   - url: http://localhost:3000
     description: Desarrollo local
@@ -117,7 +117,6 @@ paths:
           description: Paciente no encontrado
     put:
       summary: Reemplazar paciente (admin o administrative)
-      description: Requiere la versión vigente. Una versión ausente o inválida produce 400; una versión válida pero obsoleta produce 409.
       security:
         - bearerAuth: []
       parameters:
@@ -126,22 +125,11 @@ paths:
           required: true
           schema:
             type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatientReplace'
       responses:
         '200':
           description: Paciente actualizado
-        '400':
-          description: Versión obligatoria ausente o inválida, o datos de paciente inválidos
-        '409':
-          description: Versión entera positiva válida pero obsoleta
     patch:
       summary: Actualizar parcialmente paciente (admin o administrative)
-      description: Requiere la versión vigente. Una versión ausente o inválida produce 400; una versión válida pero obsoleta produce 409.
       security:
         - bearerAuth: []
       parameters:
@@ -150,22 +138,11 @@ paths:
           required: true
           schema:
             type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatientPatch'
       responses:
         '200':
           description: Paciente actualizado
-        '400':
-          description: Versión obligatoria ausente o inválida, o datos de paciente inválidos
-        '409':
-          description: Versión entera positiva válida pero obsoleta
     delete:
       summary: Desactivar paciente (soft delete, admin o administrative)
-      description: Requiere la versión vigente como query. Una versión ausente o inválida produce 400; una versión válida pero obsoleta produce 409.
       security:
         - bearerAuth: []
       parameters:
@@ -174,18 +151,12 @@ paths:
           required: true
           schema:
             type: string
-        - $ref: '#/components/parameters/RequiredVersionQuery'
       responses:
-        '204':
+        '200':
           description: Paciente desactivado
-        '400':
-          description: Versión obligatoria ausente o inválida
-        '409':
-          description: Versión entera positiva válida pero obsoleta
   /api/v1/patients/{id}/restore:
     post:
       summary: Restaurar paciente desactivado (admin o administrative)
-      description: Requiere la versión vigente. Una versión ausente o inválida produce 400; una versión válida pero obsoleta produce 409.
       security:
         - bearerAuth: []
       parameters:
@@ -194,19 +165,9 @@ paths:
           required: true
           schema:
             type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VersionRequest'
       responses:
         '200':
           description: Paciente restaurado
-        '400':
-          description: Versión obligatoria ausente o inválida
-        '409':
-          description: Versión entera positiva válida pero obsoleta, o paciente ya activo
   /api/v1/healthsites:
     get:
       summary: Consultar centros de salud externos (proxy Healthsites)
@@ -296,14 +257,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Institution'
-        '401':
-          description: Token ausente o inválido
         '403':
-          description: Cuenta no aprobada o asociada a otra institución
+          description: Sin institución asignada (NO_INSTITUTION)
         '404':
-          description: Usuario sin institución o documento inexistente
+          description: Institución no encontrada
     patch:
-      summary: Actualizar datos y horarios institucionales (solo admin)
+      summary: Actualizar datos de contacto u horario de apertura de la institución (solo admin)
       security:
         - bearerAuth: []
       requestBody:
@@ -320,95 +279,349 @@ paths:
               schema:
                 $ref: '#/components/schemas/Institution'
         '400':
-          description: Datos u horarios inválidos
+          description: Datos institucionales u horarios inválidos
         '401':
           description: Token ausente o inválido
         '403':
-          description: Requiere administrador de la institución configurada
+          description: Cuenta no aprobada, deshabilitada o sin rol administrador
+        '409':
+          description: Horario incompatible con profesionales existentes
+  /api/v1/specialties:
+    get:
+      summary: Listar especialidades de la institución del usuario
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: active
+          in: query
+          schema:
+            type: string
+            enum: ['true', 'false']
+      responses:
+        '200':
+          description: Lista de especialidades
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Specialty'
+        '403':
+          description: Sin institución asignada
+    post:
+      summary: Crear especialidad (solo admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpecialtyWrite'
+      responses:
+        '201':
+          description: Especialidad creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Specialty'
+  /api/v1/specialties/{id}:
+    get:
+      summary: Obtener especialidad por id
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Especialidad encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Specialty'
         '404':
-          description: Usuario sin institución o documento inexistente
+          description: No encontrada en la institución
+    put:
+      summary: Reemplazar especialidad (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpecialtyWrite'
+      responses:
+        '200':
+          description: Especialidad actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Specialty'
+    patch:
+      summary: Modificar especialidad (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                active:
+                  type: boolean
+      responses:
+        '200':
+          description: Especialidad actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Specialty'
+    delete:
+      summary: Desactivar especialidad (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Especialidad desactivada
+  /api/v1/professionals:
+    get:
+      summary: Listar profesionales de la institución
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: specialtyId
+          in: query
+          schema:
+            type: string
+        - name: active
+          in: query
+          schema:
+            type: string
+            enum: ['true', 'false']
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [lastName, firstName, licenseNumber, email, createdAt]
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+      responses:
+        '200':
+          description: Lista paginada de profesionales
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalPage'
+        '403':
+          description: Sin institución asignada
+    post:
+      summary: Crear profesional (solo admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfessionalWrite'
+      responses:
+        '201':
+          description: Profesional creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professional'
+  /api/v1/professionals/check-identity:
+    get:
+      summary: Verificar documento o CUIL/CUIT duplicado (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: documentType
+          in: query
+          schema:
+            type: string
+            enum: [DNI, LC, LE, PAS]
+        - name: documentNumber
+          in: query
+          schema:
+            type: string
+            minLength: 7
+            maxLength: 11
+        - name: cuil
+          in: query
+          schema:
+            type: string
+            pattern: '^\d{11}$'
+        - name: excludeId
+          in: query
+          description: Profesional que se excluye de la búsqueda durante una edición.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resultado de la verificación de identidad
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfessionalIdentityCheckResult'
+        '400':
+          description: Documento o CUIL/CUIT inválido o ausente
+  /api/v1/professionals/{id}:
+    get:
+      summary: Obtener profesional por id
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Profesional encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professional'
+        '404':
+          description: No encontrado en la institución
+    put:
+      summary: Reemplazar profesional (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfessionalWrite'
+      responses:
+        '200':
+          description: Profesional actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professional'
+    patch:
+      summary: Modificar profesional (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Profesional actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professional'
+    delete:
+      summary: Desactivar profesional (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Profesional desactivado
+  /api/v1/professionals/{id}/availability:
+    put:
+      summary: Reemplazar disponibilidad horaria de un profesional (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfessionalAvailability'
+      responses:
+        '200':
+          description: Disponibilidad actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Professional'
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-  parameters:
-    RequiredVersionQuery:
-      name: version
-      in: query
-      required: true
-      description: Versión entera positiva vigente del paciente.
-      schema:
-        type: integer
-        minimum: 1
   schemas:
-    Version:
-      type: integer
-      minimum: 1
-      description: Versión de concurrencia optimista.
-    VersionRequest:
-      type: object
-      additionalProperties: false
-      required: [version]
-      properties:
-        version:
-          $ref: '#/components/schemas/Version'
-    PatientBusinessFields:
-      type: object
-      properties:
-        fullName:
-          type: string
-        lastName:
-          type: string
-        documentNumber:
-          type: string
-        birthDate:
-          type: string
-          pattern: '^\d{2}-\d{2}-\d{4}$'
-        email:
-          type: string
-          format: email
-        phone:
-          type: string
-        contactPreference:
-          type: string
-          enum: ['', call, whatsapp, email]
-        contactHours:
-          type: string
-        city:
-          type: string
-        country:
-          type: string
-        privateCare:
-          type: boolean
-        insuranceName:
-          type: string
-        affiliateNumber:
-          type: string
-        plan:
-          type: string
-        picture:
-          type: string
-        active:
-          type: boolean
-    PatientReplace:
-      allOf:
-        - $ref: '#/components/schemas/PatientBusinessFields'
-        - type: object
-          required: [fullName, lastName, documentNumber, birthDate, email, phone, contactPreference, contactHours, city, country, privateCare, insuranceName, affiliateNumber, plan, picture, active, version]
-          properties:
-            version:
-              $ref: '#/components/schemas/Version'
-    PatientPatch:
-      allOf:
-        - $ref: '#/components/schemas/PatientBusinessFields'
-        - type: object
-          minProperties: 2
-          required: [version]
-          properties:
-            version:
-              $ref: '#/components/schemas/Version'
     ScheduleSlot:
       type: object
       required: [dayOfWeek, startTime, endTime]
@@ -419,10 +632,10 @@ components:
           maximum: 7
         startTime:
           type: string
-          pattern: '^\d{2}:\d{2}$'
+          pattern: '^\\d{2}:\\d{2}$'
         endTime:
           type: string
-          pattern: '^\d{2}:\d{2}$'
+          pattern: '^\\d{2}:\\d{2}$'
     Institution:
       type: object
       required: [id, name, address, phone, email, active, openingHours]
@@ -435,12 +648,15 @@ components:
           maxLength: 120
         address:
           type: string
+          description: Vacío únicamente para documentos legados aún no completados.
           maxLength: 200
         phone:
           type: string
+          description: Vacío únicamente para documentos legados aún no completados.
           maxLength: 30
         email:
           type: string
+          description: Vacío únicamente para documentos legados aún no completados.
         active:
           type: boolean
         openingHours:
@@ -476,3 +692,231 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ScheduleSlot'
+    Specialty:
+      type: object
+      required: [id, institutionId, name, active]
+      properties:
+        id:
+          type: string
+        institutionId:
+          type: string
+        name:
+          type: string
+        active:
+          type: boolean
+    SpecialtyWrite:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    Professional:
+      type: object
+      required:
+        - id
+        - institutionId
+        - firstName
+        - lastName
+        - documentType
+        - documentNumber
+        - cuil
+        - birthDate
+        - sex
+        - licenseNumber
+        - licenseJurisdiction
+        - profession
+        - email
+        - phone
+        - landline
+        - specialtyIds
+        - availability
+        - active
+      properties:
+        id:
+          type: string
+        institutionId:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        documentType:
+          type: string
+          enum: [DNI, LC, LE, PAS]
+        documentNumber:
+          type: string
+          minLength: 7
+          maxLength: 11
+        cuil:
+          type: string
+          pattern: '^\d{11}$'
+        birthDate:
+          type: string
+          pattern: '^\d{2}-\d{2}-\d{4}$'
+        sex:
+          type: string
+          enum: [F, M, X]
+        licenseNumber:
+          type: string
+        licenseJurisdiction:
+          type: string
+        profession:
+          type: string
+          enum:
+            - medico
+            - enfermeria
+            - kinesiologia
+            - psicologia
+            - nutricion
+            - odontologia
+            - bioquimica
+            - farmacia
+            - obstetricia
+            - trabajo_social
+            - otro
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        landline:
+          type: string
+        specialtyIds:
+          type: array
+          items:
+            type: string
+        userId:
+          type: string
+          nullable: true
+        availability:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlot'
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+    ProfessionalWrite:
+      type: object
+      required:
+        - firstName
+        - lastName
+        - documentType
+        - documentNumber
+        - cuil
+        - birthDate
+        - sex
+        - licenseNumber
+        - licenseJurisdiction
+        - profession
+        - email
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        documentType:
+          type: string
+          enum: [DNI, LC, LE, PAS]
+        documentNumber:
+          type: string
+          minLength: 7
+          maxLength: 11
+        cuil:
+          type: string
+          pattern: '^\d{11}$'
+        birthDate:
+          type: string
+          pattern: '^\d{2}-\d{2}-\d{4}$'
+        sex:
+          type: string
+          enum: [F, M, X]
+        licenseNumber:
+          type: string
+        licenseJurisdiction:
+          type: string
+        profession:
+          type: string
+          enum:
+            - medico
+            - enfermeria
+            - kinesiologia
+            - psicologia
+            - nutricion
+            - odontologia
+            - bioquimica
+            - farmacia
+            - obstetricia
+            - trabajo_social
+            - otro
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        landline:
+          type: string
+        specialtyIds:
+          type: array
+          items:
+            type: string
+        userId:
+          type: string
+          nullable: true
+        availability:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlot'
+        active:
+          type: boolean
+    ProfessionalIdentityCheckResult:
+      type: object
+      required: [duplicate]
+      properties:
+        duplicate:
+          type: boolean
+        match:
+          type: object
+          required: [id, firstName, lastName, matchedBy]
+          properties:
+            id:
+              type: string
+            firstName:
+              type: string
+            lastName:
+              type: string
+            matchedBy:
+              type: string
+              enum: [document, cuil]
+    ProfessionalAvailability:
+      type: object
+      required: [availability]
+      properties:
+        availability:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlot'
+    ProfessionalPage:
+      type: object
+      required: [items, page, limit, total, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Professional'
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer

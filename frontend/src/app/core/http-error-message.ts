@@ -8,6 +8,7 @@ export type HttpErrorContext =
   | 'referralCreate'
   | 'referralTransition'
   | 'institution'
+  | 'professionals'
   | 'generic';
 
 export function httpErrorMessageKey(error: HttpErrorResponse, context: HttpErrorContext): string {
@@ -30,6 +31,12 @@ export function httpErrorMessageKey(error: HttpErrorResponse, context: HttpError
     case 400:
       return context === 'patient' ? 'PATIENT.SAVE_ERROR' : 'ERRORS.GENERIC';
     case 409:
+      if (context === 'institution') {
+        return 'INSTITUTION.OPENING_CONFLICT';
+      }
+      if (context === 'professionals') {
+        return 'PROFESSIONALS.CONFLICT';
+      }
       return 'PATIENT.VERSION_CONFLICT';
     default:
       break;
@@ -50,6 +57,8 @@ export function httpErrorMessageKey(error: HttpErrorResponse, context: HttpError
       return 'REFERRAL.LOAD_ERROR';
     case 'institution':
       return 'INSTITUTION.LOAD_ERROR';
+    case 'professionals':
+      return 'PROFESSIONALS.LOAD_ERROR';
     default:
       return 'ERRORS.GENERIC';
   }

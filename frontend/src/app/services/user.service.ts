@@ -36,4 +36,8 @@ export class UserService {
       role,
     });
   }
+
+  listUsers(): Observable<UserProfile[]> {
+    return this.http.get<UserProfile[]>(`${environment.backendApiUrl}/users`);
+  }
 }

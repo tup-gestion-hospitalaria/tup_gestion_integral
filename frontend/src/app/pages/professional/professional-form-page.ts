@@ -1,0 +1,476 @@
+import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import {
+  AbstractControl,
+  FormBuilder,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatNativeDateModule } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { forkJoin } from 'rxjs';
+
+import { wireBirthDatePickerControls } from '../../core/birth-date-picker.bridge';
+import { normalizeBirthDateInput, parseBirthDateToDate } from '../../core/birth-date.util';
+import {
+  birthDateValidator,
+  cuilValidator,
+  documentNumberValidator,
+  normalizeCuilDigits,
+  professionalFieldError,
+  ProfessionalFieldError,
+} from '../../core/professional-identity.validators';
+import { httpErrorMessageKey } from '../../core/http-error-message';
+import { Institution } from '../../models/institution';
+import {
+  DOCUMENT_TYPES,
+  LICENSE_JURISDICTIONS,
+  PROFESSIONAL_PROFESSIONS,
+  PROFESSIONAL_SEX_OPTIONS,
+  Professional,
+  ProfessionalIdentityMatch,
+  ProfessionalProfession,
+} from '../../models/professional';
+import { ScheduleSlot } from '../../models/schedule';
+import { Specialty } from '../../models/specialty';
+import { UserProfile } from '../../models/user';
+import { InstitutionService } from '../../services/institution.service';
+import { ProfessionalService } from '../../services/professional.service';
+import { SpecialtyService } from '../../services/specialty.service';
+import { UserService } from '../../services/user.service';
+import { AppToastService } from '../../shared/app-toast.service';
+import { ScheduleEditor } from '../../shared/schedule-editor';
+import { UiState } from '../../shared/ui-state';
+import { validateProfessionalSchedule } from './professional-schedule.validators';
+
+type FormMode = 'create' | 'edit';
+
+const TOTAL_STEPS = 5;
+
+const STEP_FIELDS: Record<number, string[]> = {
+  1: ['documentType', 'documentNumber', 'cuil'],
+  2: ['firstName', 'lastName', 'birthDate', 'sex'],
+  3: ['landline', 'phone', 'email', 'userId'],
+  4: ['licenseNumber', 'licenseJurisdiction', 'profession', 'specialtyIds'],
+  5: [],
+};
+
+@Component({
+  selector: 'app-professional-form-page',
+  standalone: true,
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    RouterLink,
+    MatFormFieldModule,
+    MatInputModule,
+    MatDatepickerModule,
+    MatNativeDateModule,
+    MatSelectModule,
+    MatButtonModule,
+    MatProgressBarModule,
+    MatTooltipModule,
+    TranslateModule,
+    ScheduleEditor,
+    UiState,
+  ],
+  templateUrl: './professional-form-page.html',
+  styleUrl: './professional-form-page.css',
+})
+export class ProfessionalFormPage implements OnInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly professionalService = inject(ProfessionalService);
+  private readonly specialtyService = inject(SpecialtyService);
+  private readonly institutionService = inject(InstitutionService);
+  private readonly userService = inject(UserService);
+  private readonly translate = inject(TranslateService);
+  private readonly toast = inject(AppToastService);
+
+  readonly totalSteps = TOTAL_STEPS;
+  readonly documentTypes = DOCUMENT_TYPES;
+  readonly sexOptions = PROFESSIONAL_SEX_OPTIONS;
+  readonly professions = PROFESSIONAL_PROFESSIONS;
+  readonly jurisdictions = LICENSE_JURISDICTIONS;
+
+  mode: FormMode = 'create';
+  professionalId = '';
+  currentStep = 1;
+  specialties: Specialty[] = [];
+  linkableUsers: UserProfile[] = [];
+  institution: Institution | null = null;
+  availability: ScheduleSlot[] = [];
+
+  identityVerified = false;
+  identityChecking = false;
+  identityDuplicate: ProfessionalIdentityMatch | null = null;
+  identityErrorKey = '';
+
+  form: FormGroup = this.buildForm();
+  isLoading = false;
+  isSaving = false;
+  loadErrorKey = '';
+  stepFieldsShowErrors = false;
+
+  readonly birthDatePickerControl = new FormControl<Date | null>(null);
+  readonly maxBirthDate = new Date();
+  onBirthDateInputBlur = (): void => undefined;
+
+  birthDatePickerStartAt(): Date {
+    const parsed = parseBirthDateToDate(String(this.form.get('birthDate')?.value ?? ''));
+    return parsed ?? new Date(1990, 0, 1);
+  }
+
+  ngOnInit(): void {
+    this.mode = this.route.snapshot.data['mode'] as FormMode;
+    if (this.mode === 'edit') {
+      this.professionalId = this.route.snapshot.paramMap.get('id') ?? '';
+    }
+
+    this.specialtyService.listSpecialties(true).subscribe({
+      next: (specialties) => {
+        this.specialties = specialties;
+      },
+    });
+
+    forkJoin({
+      me: this.userService.getMe(),
+      users: this.userService.listUsers(),
+      professionals: this.professionalService.getProfessionals({ page: 1, limit: 50 }),
+    }).subscribe({
+      next: ({ me, users, professionals }) => {
+        const institutionId = me.institutionId ?? null;
+        const linkedUserIds = new Set(
+          professionals.items
+            .filter((item) => item.id !== this.professionalId && item.userId)
+            .map((item) => item.userId as string),
+        );
+
+        this.linkableUsers = users.filter((user) => {
+          if (user.status !== 'approved' || !user.active) {
+            return false;
+          }
+
+          if (institutionId && user.institutionId && user.institutionId !== institutionId) {
+            return false;
+          }
+
+          if (linkedUserIds.has(user.uid)) {
+            return false;
+          }
+
+          return true;
+        });
+      },
+      error: () => {
+        this.linkableUsers = [];
+      },
+    });
+
+    this.institutionService.getMyInstitution().subscribe({
+      next: (institution) => {
+        this.institution = institution;
+      },
+    });
+
+    this.restrictToDigits(this.form.get('documentNumber'), 11);
+    this.restrictToDigits(this.form.get('cuil'), 11);
+
+    const birthDateControl = this.form.get('birthDate');
+    if (birthDateControl) {
+      ({ onBirthDateInputBlur: this.onBirthDateInputBlur } = wireBirthDatePickerControls(
+        birthDateControl,
+        this.birthDatePickerControl,
+        this.destroyRef,
+      ));
+    }
+
+    this.form.get('documentType')?.valueChanges.subscribe(() => this.resetIdentityCheck());
+    this.form.get('documentNumber')?.valueChanges.subscribe(() => this.resetIdentityCheck());
+    this.form.get('cuil')?.valueChanges.subscribe(() => this.resetIdentityCheck());
+
+    if (this.mode === 'edit') {
+      this.loadProfessional();
+    }
+  }
+
+  progressValue(): number {
+    return (this.currentStep / this.totalSteps) * 100;
+  }
+
+  stepTitleKey(): string {
+    return `PROFESSIONALS.WIZARD_STEP_${this.currentStep}_TITLE`;
+  }
+
+  professionLabel(profession: ProfessionalProfession): string {
+    return this.translate.instant(`PROFESSIONALS.PROFESSION_${profession.toUpperCase()}`);
+  }
+
+  specialtyNames(ids: string[]): string {
+    const labels = ids
+      .map((id) => this.specialties.find((item) => item.id === id)?.name)
+      .filter((name): name is string => Boolean(name));
+    return labels.length ? labels.join(', ') : '—';
+  }
+
+  private restrictToDigits(control: AbstractControl | null, maxLength: number): void {
+    if (!control) {
+      return;
+    }
+
+    control.valueChanges.subscribe((value) => {
+      const digits = String(value ?? '')
+        .replace(/\D/g, '')
+        .slice(0, maxLength);
+      if (digits !== String(value ?? '')) {
+        control.setValue(digits, { emitEvent: true });
+      }
+    });
+  }
+
+  private buildForm(): FormGroup {
+    return this.fb.group({
+      documentType: ['DNI', Validators.required],
+      documentNumber: ['', [Validators.required, documentNumberValidator()]],
+      cuil: ['', [Validators.required, cuilValidator()]],
+      firstName: ['', [Validators.required, Validators.minLength(2)]],
+      lastName: ['', [Validators.required, Validators.minLength(2)]],
+      birthDate: ['', [Validators.required, birthDateValidator()]],
+      sex: ['', Validators.required],
+      landline: [''],
+      phone: [''],
+      email: ['', [Validators.required, Validators.email]],
+      userId: [null as string | null],
+      licenseNumber: ['', [Validators.required, Validators.minLength(2)]],
+      licenseJurisdiction: ['', Validators.required],
+      profession: ['', Validators.required],
+      specialtyIds: [[] as string[]],
+      active: [true],
+    });
+  }
+
+  private loadProfessional(): void {
+    this.isLoading = true;
+    this.professionalService.getProfessional(this.professionalId).subscribe({
+      next: (professional: Professional) => {
+        this.form.patchValue({
+          firstName: professional.firstName,
+          lastName: professional.lastName,
+          documentType: professional.documentType || 'DNI',
+          documentNumber: professional.documentNumber,
+          cuil: professional.cuil,
+          birthDate: professional.birthDate,
+          sex: professional.sex,
+          licenseNumber: professional.licenseNumber,
+          licenseJurisdiction: professional.licenseJurisdiction,
+          profession: professional.profession,
+          email: professional.email,
+          phone: professional.phone,
+          landline: professional.landline,
+          specialtyIds: professional.specialtyIds,
+          userId: professional.userId,
+          active: professional.active,
+        });
+        this.availability = professional.availability.map((slot) => ({ ...slot }));
+        this.identityVerified = true;
+        this.isLoading = false;
+      },
+      error: (error: HttpErrorResponse) => {
+        this.loadErrorKey = httpErrorMessageKey(error, 'professionals');
+        this.isLoading = false;
+      },
+    });
+  }
+
+  resetIdentityCheck(): void {
+    this.identityVerified = false;
+    this.identityDuplicate = null;
+    this.identityErrorKey = '';
+  }
+
+  verifyIdentity(): void {
+    this.touchStepFields(1);
+    if (!this.isStepValid(1)) {
+      this.stepFieldsShowErrors = true;
+      return;
+    }
+    this.stepFieldsShowErrors = false;
+
+    this.identityChecking = true;
+    this.identityErrorKey = '';
+    this.identityDuplicate = null;
+
+    const { documentType, documentNumber, cuil } = this.form.getRawValue();
+    this.professionalService
+      .checkIdentity({
+        documentType,
+        documentNumber: String(documentNumber).replace(/\D/g, ''),
+        cuil: normalizeCuilDigits(cuil),
+        excludeId: this.mode === 'edit' ? this.professionalId : undefined,
+      })
+      .subscribe({
+        next: (result) => {
+          this.identityChecking = false;
+          if (result.duplicate && result.match) {
+            this.identityDuplicate = result.match;
+            this.identityVerified = false;
+            return;
+          }
+          this.identityVerified = true;
+        },
+        error: (error: HttpErrorResponse) => {
+          this.identityChecking = false;
+          this.identityErrorKey = httpErrorMessageKey(error, 'professionals');
+        },
+      });
+  }
+
+  showFieldError(field: string): boolean {
+    const control = this.form.get(field);
+    if (!control) {
+      return false;
+    }
+    const onCurrentStep = (STEP_FIELDS[this.currentStep] ?? []).includes(field);
+    if (!onCurrentStep) {
+      return false;
+    }
+    return (control.touched || this.stepFieldsShowErrors) && control.invalid;
+  }
+
+  fieldError(field: string): ProfessionalFieldError | null {
+    if (!this.showFieldError(field)) {
+      return null;
+    }
+    const control = this.form.get(field);
+    return professionalFieldError(field, control?.errors ?? null);
+  }
+
+  private touchStepFields(step: number): void {
+    for (const field of STEP_FIELDS[step] ?? []) {
+      this.form.get(field)?.markAsTouched();
+    }
+  }
+
+  private isStepValid(step: number): boolean {
+    const fields = STEP_FIELDS[step] ?? [];
+    if (fields.length === 0) {
+      return true;
+    }
+    return fields.every((field) => this.form.get(field)?.valid);
+  }
+
+  nextStep(): void {
+    this.touchStepFields(this.currentStep);
+
+    if (this.currentStep === 1) {
+      if (!this.isStepValid(1)) {
+        this.stepFieldsShowErrors = true;
+        return;
+      }
+      if (!this.identityVerified) {
+        this.stepFieldsShowErrors = true;
+        this.identityErrorKey = 'PROFESSIONALS.WIZARD_VERIFY_REQUIRED';
+        return;
+      }
+    }
+
+    if (!this.isStepValid(this.currentStep)) {
+      this.stepFieldsShowErrors = true;
+      return;
+    }
+
+    this.stepFieldsShowErrors = false;
+    this.identityErrorKey = '';
+
+    if (this.currentStep < this.totalSteps) {
+      this.currentStep += 1;
+    }
+  }
+
+  previousStep(): void {
+    if (this.currentStep > 1) {
+      this.stepFieldsShowErrors = false;
+      this.currentStep -= 1;
+    }
+  }
+
+  get availabilityErrorKey(): string {
+    const error = validateProfessionalSchedule(
+      this.availability,
+      this.institution?.openingHours ?? [],
+    );
+    return error ? `PROFESSIONALS.SCHEDULE_${error.toUpperCase()}` : '';
+  }
+
+  save(): void {
+    if (this.isSaving) {
+      return;
+    }
+
+    for (let step = 1; step <= 4; step += 1) {
+      this.touchStepFields(step);
+    }
+
+    if (this.form.invalid || !this.identityVerified) {
+      this.form.markAllAsTouched();
+      this.stepFieldsShowErrors = true;
+      if (!this.identityVerified) {
+        this.currentStep = 1;
+        this.identityErrorKey = 'PROFESSIONALS.WIZARD_VERIFY_REQUIRED';
+      } else {
+        for (let step = 1; step <= 4; step += 1) {
+          if (!(STEP_FIELDS[step] ?? []).every((field) => this.form.get(field)?.valid)) {
+            this.currentStep = step;
+            break;
+          }
+        }
+      }
+      return;
+    }
+
+    if (this.availabilityErrorKey) {
+      this.currentStep = 5;
+      return;
+    }
+
+    this.isSaving = true;
+    const raw = this.form.getRawValue();
+    const payload = {
+      ...raw,
+      documentNumber: String(raw.documentNumber).replace(/\D/g, ''),
+      cuil: normalizeCuilDigits(raw.cuil),
+      birthDate: normalizeBirthDateInput(String(raw.birthDate ?? '')),
+      availability: this.availability,
+    };
+
+    const request$ =
+      this.mode === 'create'
+        ? this.professionalService.createProfessional(payload)
+        : this.professionalService.replaceProfessional(this.professionalId, payload);
+
+    request$.subscribe({
+      next: (professional) => {
+        this.isSaving = false;
+        this.toast.show(this.translate.instant('PROFESSIONALS.SAVE_SUCCESS'), 'ok');
+        this.router.navigate(['/profesionales', professional.id]);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.isSaving = false;
+        this.toast.show(this.translate.instant(httpErrorMessageKey(error, 'professionals')), 'err');
+      },
+    });
+  }
+}

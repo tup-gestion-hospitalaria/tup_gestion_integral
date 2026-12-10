@@ -18,6 +18,7 @@ const DAY_KEYS = [1, 2, 3, 4, 5, 6, 7] as const;
 })
 export class ScheduleEditor {
   @Input({ required: true }) slots!: ScheduleSlot[];
+  @Input() referenceSlots: ScheduleSlot[] = [];
   @Input() readonly = false;
   @Output() readonly slotsChange = new EventEmitter<ScheduleSlot[]>();
 
@@ -58,5 +59,30 @@ export class ScheduleEditor {
 
   notifyChange(): void {
     this.slotsChange.emit(this.slots.map((slot) => ({ ...slot })));
+  }
+
+  isOutsideReference(slot: ScheduleSlot): boolean {
+    if (!this.referenceSlots.length) {
+      return false;
+    }
+
+    const references = this.referenceSlots.filter((item) => item.dayOfWeek === slot.dayOfWeek);
+    if (!references.length) {
+      return true;
+    }
+
+    const toMinutes = (value: string) => {
+      const [hours, minutes] = value.split(':').map(Number);
+      return hours * 60 + minutes;
+    };
+
+    const start = toMinutes(slot.startTime);
+    const end = toMinutes(slot.endTime);
+
+    return !references.some((reference) => {
+      const refStart = toMinutes(reference.startTime);
+      const refEnd = toMinutes(reference.endTime);
+      return start >= refStart && end <= refEnd;
+    });
   }
 }

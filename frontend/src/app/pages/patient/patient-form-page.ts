@@ -2,11 +2,18 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatNativeDateModule } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
+import { wireBirthDatePickerControls } from '../../core/birth-date-picker.bridge';
+import { parseBirthDateToDate } from '../../core/birth-date.util';
 import {
   normalizePatientFormValue,
   patientAffiliateNumberValidator,
@@ -39,6 +46,11 @@ type FormMode = 'create' | 'edit';
     ReactiveFormsModule,
     RouterLink,
     MatProgressSpinnerModule,
+    MatDatepickerModule,
+    MatNativeDateModule,
+    MatButtonModule,
+    MatInputModule,
+    MatIconModule,
     TranslateModule,
     UiState,
   ],
@@ -67,12 +79,30 @@ export class PatientFormPage implements OnInit {
   isSaving = false;
   loadErrorKey = '';
 
+  readonly birthDatePickerControl = new FormControl<Date | null>(null);
+  readonly maxBirthDate = new Date();
+  private onBirthDateInputBlur = (): void => undefined;
+
+  birthDatePickerStartAt(): Date {
+    const parsed = parseBirthDateToDate(String(this.form.get('birthDate')?.value ?? ''));
+    return parsed ?? new Date(1990, 0, 1);
+  }
+
   ngOnInit(): void {
     this.mode = this.route.snapshot.data['mode'] as FormMode;
 
     this.form.controls['privateCare'].valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.syncInsuranceFields());
+
+    const birthDateControl = this.form.get('birthDate');
+    if (birthDateControl) {
+      ({ onBirthDateInputBlur: this.onBirthDateInputBlur } = wireBirthDatePickerControls(
+        birthDateControl,
+        this.birthDatePickerControl,
+        this.destroyRef,
+      ));
+    }
 
     if (this.mode === 'edit') {
       this.patientId = this.route.snapshot.paramMap.get('id') ?? '';
@@ -208,6 +238,9 @@ export class PatientFormPage implements OnInit {
   }
 
   onBlur(controlName: string): void {
+    if (controlName === 'birthDate') {
+      this.onBirthDateInputBlur();
+    }
     this.touchedFields.add(controlName);
     const control = this.form.get(controlName);
     control?.markAsTouched();

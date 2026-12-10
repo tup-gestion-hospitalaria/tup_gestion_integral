@@ -20,11 +20,12 @@ Copiar `.env.example` a `.env` y configurar, como mínimo, las credenciales de
 Firebase y `HEALTHSITES_API_KEY`. La credencial de Healthsites es exclusiva del
 backend y no debe incluirse en ningún archivo del frontend.
 
-Para habilitar GI-23, configurar `INSTITUTION_ID` con el ID simple del documento
-`institutions/{id}`. Si la variable está ausente, las funciones existentes de
-pacientes y derivaciones continúan operativas; únicamente no se realiza la asociación
-institucional automática. El documento debe crearse fuera de la aplicación y nunca se
-ejecutan migraciones automáticas.
+Cada despliegue corresponde a **una sola institución**. Definí `INSTITUTION_ID`
+con el id del documento en Firestore (`institutions/{id}`). Si la variable está
+ausente, pacientes y derivaciones siguen operativas; no se asocia institución
+automáticamente. El documento debe crearse fuera de la aplicación (sin migraciones
+automáticas). Al iniciar sesión, la API asocia esa institución a usuarios sin
+`institutionId` cuando el despliegue está configurado.
 
 El proxy consulta la API v3 documentada en [healthsites.io](https://healthsites.io/api/docs/).
 Por defecto usa `HEALTHSITES_SOURCE_URL=https://healthsites.io/api/v3/facilities/`.
@@ -87,8 +88,15 @@ npm run dev:windows
 | GET | `/health` | Liveness (alias de `/live`) |
 | GET | `/live` | Liveness del proceso |
 | GET | `/ready` | Readiness (Firestore; usa Render `healthCheckPath`) |
-| GET | `/api/v1/institutions/me` | Obtener institución de una cuenta aprobada |
-| PATCH | `/api/v1/institutions/me` | Actualizar contacto y horarios (`admin`) |
+| GET | `/api/v1/institutions/me` | Institución del usuario (aprobado con `institutionId`) |
+| PATCH | `/api/v1/institutions/me` | Actualizar contacto, nombre y horarios (`admin`) |
+| GET | `/api/v1/specialties` | Listar especialidades de la institución |
+| POST | `/api/v1/specialties` | Crear especialidad (`admin`) |
+| GET/PUT/PATCH/DELETE | `/api/v1/specialties/:id` | Consultar, reemplazar, modificar o desactivar (`admin` escribe) |
+| GET | `/api/v1/professionals` | Listar profesionales (`q`, `specialtyId`, `active`, `page`, `limit`) |
+| POST | `/api/v1/professionals` | Crear profesional (`admin`) |
+| GET/PUT/PATCH/DELETE | `/api/v1/professionals/:id` | Consultar, reemplazar, modificar o desactivar (`admin` escribe) |
+| PUT | `/api/v1/professionals/:id/availability` | Reemplazar disponibilidad horaria (`admin`) |
 
 Ejemplos completos para probar cada operación:
 
