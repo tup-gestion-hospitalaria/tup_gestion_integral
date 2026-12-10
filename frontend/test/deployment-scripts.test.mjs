@@ -151,6 +151,23 @@ test('los workflows pre-merge despliegan 19-deploy sólo en staging', async () =
   assert.match(hostingWorkflow, /\[skip hosting\]/);
   assert.match(hostingWorkflow, /github\.event_name != 'push'/);
   assert.match(renderWorkflow, /paths:\s+[\s\S]*- "backend\/\*\*"/);
+  assert.match(
+    renderWorkflow,
+    /VALIDATION_SHA: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.expected_commit_sha \|\| github\.sha \}\}/,
+  );
+  assert.match(renderWorkflow, /EXPECTED_COMMIT_SHA: \$\{\{ env\.VALIDATION_SHA \}\}/);
+  assert.match(
+    renderWorkflow,
+    /if: github\.event_name == 'workflow_dispatch' && inputs\.run_gi25_smoke && github\.ref_name == 'develop' && env\.DEPLOY_ENV == 'staging'/,
+  );
+  assert.match(
+    renderWorkflow,
+    /GI25_SMOKE_ADMIN_EMAIL: \$\{\{ secrets\.GI25_SMOKE_ADMIN_EMAIL \}\}/,
+  );
+  assert.match(
+    renderWorkflow,
+    /GI25_SMOKE_ADMIN_PASSWORD: \$\{\{ secrets\.GI25_SMOKE_ADMIN_PASSWORD \}\}/,
+  );
   assert.match(rollbackWorkflow, /environment: staging/);
   assert.match(rollbackWorkflow, /expected_commit_sha/);
   assert.match(rollbackWorkflow, /branches:\s+[\s\S]*- 19-deploy/);

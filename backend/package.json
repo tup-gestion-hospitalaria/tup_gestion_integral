@@ -26,6 +26,7 @@
     "build": "node scripts/check-syntax.mjs",
     "smoke": "node scripts/smoke-health.mjs",
     "smoke:deploy": "node scripts/smoke-deploy.mjs",
+    "smoke:appointments:staging": "node scripts/smoke-appointments-staging.mjs",
     "role:set": "node scripts/set-user-role.js"
   },
   "dependencies": {

@@ -138,7 +138,7 @@ export function validateHealthsitesPayload(body, minimumResults = 1) {
   }
 }
 
-async function signInWithPassword(options) {
+export async function signInWithPassword(options) {
   const { firebaseWebApiKey, email, password, fetchImplementation } = options;
   let response;
   try {
