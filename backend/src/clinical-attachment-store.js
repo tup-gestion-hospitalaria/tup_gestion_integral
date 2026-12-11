@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
 
 export const CLINICAL_ATTACHMENT_TYPES = new Map([
   ['application/pdf', { extension: 'pdf', signatures: [[0x25, 0x50, 0x44, 0x46]] }],
@@ -32,4 +33,54 @@ export class FirebaseClinicalAttachmentStore extends ClinicalAttachmentStore {
   async save(path, buffer, metadata) { await this.bucket.file(path).save(buffer, { resumable: false, metadata: { contentType: metadata.contentType, metadata } }); }
   async read(path) { const file = this.bucket.file(path); const [exists] = await file.exists(); if (!exists) return null; const [metadata] = await file.getMetadata(); const [buffer] = await file.download(); return { buffer, metadata: { ...metadata.metadata, contentType: metadata.contentType } }; }
   async delete(path) { await this.bucket.file(path).delete({ ignoreNotFound: true }); }
+}
+
+function storageError(operation) {
+  const error = new Error(`Supabase Storage no pudo ${operation} el adjunto clínico.`);
+  error.code = 'SUPABASE_STORAGE_ERROR';
+  return error;
+}
+
+function isNotFound(error) {
+  return Number(error?.statusCode ?? error?.status) === 404 || error?.error === 'not_found';
+}
+
+export class SupabaseClinicalAttachmentStore extends ClinicalAttachmentStore {
+  constructor({ url, secretKey, bucket, client }) {
+    super();
+    let parsedUrl;
+    try { parsedUrl = new URL(url); } catch { throw new Error('SUPABASE_URL no es una URL válida.'); }
+    if (parsedUrl.protocol !== 'https:') throw new Error('SUPABASE_URL debe usar HTTPS.');
+    if (!secretKey?.trim()) throw new Error('SUPABASE_SECRET_KEY es obligatoria en staging.');
+    if (!bucket?.trim()) throw new Error('SUPABASE_STORAGE_BUCKET es obligatorio en staging.');
+    this.bucket = bucket.trim();
+    this.client = client ?? createClient(parsedUrl.toString(), secretKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    });
+  }
+
+  objects() { return this.client.storage.from(this.bucket); }
+
+  async save(path, buffer, metadata) {
+    const { error } = await this.objects().upload(path, buffer, {
+      contentType: metadata.contentType,
+      cacheControl: '0',
+      upsert: false
+    });
+    if (error) throw storageError('guardar');
+  }
+
+  async read(path) {
+    const { data, error } = await this.objects().download(path);
+    if (error) {
+      if (isNotFound(error)) return null;
+      throw storageError('leer');
+    }
+    return { buffer: Buffer.from(await data.arrayBuffer()), metadata: { contentType: data.type } };
+  }
+
+  async delete(path) {
+    const { error } = await this.objects().remove([path]);
+    if (error && !isNotFound(error)) throw storageError('eliminar');
+  }
 }

@@ -38,6 +38,12 @@ El proxy de Healthsites cancela cada consulta al proveedor después de
 normalizada durante `HEALTHSITES_CACHE_TTL_MS` (5 minutos por defecto). También
 se puede ajustar la cantidad de páginas con `HEALTHSITES_PAGE_COUNT`.
 
+Los adjuntos clínicos usan Firebase Storage Emulator en desarrollo/CI y Supabase
+Storage privado cuando `APP_ENV=staging`. Staging requiere `SUPABASE_URL`,
+`SUPABASE_SECRET_KEY` y `SUPABASE_STORAGE_BUCKET` exclusivamente en el backend;
+si falta alguna, el servidor falla cerrado. La API no genera URLs públicas ni
+firmadas y mantiene la validación de tipo, firma y tamaño antes de subir archivos.
+
 Las rutas bajo `/api/v1` (y su alias `/api`) requieren un ID token de Firebase en el encabezado:
 
 ```http
@@ -202,7 +208,8 @@ Firebase no son necesarias para estos comandos locales.
 El archivo `render.yaml` de la raíz define el servicio (`npm ci`, Node 24,
 `healthCheckPath: /ready`). Tras conectar el Blueprint en Render, configurar en el
 dashboard las variables marcadas `sync: false` (`FIREBASE_*`, `HEALTHSITES_API_KEY`,
-`CORS_ALLOWED_ORIGINS`). Sin esas credenciales, `/ready` puede responder `503`.
+`CORS_ALLOWED_ORIGINS` y, sólo en staging, `SUPABASE_*`). Sin esas credenciales,
+`/ready` puede responder `503`.
 
 Cuando Render entregue la URL pública, alinear `backendApiUrl` en el environment
 del frontend con `<URL-DE-RENDER>/api`.

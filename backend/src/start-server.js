@@ -10,7 +10,7 @@ import { FirestoreSpecialtyStore } from './firestore-specialty-store.js';
 import { FirestoreProfessionalStore } from './firestore-professional-store.js';
 import { FirestoreAppointmentStore } from './firestore-appointment-store.js';
 import { FirestoreClinicalRecordStore } from './firestore-clinical-record-store.js';
-import { FirebaseClinicalAttachmentStore } from './clinical-attachment-store.js';
+import { createClinicalAttachmentStore } from './clinical-attachment-store-factory.js';
 
 export async function backfillDefaultSpecialties(institutionStore, specialtyService) {
   const institutions = await institutionStore.listAll();
@@ -30,7 +30,10 @@ export async function startServer(options = {}) {
   const professionalStore = options.professionalStore ?? new FirestoreProfessionalStore(db);
   const appointmentStore = options.appointmentStore ?? new FirestoreAppointmentStore(db);
   const clinicalRecordStore = options.clinicalRecordStore ?? new FirestoreClinicalRecordStore(db);
-  const clinicalAttachmentStore = options.clinicalAttachmentStore ?? new FirebaseClinicalAttachmentStore(bucket);
+  const clinicalAttachmentStore = options.clinicalAttachmentStore ?? createClinicalAttachmentStore({
+    environment: process.env,
+    firebaseBucket: bucket
+  });
   const specialtyService = options.specialtyService ?? new SpecialtyService(specialtyStore);
 
   if (options.runDefaultSpecialtyBackfill !== false) {

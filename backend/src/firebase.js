@@ -20,7 +20,7 @@ const usesEmulators = emulatorHosts.every(Boolean);
 
 if (emulatorHosts.some(Boolean) && !usesEmulators) {
   throw new Error(
-    'La configuración local requiere los emuladores de Firestore y Authentication.'
+    'La configuración local requiere los emuladores de Firestore, Authentication y Storage.'
   );
 }
 
@@ -72,4 +72,6 @@ function resolveStorageBucket() {
 
 export const db = getFirestore(firebaseApp);
 export const auth = getAuth(firebaseApp);
-export const bucket = getStorage(firebaseApp).bucket(resolveStorageBucket());
+export const bucket = process.env.APP_ENV === 'staging'
+  ? null
+  : getStorage(firebaseApp).bucket(resolveStorageBucket());
