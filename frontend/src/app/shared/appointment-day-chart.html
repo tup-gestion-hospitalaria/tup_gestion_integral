@@ -1,0 +1,76 @@
+<section class="appointment-day-chart" *ngIf="!loading">
+  <header class="chart-header">
+    <h3>{{ 'APPOINTMENTS.AVAILABILITY_CHART_TITLE' | translate }}</h3>
+    <p class="chart-hint">{{ 'APPOINTMENTS.AVAILABILITY_CHART_HINT' | translate }}</p>
+  </header>
+
+  <p *ngIf="!hasAvailability" class="empty-state">
+    {{ 'APPOINTMENTS.NO_AVAILABILITY' | translate }}
+  </p>
+
+  <ng-container *ngIf="hasAvailability">
+    <div
+      class="chart-track"
+      role="img"
+      [attr.aria-label]="'APPOINTMENTS.AVAILABILITY_CHART_ARIA' | translate"
+    >
+      <div class="chart-axis">
+        <span>{{ rangeStartLabel }}</span>
+        <span>{{ rangeEndLabel }}</span>
+      </div>
+
+      <div class="chart-lane">
+        <div
+          *ngFor="let window of schedule.availability"
+          class="segment segment--availability"
+          [ngStyle]="segmentStyle(window)"
+        ></div>
+        <div
+          *ngFor="let busy of schedule.busy"
+          class="segment segment--busy"
+          [ngStyle]="segmentStyle(busy)"
+        ></div>
+        <div
+          *ngIf="selectionStyle() as selection"
+          class="segment segment--selected"
+          [ngStyle]="selection"
+        ></div>
+      </div>
+
+      <ul class="chart-legend" aria-hidden="true">
+        <li>
+          <span class="swatch swatch--availability"></span
+          >{{ 'APPOINTMENTS.LEGEND_AVAILABLE' | translate }}
+        </li>
+        <li>
+          <span class="swatch swatch--busy"></span>{{ 'APPOINTMENTS.LEGEND_BUSY' | translate }}
+        </li>
+        <li>
+          <span class="swatch swatch--selected"></span
+          >{{ 'APPOINTMENTS.LEGEND_SELECTED' | translate }}
+        </li>
+      </ul>
+    </div>
+
+    <div class="bookable-slots">
+      <p class="bookable-title">{{ 'APPOINTMENTS.AVAILABLE_SLOTS' | translate }}</p>
+      <p *ngIf="schedule.bookableTimes.length === 0" class="empty-state">
+        {{ 'APPOINTMENTS.NO_FREE_SLOTS' | translate }}
+      </p>
+      <div *ngIf="schedule.bookableTimes.length > 0" class="bookable-grid" role="list">
+        <button
+          type="button"
+          role="listitem"
+          *ngFor="let time of schedule.bookableTimes"
+          class="bookable-chip"
+          [class.bookable-chip--active]="isSelected(time)"
+          (click)="selectStart(time)"
+        >
+          {{ time }}
+        </button>
+      </div>
+    </div>
+  </ng-container>
+</section>
+
+<p *ngIf="loading" class="chart-loading">{{ 'APPOINTMENTS.LOADING_AVAILABILITY' | translate }}</p>

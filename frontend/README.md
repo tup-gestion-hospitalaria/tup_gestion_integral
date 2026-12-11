@@ -44,3 +44,7 @@ El servidor de desarrollo inicia en `http://localhost:4201/`.
 ## Despliegue
 
 El artefacto generado en `frontend/dist/frontend/browser` se publica en Firebase Hosting según `firebase.json` en la raíz del repositorio. Ver [docs/DESPLIEGUE-Y-TROUBLESHOOTING.md](../docs/DESPLIEGUE-Y-TROUBLESHOOTING.md).
+
+## Notas de producto / deuda técnica
+
+- [Cambios sin guardar](docs/unsaved-changes.md) — Hoy solo en el formulario de profesional; guía para reutilizar el guard en otras fichas cuando se pida.

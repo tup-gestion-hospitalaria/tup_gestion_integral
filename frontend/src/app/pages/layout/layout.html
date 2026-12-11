@@ -69,6 +69,15 @@
 
           <a
             mat-list-item
+            routerLink="/turnos"
+            routerLinkActive="active"
+            [attr.aria-current]="isRouteActive('/turnos') ? 'page' : null"
+          >
+            {{ 'NAV.APPOINTMENTS' | translate }}
+          </a>
+
+          <a
+            mat-list-item
             routerLink="/profesionales"
             routerLinkActive="active"
             [attr.aria-current]="isRouteActive('/profesionales') ? 'page' : null"
@@ -149,6 +158,14 @@
         [attr.aria-current]="isRouteActive('/centros-derivacion') ? 'page' : null"
       >
         {{ 'NAV.REFERRALS' | translate }}
+      </a>
+
+      <a
+        routerLink="/turnos"
+        routerLinkActive="active"
+        [attr.aria-current]="isRouteActive('/turnos') ? 'page' : null"
+      >
+        {{ 'NAV.APPOINTMENTS' | translate }}
       </a>
 
       <a

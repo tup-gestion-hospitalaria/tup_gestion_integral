@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -11,6 +11,7 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -19,7 +20,10 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+
+import { HasUnsavedChanges } from '../../core/has-unsaved-changes';
+import { PROFESSIONAL_APPOINTMENT_DURATION_OPTIONS } from '../../core/professional-appointment-duration';
 
 import { wireBirthDatePickerControls } from '../../core/birth-date-picker.bridge';
 import { normalizeBirthDateInput, parseBirthDateToDate } from '../../core/birth-date.util';
@@ -52,6 +56,7 @@ import { UserService } from '../../services/user.service';
 import { AppToastService } from '../../shared/app-toast.service';
 import { ScheduleEditor } from '../../shared/schedule-editor';
 import { UiState } from '../../shared/ui-state';
+import { UnsavedChangesDialogService } from '../../shared/unsaved-changes-dialog.service';
 import { validateProfessionalSchedule } from './professional-schedule.validators';
 
 type FormMode = 'create' | 'edit';
@@ -63,7 +68,7 @@ const STEP_FIELDS: Record<number, string[]> = {
   2: ['firstName', 'lastName', 'birthDate', 'sex'],
   3: ['landline', 'phone', 'email', 'userId'],
   4: ['licenseNumber', 'licenseJurisdiction', 'profession', 'specialtyIds'],
-  5: [],
+  5: ['appointmentDurationMinutes'],
 };
 
 @Component({
@@ -79,6 +84,7 @@ const STEP_FIELDS: Record<number, string[]> = {
     MatNativeDateModule,
     MatSelectModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatProgressBarModule,
     MatTooltipModule,
     TranslateModule,
@@ -88,7 +94,7 @@ const STEP_FIELDS: Record<number, string[]> = {
   templateUrl: './professional-form-page.html',
   styleUrl: './professional-form-page.css',
 })
-export class ProfessionalFormPage implements OnInit {
+export class ProfessionalFormPage implements OnInit, HasUnsavedChanges {
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
@@ -99,8 +105,10 @@ export class ProfessionalFormPage implements OnInit {
   private readonly userService = inject(UserService);
   private readonly translate = inject(TranslateService);
   private readonly toast = inject(AppToastService);
+  private readonly unsavedChangesDialog = inject(UnsavedChangesDialogService);
 
   readonly totalSteps = TOTAL_STEPS;
+  readonly appointmentDurationOptions = PROFESSIONAL_APPOINTMENT_DURATION_OPTIONS;
   readonly documentTypes = DOCUMENT_TYPES;
   readonly sexOptions = PROFESSIONAL_SEX_OPTIONS;
   readonly professions = PROFESSIONAL_PROFESSIONS;
@@ -118,12 +126,15 @@ export class ProfessionalFormPage implements OnInit {
   identityChecking = false;
   identityDuplicate: ProfessionalIdentityMatch | null = null;
   identityErrorKey = '';
+  wizardAlertKey = '';
+  wizardAlertParams: Record<string, string | number> = {};
 
   form: FormGroup = this.buildForm();
   isLoading = false;
   isSaving = false;
   loadErrorKey = '';
   stepFieldsShowErrors = false;
+  private originalSnapshot = '';
 
   readonly birthDatePickerControl = new FormControl<Date | null>(null);
   readonly maxBirthDate = new Date();
@@ -202,9 +213,58 @@ export class ProfessionalFormPage implements OnInit {
     this.form.get('documentNumber')?.valueChanges.subscribe(() => this.resetIdentityCheck());
     this.form.get('cuil')?.valueChanges.subscribe(() => this.resetIdentityCheck());
 
+    this.form.valueChanges.subscribe(() => {
+      this.wizardAlertKey = '';
+      this.wizardAlertParams = {};
+    });
+
     if (this.mode === 'edit') {
       this.loadProfessional();
+      return;
     }
+
+    this.captureSnapshot();
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+    }
+  }
+
+  canDeactivate(): boolean | Observable<boolean> {
+    if (!this.hasUnsavedChanges()) {
+      return true;
+    }
+
+    return this.unsavedChangesDialog.open().pipe(
+      switchMap((choice) => {
+        if (choice === 'cancel') {
+          return of(false);
+        }
+        if (choice === 'discard') {
+          return of(true);
+        }
+        return this.persistChanges().pipe(
+          map((professional) => {
+            if (!professional) {
+              return false;
+            }
+            this.captureSnapshot();
+            this.toast.show(this.translate.instant('PROFESSIONALS.SAVE_SUCCESS'), 'ok');
+            return true;
+          }),
+        );
+      }),
+    );
+  }
+
+  hasUnsavedChanges(): boolean {
+    if (this.isLoading) {
+      return false;
+    }
+    return this.currentSnapshot() !== this.originalSnapshot;
   }
 
   progressValue(): number {
@@ -212,7 +272,15 @@ export class ProfessionalFormPage implements OnInit {
   }
 
   stepTitleKey(): string {
-    return `PROFESSIONALS.WIZARD_STEP_${this.currentStep}_TITLE`;
+    return this.stepTitleKeyFor(this.currentStep);
+  }
+
+  stepTitleKeyFor(step: number): string {
+    return `PROFESSIONALS.WIZARD_STEP_${step}_TITLE`;
+  }
+
+  stepTitleFor(step: number): string {
+    return this.translate.instant(this.stepTitleKeyFor(step));
   }
 
   professionLabel(profession: ProfessionalProfession): string {
@@ -259,6 +327,7 @@ export class ProfessionalFormPage implements OnInit {
       profession: ['', Validators.required],
       specialtyIds: [[] as string[]],
       active: [true],
+      appointmentDurationMinutes: [30, Validators.required],
     });
   }
 
@@ -283,9 +352,12 @@ export class ProfessionalFormPage implements OnInit {
           specialtyIds: professional.specialtyIds,
           userId: professional.userId,
           active: professional.active,
+          appointmentDurationMinutes: professional.appointmentDurationMinutes,
         });
         this.availability = professional.availability.map((slot) => ({ ...slot }));
-        this.identityVerified = true;
+        this.form.updateValueAndValidity();
+        this.identityVerified = this.isStepValid(1);
+        this.captureSnapshot();
         this.isLoading = false;
       },
       error: (error: HttpErrorResponse) => {
@@ -330,6 +402,9 @@ export class ProfessionalFormPage implements OnInit {
             return;
           }
           this.identityVerified = true;
+          this.identityErrorKey = '';
+          this.wizardAlertKey = '';
+          this.wizardAlertParams = {};
         },
         error: (error: HttpErrorResponse) => {
           this.identityChecking = false;
@@ -372,28 +447,92 @@ export class ProfessionalFormPage implements OnInit {
     return fields.every((field) => this.form.get(field)?.valid);
   }
 
+  private isStepComplete(step: number): boolean {
+    if (!this.isStepValid(step)) {
+      return false;
+    }
+    if (step === 1 && !this.identityVerified) {
+      return false;
+    }
+    return true;
+  }
+
+  private firstIncompleteStep(): number {
+    for (let step = 1; step <= this.totalSteps; step += 1) {
+      if (!this.isStepComplete(step)) {
+        return step;
+      }
+    }
+    return 0;
+  }
+
+  private touchAllWizardFields(): void {
+    for (let step = 1; step <= this.totalSteps; step += 1) {
+      this.touchStepFields(step);
+    }
+  }
+
+  private showWizardAlert(key: string, params: Record<string, string | number> = {}): void {
+    this.wizardAlertKey = key;
+    this.wizardAlertParams = params;
+  }
+
+  private focusIncompleteStep(step: number, options: { toastOnSave?: boolean } = {}): void {
+    this.currentStep = step;
+    this.stepFieldsShowErrors = true;
+    this.scrollWizardIntoView();
+
+    if (step === 1 && this.isStepValid(1) && !this.identityVerified) {
+      this.identityErrorKey = 'PROFESSIONALS.WIZARD_VERIFY_REQUIRED';
+      this.showWizardAlert('PROFESSIONALS.WIZARD_VERIFY_REQUIRED');
+      if (options.toastOnSave) {
+        this.toast.show(
+          this.translate.instant('PROFESSIONALS.WIZARD_SAVE_BLOCKED_IDENTITY'),
+          'err',
+        );
+      }
+      return;
+    }
+
+    this.identityErrorKey = '';
+    const stepTitle = this.stepTitleFor(step);
+    this.showWizardAlert('PROFESSIONALS.WIZARD_STEP_FIELDS_INVALID', {
+      step,
+      total: this.totalSteps,
+      stepTitle,
+    });
+
+    if (options.toastOnSave) {
+      this.toast.show(
+        this.translate.instant('PROFESSIONALS.WIZARD_SAVE_BLOCKED', {
+          step,
+          total: this.totalSteps,
+          stepTitle,
+        }),
+        'err',
+      );
+    }
+  }
+
+  private scrollWizardIntoView(): void {
+    queueMicrotask(() => {
+      const panel = document.querySelector('.wizard-panel');
+      panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
   nextStep(): void {
     this.touchStepFields(this.currentStep);
 
-    if (this.currentStep === 1) {
-      if (!this.isStepValid(1)) {
-        this.stepFieldsShowErrors = true;
-        return;
-      }
-      if (!this.identityVerified) {
-        this.stepFieldsShowErrors = true;
-        this.identityErrorKey = 'PROFESSIONALS.WIZARD_VERIFY_REQUIRED';
-        return;
-      }
-    }
-
-    if (!this.isStepValid(this.currentStep)) {
-      this.stepFieldsShowErrors = true;
+    if (!this.isStepComplete(this.currentStep)) {
+      this.focusIncompleteStep(this.currentStep);
       return;
     }
 
     this.stepFieldsShowErrors = false;
     this.identityErrorKey = '';
+    this.wizardAlertKey = '';
+    this.wizardAlertParams = {};
 
     if (this.currentStep < this.totalSteps) {
       this.currentStep += 1;
@@ -403,6 +542,8 @@ export class ProfessionalFormPage implements OnInit {
   previousStep(): void {
     if (this.currentStep > 1) {
       this.stepFieldsShowErrors = false;
+      this.wizardAlertKey = '';
+      this.wizardAlertParams = {};
       this.currentStep -= 1;
     }
   }
@@ -420,24 +561,17 @@ export class ProfessionalFormPage implements OnInit {
       return;
     }
 
-    for (let step = 1; step <= 4; step += 1) {
-      this.touchStepFields(step);
+    this.touchAllWizardFields();
+    this.form.markAllAsTouched();
+
+    const incompleteStep = this.firstIncompleteStep();
+    if (incompleteStep > 0) {
+      this.focusIncompleteStep(incompleteStep, { toastOnSave: true });
+      return;
     }
 
-    if (this.form.invalid || !this.identityVerified) {
-      this.form.markAllAsTouched();
-      this.stepFieldsShowErrors = true;
-      if (!this.identityVerified) {
-        this.currentStep = 1;
-        this.identityErrorKey = 'PROFESSIONALS.WIZARD_VERIFY_REQUIRED';
-      } else {
-        for (let step = 1; step <= 4; step += 1) {
-          if (!(STEP_FIELDS[step] ?? []).every((field) => this.form.get(field)?.valid)) {
-            this.currentStep = step;
-            break;
-          }
-        }
-      }
+    if (!this.hasUnsavedChanges()) {
+      this.toast.show(this.translate.instant('COMMON.UNSAVED_CHANGES_NONE'), 'ok');
       return;
     }
 
@@ -447,6 +581,23 @@ export class ProfessionalFormPage implements OnInit {
     }
 
     this.isSaving = true;
+    this.persistChanges().subscribe({
+      next: (professional) => {
+        this.isSaving = false;
+        if (!professional) {
+          return;
+        }
+        this.captureSnapshot();
+        this.toast.show(this.translate.instant('PROFESSIONALS.SAVE_SUCCESS'), 'ok');
+        this.router.navigate(['/profesionales', professional.id]);
+      },
+      error: () => {
+        this.isSaving = false;
+      },
+    });
+  }
+
+  private persistChanges(): Observable<Professional | null> {
     const raw = this.form.getRawValue();
     const payload = {
       ...raw,
@@ -461,16 +612,22 @@ export class ProfessionalFormPage implements OnInit {
         ? this.professionalService.createProfessional(payload)
         : this.professionalService.replaceProfessional(this.professionalId, payload);
 
-    request$.subscribe({
-      next: (professional) => {
-        this.isSaving = false;
-        this.toast.show(this.translate.instant('PROFESSIONALS.SAVE_SUCCESS'), 'ok');
-        this.router.navigate(['/profesionales', professional.id]);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.isSaving = false;
+    return request$.pipe(
+      catchError((error: HttpErrorResponse) => {
         this.toast.show(this.translate.instant(httpErrorMessageKey(error, 'professionals')), 'err');
-      },
+        return of(null);
+      }),
+    );
+  }
+
+  private captureSnapshot(): void {
+    this.originalSnapshot = this.currentSnapshot();
+  }
+
+  private currentSnapshot(): string {
+    return JSON.stringify({
+      form: this.form.getRawValue(),
+      availability: this.availability,
     });
   }
 }

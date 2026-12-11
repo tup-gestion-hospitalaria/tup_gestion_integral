@@ -79,13 +79,17 @@ after(async () => {
   }
 });
 
+function sortPatientsById(left, right) {
+  return left.id.localeCompare(right.id, undefined, { numeric: true, sensitivity: 'base' });
+}
+
 test('el store usa Firestore Emulator con fixtures deterministas', async () => {
   const store = new FirestorePatientStore(db);
   const patients = await store.listAll();
 
   assert.deepEqual(
-    patients.sort((left, right) => left.id.localeCompare(right.id)),
-    emulatorPatients
+    patients.sort(sortPatientsById),
+    [...emulatorPatients].sort(sortPatientsById)
   );
 
   const tempId = 'patient-temp';
@@ -117,12 +121,13 @@ test('el backend arranca y valida tokens y roles con Auth Emulator', async () =>
   assert.match(profile.createdAt, /^\d{4}-\d{2}-\d{2}T/);
   assert.match(profile.updatedAt, /^\d{4}-\d{2}-\d{2}T/);
 
-  const readResponse = await fetch(`${baseUrl}/api/patients`, {
+  const readResponse = await fetch(`${baseUrl}/api/patients?limit=50`, {
     headers: headersFor('user')
   });
   assert.equal(readResponse.status, 200);
   const patientsPage = await readResponse.json();
   assert.equal(patientsPage.total, emulatorPatients.length);
+  assert.equal(patientsPage.limit, 50);
   assert.equal(patientsPage.items.length, emulatorPatients.length);
 
   const { id: _deniedId, ...deniedPayload } = emulatorPatients[0];

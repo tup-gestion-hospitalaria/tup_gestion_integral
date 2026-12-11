@@ -36,6 +36,7 @@ export interface Professional {
   specialtyIds: string[];
   userId: string | null;
   availability: ScheduleSlot[];
+  appointmentDurationMinutes: number;
   active: boolean;
   createdAt: string;
   createdBy: string;
@@ -78,6 +79,7 @@ export interface ProfessionalWritePayload {
   specialtyIds?: string[];
   userId?: string | null;
   availability?: ScheduleSlot[];
+  appointmentDurationMinutes?: number;
   active?: boolean;
 }
 

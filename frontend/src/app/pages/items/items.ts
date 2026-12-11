@@ -18,6 +18,7 @@ import { AppToastService } from '../../shared/app-toast.service';
 import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
 
 import { UiState } from '../../shared/ui-state';
+import { PatientIdentityBlock } from '../../shared/patient-identity-block';
 import { httpErrorMessageKey } from '../../core/http-error-message';
 
 @Component({
@@ -31,6 +32,7 @@ import { httpErrorMessageKey } from '../../core/http-error-message';
     MatButtonModule,
     TranslateModule,
     UiState,
+    PatientIdentityBlock,
   ],
   templateUrl: './items.html',
   styleUrl: './items.css',
@@ -45,6 +47,7 @@ export class Items implements OnInit, OnDestroy {
 
   patients: Patient[] = [];
   isAdmin = false;
+  hasInstitution = false;
 
   filterText = '';
   sortField: 'fullName' | 'email' | 'city' | 'country' = 'fullName';
@@ -66,9 +69,11 @@ export class Items implements OnInit, OnDestroy {
     this.userService.getMe().subscribe({
       next: (profile) => {
         this.isAdmin = profile.role === 'admin' || profile.role === 'administrative';
+        this.hasInstitution = Boolean(profile.institutionId);
       },
       error: () => {
         this.isAdmin = false;
+        this.hasInstitution = false;
       },
     });
     this.loadPatients();
@@ -147,12 +152,16 @@ export class Items implements OnInit, OnDestroy {
     });
   }
 
+  openPatient(patient: Patient): void {
+    this.router.navigate(['/pacientes', patient.id]);
+  }
+
   referPatient(patient: Patient): void {
     this.router.navigate(['/pacientes', patient.id, 'derivar']);
   }
 
-  openPatient(patient: Patient): void {
-    this.router.navigate(['/pacientes', patient.id]);
+  bookTurnForPatient(patient: Patient): void {
+    this.router.navigate(['/turnos/buscar'], { queryParams: { patientId: patient.id } });
   }
 
   displayName(patient: Patient): string {

@@ -1,6 +1,7 @@
 import { getAppEnv } from './app-env.js';
 import { createApp } from './app.js';
 import { auth, db } from './firebase.js';
+import { SpecialtyService } from './specialty-service.js';
 import { FirestorePatientStore } from './firestore-patient-store.js';
 import { FirestoreReferralStore } from './firestore-referral-store.js';
 import { FirestoreUserStore } from './firestore-user-store.js';
@@ -8,6 +9,14 @@ import { FirestoreInstitutionStore } from './firestore-institution-store.js';
 import { FirestoreSpecialtyStore } from './firestore-specialty-store.js';
 import { FirestoreProfessionalStore } from './firestore-professional-store.js';
 import { FirestoreCenterStore } from './firestore-center-store.js';
+import { FirestoreAppointmentStore } from './firestore-appointment-store.js';
+
+export async function backfillDefaultSpecialties(institutionStore, specialtyService) {
+  const institutions = await institutionStore.listAll();
+  for (const institution of institutions) {
+    await specialtyService.ensureDefaultSpecialties(institution.id, 'system');
+  }
+}
 
 export async function startServer(options = {}) {
   const port = Number(options.port ?? process.env.PORT ?? 3000);
@@ -19,6 +28,12 @@ export async function startServer(options = {}) {
   const specialtyStore = options.specialtyStore ?? new FirestoreSpecialtyStore(db);
   const professionalStore = options.professionalStore ?? new FirestoreProfessionalStore(db);
   const centerStore = options.centerStore ?? new FirestoreCenterStore(db);
+  const appointmentStore = options.appointmentStore ?? new FirestoreAppointmentStore(db);
+  const specialtyService = options.specialtyService ?? new SpecialtyService(specialtyStore);
+
+  if (options.runDefaultSpecialtyBackfill !== false) {
+    await backfillDefaultSpecialties(institutionStore, specialtyService);
+  }
   const verifyIdToken =
     options.verifyIdToken ?? ((token) => auth.verifyIdToken(token, true));
   const setCustomUserClaims =
@@ -46,8 +61,10 @@ export async function startServer(options = {}) {
     referralStore,
     institutionStore,
     specialtyStore,
+    specialtyService,
     professionalStore,
     centerStore,
+    appointmentStore,
     verifyIdToken,
     setCustomUserClaims,
     revokeRefreshTokens,

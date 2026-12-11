@@ -21,6 +21,7 @@ export class InstitutionService {
     this.store = store;
     this.listProfessionalAvailability =
       options.listProfessionalAvailability ?? (async () => []);
+    this.onInstitutionCreated = options.onInstitutionCreated ?? null;
   }
 
   async listAll() {
@@ -47,6 +48,10 @@ export class InstitutionService {
       ...validation.value,
       ...audit
     });
+
+    if (this.onInstitutionCreated) {
+      await this.onInstitutionCreated(id, actorId);
+    }
 
     return normalizeStoredInstitution(institution);
   }

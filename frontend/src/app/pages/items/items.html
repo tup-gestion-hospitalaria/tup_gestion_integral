@@ -1,109 +1,88 @@
 <section class="items-page">
-  <div class="list-header">
-    <button
-      *ngIf="isAdmin"
-      mat-flat-button
-      type="button"
-      class="new-patient-btn"
-      (click)="createPatient()"
-    >
-      {{ 'PATIENT.NEW' | translate }}
-    </button>
-  </div>
+  <header class="page-brand">
+    <div class="brand-content">
+      <img src="/logo-proyect.png" alt="" class="brand-logo" width="88" height="88" />
+      <div class="brand-copy">
+        <h1>{{ 'ITEMS.TITLE' | translate }}</h1>
+        <p>{{ 'ITEMS.LIST_BRAND_HINT' | translate }}</p>
+      </div>
+    </div>
+  </header>
 
-  <div class="filters-bar" *ngIf="!isLoading && !errorMessage">
-    <mat-form-field appearance="outline" class="search-field">
-      <mat-label>{{ 'ITEMS.SEARCH' | translate }}</mat-label>
+  <div class="page-panel toolbar-panel">
+    <div class="list-header">
+      <button
+        *ngIf="isAdmin"
+        mat-flat-button
+        type="button"
+        class="new-patient-btn"
+        (click)="createPatient()"
+      >
+        {{ 'PATIENT.NEW' | translate }}
+      </button>
+    </div>
 
-      <input
-        matInput
-        [(ngModel)]="filterText"
-        (input)="onSearchInput()"
-        [placeholder]="'ITEMS.SEARCH_PLACEHOLDER' | translate"
-      />
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="filter-field">
-      <mat-label>{{ 'ITEMS.STATUS' | translate }}</mat-label>
-
-      <mat-select [(ngModel)]="activeFilter" (selectionChange)="onActiveFilterChange()">
-        <mat-option value="all">{{ 'ITEMS.STATUS_ALL' | translate }}</mat-option>
-        <mat-option value="active">{{ 'ITEMS.STATUS_ACTIVE' | translate }}</mat-option>
-        <mat-option value="inactive">{{ 'ITEMS.STATUS_INACTIVE' | translate }}</mat-option>
-      </mat-select>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="filter-field">
-      <mat-label>{{ 'ITEMS.SORT_BY' | translate }}</mat-label>
-
-      <mat-select [(ngModel)]="sortField" (selectionChange)="onSortChange()">
-        <mat-option value="fullName">
-          {{ 'ITEMS.NAME' | translate }}
-        </mat-option>
-
-        <mat-option value="email">
-          {{ 'ITEMS.EMAIL' | translate }}
-        </mat-option>
-
-        <mat-option value="city">
-          {{ 'ITEMS.CITY' | translate }}
-        </mat-option>
-
-        <mat-option value="country">
-          {{ 'ITEMS.COUNTRY' | translate }}
-        </mat-option>
-      </mat-select>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="filter-field">
-      <mat-label>{{ 'ITEMS.DIRECTION' | translate }}</mat-label>
-
-      <mat-select [(ngModel)]="sortDirection" (selectionChange)="onSortChange()">
-        <mat-option value="asc">
-          {{ 'ITEMS.ASC' | translate }}
-        </mat-option>
-
-        <mat-option value="desc">
-          {{ 'ITEMS.DESC' | translate }}
-        </mat-option>
-      </mat-select>
-    </mat-form-field>
-  </div>
-
-  <app-ui-state
-    [loading]="isLoading"
-    [errorKey]="errorMessage"
-    [empty]="!isLoading && !errorMessage && patients.length === 0"
-    [emptyKey]="'ITEMS.NO_RESULTS'"
-    [loadingKey]="'COMMON.LOADING'"
-  >
-    <div class="items-list">
-      <mat-card *ngFor="let patient of patients" class="item-card">
-        <img
-          [src]="patient.picture || '/foto-perfil.png'"
-          [alt]="displayName(patient)"
-          class="patient-image"
-          width="80"
-          height="80"
-          loading="lazy"
-          decoding="async"
+    <div class="filters-bar" *ngIf="!isLoading && !errorMessage">
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-label>{{ 'ITEMS.SEARCH' | translate }}</mat-label>
+        <input
+          matInput
+          [(ngModel)]="filterText"
+          (input)="onSearchInput()"
+          [placeholder]="'ITEMS.SEARCH_PLACEHOLDER' | translate"
         />
+      </mat-form-field>
 
-        <div class="patient-info">
-          <mat-card-title>{{ displayName(patient) }}</mat-card-title>
+      <mat-form-field appearance="outline" class="filter-field">
+        <mat-label>{{ 'ITEMS.STATUS' | translate }}</mat-label>
+        <mat-select [(ngModel)]="activeFilter" (selectionChange)="onActiveFilterChange()">
+          <mat-option value="all">{{ 'ITEMS.STATUS_ALL' | translate }}</mat-option>
+          <mat-option value="active">{{ 'ITEMS.STATUS_ACTIVE' | translate }}</mat-option>
+          <mat-option value="inactive">{{ 'ITEMS.STATUS_INACTIVE' | translate }}</mat-option>
+        </mat-select>
+      </mat-form-field>
 
+      <mat-form-field appearance="outline" class="filter-field">
+        <mat-label>{{ 'ITEMS.SORT_BY' | translate }}</mat-label>
+        <mat-select [(ngModel)]="sortField" (selectionChange)="onSortChange()">
+          <mat-option value="fullName">{{ 'ITEMS.NAME' | translate }}</mat-option>
+          <mat-option value="email">{{ 'ITEMS.EMAIL' | translate }}</mat-option>
+          <mat-option value="city">{{ 'ITEMS.CITY' | translate }}</mat-option>
+          <mat-option value="country">{{ 'ITEMS.COUNTRY' | translate }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="filter-field">
+        <mat-label>{{ 'ITEMS.DIRECTION' | translate }}</mat-label>
+        <mat-select [(ngModel)]="sortDirection" (selectionChange)="onSortChange()">
+          <mat-option value="asc">{{ 'ITEMS.ASC' | translate }}</mat-option>
+          <mat-option value="desc">{{ 'ITEMS.DESC' | translate }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </div>
+
+  <div class="page-panel list-panel">
+    <app-ui-state
+      [loading]="isLoading"
+      [errorKey]="errorMessage"
+      [empty]="!isLoading && !errorMessage && patients.length === 0"
+      [emptyKey]="'ITEMS.NO_RESULTS'"
+      [loadingKey]="'COMMON.LOADING'"
+    >
+      <div class="patients-list">
+        <mat-card
+          class="patient-card"
+          *ngFor="let patient of patients"
+          (click)="openPatient(patient)"
+        >
           <mat-card-content>
-            <p>{{ patient.email }}</p>
-            <p>{{ patient.city }}, {{ patient.country }}</p>
-            <p class="status-line">
-              {{
-                patient.active
-                  ? ('ITEMS.STATUS_ACTIVE' | translate)
-                  : ('ITEMS.STATUS_INACTIVE' | translate)
-              }}
-            </p>
+            <app-patient-identity-block
+              [patient]="patient"
+              [showBookTurn]="hasInstitution"
+              (scheduleTurn)="bookTurnForPatient($event)"
+            />
           </mat-card-content>
-
           <mat-card-actions>
             <button mat-button type="button" (click)="openPatient(patient)">
               {{ 'ITEMS.OPEN_PATIENT' | translate: { name: displayName(patient) } }}
@@ -123,22 +102,20 @@
               {{ 'PATIENT.RESTORE' | translate }}
             </button>
           </mat-card-actions>
-        </div>
-      </mat-card>
+        </mat-card>
+      </div>
 
       <div class="pagination-bar" *ngIf="totalPages > 0">
         <button mat-button type="button" (click)="goToPreviousPage()" [disabled]="page <= 1">
           {{ 'ITEMS.PREV_PAGE' | translate }}
         </button>
-
         <span class="pagination-summary">
           {{ 'ITEMS.PAGE_SUMMARY' | translate: { page, totalPages, total } }}
         </span>
-
         <button mat-button type="button" (click)="goToNextPage()" [disabled]="page >= totalPages">
           {{ 'ITEMS.NEXT_PAGE' | translate }}
         </button>
       </div>
-    </div>
-  </app-ui-state>
+    </app-ui-state>
+  </div>
 </section>

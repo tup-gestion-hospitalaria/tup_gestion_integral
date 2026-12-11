@@ -37,7 +37,7 @@ La decisión de una sola institución evita incorporar aislamiento multi-tenant 
 ### Fuera del MVP
 
 - Múltiples instituciones, sucursales o aislamiento multi-tenant.
-- Historia clínica, diagnósticos completos, recetas, turnos, internación y facturación.
+- Historia clínica, diagnósticos completos, recetas, internación y facturación.
 - Integraciones HL7/FHIR, obras sociales o sistemas gubernamentales.
 - Notificaciones push, correo o mensajería.
 - Administración de centros externos desde la aplicación.

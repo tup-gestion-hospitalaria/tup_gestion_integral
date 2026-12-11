@@ -153,6 +153,43 @@
         </div>
       </section>
 
+      <section *ngIf="hasInstitution" class="block" aria-labelledby="appointments-heading">
+        <header class="block-head">
+          <h3 id="appointments-heading">{{ 'APPOINTMENTS.SECTION_TITLE' | translate }}</h3>
+          <p>{{ 'APPOINTMENTS.SECTION_DESC' | translate }}</p>
+        </header>
+
+        <p *ngIf="appointmentsLoading" class="referrals-empty" role="status">
+          {{ 'APPOINTMENTS.SECTION_LOADING' | translate }}
+        </p>
+        <div *ngIf="!appointmentsLoading && appointments.length" class="referrals-list">
+          <a
+            *ngFor="let appointment of appointments"
+            class="referral-row"
+            [routerLink]="['/turnos', appointment.id]"
+          >
+            <span>
+              <strong
+                >{{ appointment.startsAt | date: 'dd/MM/yyyy HH:mm' }}–{{
+                  appointment.endsAt | date: 'HH:mm'
+                }}</strong
+              >
+              <small>{{ appointment.reason || ('PATIENT.EMPTY_OPTIONAL' | translate) }}</small>
+            </span>
+            <span class="referral-status" [attr.data-status]="appointment.status">
+              {{ appointmentStatusLabel(appointment.status) }}
+            </span>
+          </a>
+        </div>
+        <p
+          *ngIf="!appointmentsLoading && appointments.length === 0"
+          class="referrals-empty"
+          role="status"
+        >
+          {{ 'APPOINTMENTS.SECTION_EMPTY' | translate }}
+        </p>
+      </section>
+
       <section class="block" aria-labelledby="referrals-heading">
         <header class="block-head">
           <h3 id="referrals-heading">{{ 'PATIENT.SECTION_REFERRALS' | translate }}</h3>
@@ -192,6 +229,15 @@
     <p class="status-text">{{ 'PATIENT.STATUS_DETAIL' | translate }}</p>
 
     <div class="acts">
+      <button
+        *ngIf="hasInstitution && patient.active"
+        type="button"
+        class="btn"
+        (click)="scheduleAppointment()"
+      >
+        {{ 'APPOINTMENTS.SCHEDULE' | translate }}
+      </button>
+
       <button *ngIf="patient.active" type="button" class="btn" (click)="referPatient()">
         {{ 'ITEMS.REFER' | translate }}
       </button>

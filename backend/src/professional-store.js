@@ -177,13 +177,14 @@ export class ProfessionalStore {
     return structuredClone(professional);
   }
 
-  async save(id, data) {
+  async save(id, data, options = {}) {
     const index = this.professionals.findIndex((item) => item.id === id);
     if (index === -1) {
       return null;
     }
 
     const previous = this.professionals[index];
+    await options.onBeforeSave?.({ appointments: null });
     this.assertIdentityUnique(data.institutionId, data, id);
 
     const professional = { id, ...data };

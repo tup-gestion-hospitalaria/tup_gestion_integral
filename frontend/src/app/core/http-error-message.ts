@@ -10,6 +10,9 @@ export type HttpErrorContext =
   | 'referrals'
   | 'institution'
   | 'professionals'
+  | 'appointments'
+  | 'appointmentsCreate'
+  | 'appointmentsTransition'
   | 'generic';
 
 export function httpErrorMessageKey(error: HttpErrorResponse, context: HttpErrorContext): string {
@@ -38,6 +41,9 @@ export function httpErrorMessageKey(error: HttpErrorResponse, context: HttpError
       if (context === 'professionals') {
         return 'PROFESSIONALS.CONFLICT';
       }
+      if (context === 'appointments' || context === 'appointmentsCreate') {
+        return 'APPOINTMENTS.CONFLICT';
+      }
       return 'PATIENT.VERSION_CONFLICT';
     default:
       break;
@@ -62,6 +68,12 @@ export function httpErrorMessageKey(error: HttpErrorResponse, context: HttpError
       return 'INSTITUTION.LOAD_ERROR';
     case 'professionals':
       return 'PROFESSIONALS.LOAD_ERROR';
+    case 'appointments':
+      return 'APPOINTMENTS.LOAD_ERROR';
+    case 'appointmentsCreate':
+      return 'APPOINTMENTS.CREATE_ERROR';
+    case 'appointmentsTransition':
+      return 'APPOINTMENTS.CREATE_ERROR';
     default:
       return 'ERRORS.GENERIC';
   }
