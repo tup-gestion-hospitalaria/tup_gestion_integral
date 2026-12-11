@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
 import { createApp } from '../src/app.js';
+import { CenterStore } from '../src/center-store.js';
 import { PatientStore } from '../src/patient-store.js';
+import { ProfessionalStore } from '../src/professional-store.js';
 import { ReferralStore } from '../src/referral-store.js';
 import { UserStore } from '../src/user-store.js';
 
@@ -105,6 +107,7 @@ before(async () => {
       role: 'user',
       status: 'approved',
       active: true,
+      institutionId: 'inst-a',
       createdAt: '2024-01-01T00:00:00.000Z',
       updatedAt: '2024-01-01T00:00:00.000Z'
     },
@@ -115,6 +118,7 @@ before(async () => {
       role: 'user',
       status: 'approved',
       active: true,
+      institutionId: 'inst-a',
       createdAt: '2024-01-01T00:00:00.000Z',
       updatedAt: '2024-01-01T00:00:00.000Z'
     },
@@ -125,6 +129,7 @@ before(async () => {
       role: 'admin',
       status: 'approved',
       active: true,
+      institutionId: 'inst-a',
       createdAt: '2024-01-01T00:00:00.000Z',
       updatedAt: '2024-01-01T00:00:00.000Z'
     }
@@ -134,6 +139,44 @@ before(async () => {
     verifyIdToken,
     userStore,
     referralStore,
+    centerStore: new CenterStore([
+      {
+        id: 'center-1',
+        institutionId: 'inst-a',
+        name: 'Centro Interno',
+        address: 'Interno 1',
+        city: 'La Plata',
+        phone: '',
+        email: '',
+        services: ['Clínica'],
+        active: true,
+        ...auditFields
+      }
+    ]),
+    professionalStore: new ProfessionalStore([
+      {
+        id: 'professional-1',
+        institutionId: 'inst-a',
+        firstName: 'Ana',
+        lastName: 'Profesional',
+        documentType: 'DNI',
+        documentNumber: '30111222',
+        cuil: '20-30111222-1',
+        birthDate: '01-01-1990',
+        sex: 'F',
+        licenseNumber: 'MP-1',
+        licenseJurisdiction: 'Buenos Aires',
+        profession: 'medico',
+        email: 'profesional@example.com',
+        phone: '',
+        landline: '',
+        specialtyIds: [],
+        userId: 'user-1',
+        availability: [],
+        active: true,
+        ...auditFields
+      }
+    ]),
     corsAllowedOrigins: ['http://localhost:4200']
   });
   server = app.listen(0);
@@ -209,6 +252,77 @@ test('GET por id incluye historial y listado por paciente', async () => {
         }
       })
     )
+  });
+
+  test('filtra derivaciones por prioridad y rango de fechas', async () => {
+    const createResponse = await fetch(`${baseUrl}/api/v1/referrals`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders('user') },
+      body: JSON.stringify(
+        referralPayload({
+          destination: {
+            healthsiteId: 'hs-filter',
+            name: 'Centro Filtro',
+            address: 'Filtro 1'
+          },
+          priority: 'urgent'
+        })
+      )
+    });
+    const created = await createResponse.json();
+
+    const listResponse = await fetch(
+      `${baseUrl}/api/v1/referrals?priority=urgent&fromDate=2020-01-01&toDate=2030-01-01`,
+      { headers: authHeaders('user') }
+    );
+    assert.equal(listResponse.status, 200);
+    assert.ok((await listResponse.json()).some((item) => item.id === created.id));
+
+    const invalidRange = await fetch(
+      `${baseUrl}/api/v1/referrals?fromDate=2030-01-01&toDate=2020-01-01`,
+      { headers: authHeaders('user') }
+    );
+    assert.equal(invalidRange.status, 400);
+  });
+
+  test('vincula profesional solicitante y valida destinos internos', async () => {
+    const createResponse = await fetch(`${baseUrl}/api/v1/referrals`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders('user') },
+      body: JSON.stringify(
+        referralPayload({
+          destination: {
+            healthsiteId: 'center-1',
+            centerId: 'center-1',
+            source: 'internal',
+            name: 'Centro Interno',
+            address: 'Interno 1'
+          },
+          requestingProfessionalId: 'professional-1'
+        })
+      )
+    });
+    assert.equal(createResponse.status, 201);
+    const created = await createResponse.json();
+    assert.equal(created.requestingProfessionalId, 'professional-1');
+    assert.equal(created.destination.source, 'internal');
+
+    const missingCenter = await fetch(`${baseUrl}/api/v1/referrals`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders('user') },
+      body: JSON.stringify(
+        referralPayload({
+          destination: {
+            healthsiteId: 'missing-center',
+            centerId: 'missing-center',
+            source: 'internal',
+            name: 'Centro inexistente',
+            address: 'Inexistente 1'
+          }
+        })
+      )
+    });
+    assert.equal(missingCenter.status, 404);
   });
   const created = await createResponse.json();
 

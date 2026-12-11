@@ -190,11 +190,12 @@ El custom claim es la fuente de autorización. El campo `role` del documento fac
 | Campo | Tipo | Obligatorio | Descripción |
 | --- | --- | :---: | --- |
 | `patientId` | string | Sí | ID de `patients/{patientId}` |
-| `destination` | map | Sí | Snapshot con `healthsiteId`, `name` y `address` |
+| `destination` | map | Sí | Snapshot con `healthsiteId`, `name`, `address`, y opcionalmente `source`/`centerId` |
 | `reason` | string | Sí | Motivo de la derivación |
 | `notes` | string o null | Sí | Observaciones opcionales |
 | `priority` | string | Sí | `low`, `normal`, `high` o `urgent`; por defecto `normal` |
 | `responsibleId` | string | Sí | UID del responsable operativo; por defecto el creador |
+| `requestingProfessionalId` | string o null | No | Profesional institucional que solicita la derivación |
 | `status` | string | Sí | Estado de la derivación |
 | `rejectionReason` | string o null | Sí | Motivo obligatorio al rechazar |
 | `submittedAt` | Timestamp o null | Sí | Marca de envío (`submitted`) |
@@ -206,6 +207,27 @@ El custom claim es la fuente de autorización. El campo `role` del documento fac
 | `updatedBy` | string | Sí | UID de última modificación |
 
 El destino se guarda como snapshot para conservar el nombre y la dirección utilizados al derivar aunque la fuente externa cambie. No se valida contra el catálogo externo en el momento de la alta.
+
+Los destinos internos usan `source: "internal"` y `centerId`; el backend valida que el centro exista, esté activo y pertenezca a la institución del usuario. Los destinos externos mantienen `source: "external"` o el formato legado sin `source`.
+
+### `centers/{centerId}`
+
+| Campo | Tipo | Obligatorio | Descripción |
+| --- | --- | :---: | --- |
+| `institutionId` | string | Sí | Institución propietaria |
+| `name` | string | Sí | Nombre del centro |
+| `address` | string | Sí | Dirección |
+| `city` | string | Sí | Ciudad |
+| `phone` | string | No | Teléfono normalizado |
+| `email` | string | No | Correo normalizado |
+| `services` | array | Sí | Servicios disponibles |
+| `active` | boolean | Sí | Estado lógico |
+| `createdAt` | Timestamp | Sí | Alta |
+| `createdBy` | string | Sí | UID creador |
+| `updatedAt` | Timestamp | Sí | Última modificación |
+| `updatedBy` | string | Sí | UID de última modificación |
+
+La consulta y edición están aisladas por `institutionId`; solo `admin` puede crear, editar o desactivar centros.
 
 #### Historial inmutable (`referrals/{referralId}/events/{eventId}`)
 
@@ -255,6 +277,8 @@ Los registros de auditoría son inmutables. Solo el backend puede crearlos y nin
 ```text
 users/{uid} 1 --- N referrals/{referralId} mediante createdBy
 patients/{patientId} 1 --- N referrals/{referralId} mediante patientId
+institutions/{institutionId} 1 --- N centers/{centerId}
+professionals/{professionalId} 1 --- N referrals/{referralId} mediante requestingProfessionalId
 users/{uid} 1 --- N auditLogs/{auditLogId} mediante actorId
 ```
 

@@ -45,6 +45,7 @@ export class PatientDetail implements OnInit {
   hasInstitution = false;
   isLoading = true;
   isDeleting = false;
+  isRestoring = false;
   errorMessageKey = '';
   isAdmin = false;
 
@@ -69,29 +70,12 @@ export class PatientDetail implements OnInit {
     this.userService.getMe().subscribe({
       next: (profile) => {
         this.isAdmin = profile.role === 'admin' || profile.role === 'administrative';
+        this.loadPatient(this.isAdmin);
         this.hasInstitution = !!profile.institutionId;
-        if (this.hasInstitution && this.patient) {
-          this.loadAppointments(this.patient.id);
-        }
       },
       error: () => {
         this.isAdmin = false;
-      },
-    });
-
-    const id = this.route.snapshot.paramMap.get('id') ?? '';
-    this.patientService.getPatient(id).subscribe({
-      next: (patient) => {
-        this.patient = patient;
-        this.isLoading = false;
-        this.loadReferrals(patient.id);
-        if (this.hasInstitution) {
-          this.loadAppointments(patient.id);
-        }
-      },
-      error: (error: HttpErrorResponse) => {
-        this.isLoading = false;
-        this.errorMessageKey = httpErrorMessageKey(error, 'patient');
+        this.loadPatient(false);
       },
     });
   }
@@ -178,13 +162,70 @@ export class PatientDetail implements OnInit {
       });
   }
 
+  restorePatient(): void {
+    if (!this.patient || this.patient.active || !this.isAdmin || this.isRestoring) {
+      return;
+    }
+
+    this.confirmDialog
+      .open({
+        titleKey: 'PATIENT.RESTORE_TITLE',
+        messageKey: 'PATIENT.RESTORE_MESSAGE',
+        messageParams: { name: this.displayName(this.patient) },
+        confirmKey: 'PATIENT.RESTORE',
+        cancelKey: 'PATIENT.CANCEL',
+      })
+      .subscribe((confirmed) => {
+        if (!confirmed || !this.patient) {
+          return;
+        }
+
+        this.isRestoring = true;
+        this.patientService.restorePatient(this.patient.id, this.patient.version ?? 1).subscribe({
+          next: (patient) => {
+            this.patient = patient;
+            this.isRestoring = false;
+            this.toast.show(this.translate.instant('PATIENT.RESTORE_SUCCESS'), 'ok');
+          },
+          error: (error: HttpErrorResponse) => {
+            this.isRestoring = false;
+            this.toast.show(
+              this.translate.instant(
+                error.status === 409 ? 'PATIENT.VERSION_CONFLICT' : 'PATIENT.RESTORE_ERROR',
+              ),
+              'err',
+            );
+          },
+        });
+      });
+  }
+
   private reloadPatient(): void {
     if (!this.patient) {
       return;
     }
+
     this.patientService.getPatient(this.patient.id).subscribe({
       next: (patient) => {
         this.patient = patient;
+      },
+    });
+  }
+
+  private loadPatient(includeDeleted: boolean): void {
+    const id = this.route.snapshot.paramMap.get('id') ?? '';
+    this.patientService.getPatient(id, { includeDeleted }).subscribe({
+      next: (patient) => {
+        this.patient = patient;
+        this.isLoading = false;
+        this.loadReferrals(patient.id);
+        if (this.hasInstitution) {
+          this.loadAppointments(patient.id);
+        }
+      },
+      error: (error: HttpErrorResponse) => {
+        this.isLoading = false;
+        this.errorMessageKey = httpErrorMessageKey(error, 'patient');
       },
     });
   }

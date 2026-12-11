@@ -60,10 +60,22 @@ export const routes: Routes = [
         canActivate: [approvedAccountGuard],
       },
       {
+        path: 'derivaciones',
+        loadComponent: () => import('./pages/referrals/referrals').then((m) => m.Referrals),
+        canActivate: [approvedAccountGuard],
+      },
+      {
         path: 'derivaciones/:id',
         loadComponent: () =>
           import('./pages/referral/referral-detail').then((m) => m.ReferralDetail),
         canActivate: [approvedAccountGuard],
+      },
+      {
+        path: 'derivaciones/:id/editar',
+        loadComponent: () =>
+          import('./pages/referral/referral-form-page').then((m) => m.ReferralFormPage),
+        canActivate: [approvedAccountGuard],
+        data: { mode: 'edit' },
       },
       {
         path: 'centros-derivacion',

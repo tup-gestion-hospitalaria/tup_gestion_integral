@@ -7,6 +7,8 @@ export interface ReferralDestination {
   healthsiteId: string;
   name: string;
   address: string;
+  source?: 'internal' | 'external';
+  centerId?: string;
 }
 
 export interface ReferralEvent {
@@ -27,6 +29,7 @@ export interface Referral {
   notes: string | null;
   priority: ReferralPriority;
   responsibleId: string;
+  requestingProfessionalId: string | null;
   status: ReferralStatus;
   rejectionReason: string | null;
   createdAt: string;
@@ -45,12 +48,18 @@ export interface ReferralCreatePayload {
   reason: string;
   notes: string | null;
   priority: ReferralPriority;
+  requestingProfessionalId: string;
 }
 
 export interface ReferralListParams {
   patientId?: string;
   status?: ReferralStatus;
+  priority?: ReferralPriority;
+  fromDate?: string;
+  toDate?: string;
 }
+
+export type ReferralPatchPayload = Partial<Omit<ReferralCreatePayload, 'patientId'>>;
 
 export interface ReferralTransitionPayload {
   to: ReferralStatus;

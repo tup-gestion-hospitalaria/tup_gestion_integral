@@ -7,6 +7,7 @@ export type HttpErrorContext =
   | 'referralCenters'
   | 'referralCreate'
   | 'referralTransition'
+  | 'referrals'
   | 'institution'
   | 'professionals'
   | 'appointments'
@@ -61,6 +62,8 @@ export function httpErrorMessageKey(error: HttpErrorResponse, context: HttpError
       return 'REFERRAL.TRANSITION_ERROR';
     case 'referral':
       return 'REFERRAL.LOAD_ERROR';
+    case 'referrals':
+      return 'REFERRALS.LOAD_ERROR';
     case 'institution':
       return 'INSTITUTION.LOAD_ERROR';
     case 'professionals':

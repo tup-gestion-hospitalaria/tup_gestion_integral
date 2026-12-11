@@ -8,6 +8,7 @@ import { FirestoreUserStore } from './firestore-user-store.js';
 import { FirestoreInstitutionStore } from './firestore-institution-store.js';
 import { FirestoreSpecialtyStore } from './firestore-specialty-store.js';
 import { FirestoreProfessionalStore } from './firestore-professional-store.js';
+import { FirestoreCenterStore } from './firestore-center-store.js';
 import { FirestoreAppointmentStore } from './firestore-appointment-store.js';
 
 export async function backfillDefaultSpecialties(institutionStore, specialtyService) {
@@ -26,6 +27,7 @@ export async function startServer(options = {}) {
   const institutionStore = options.institutionStore ?? new FirestoreInstitutionStore(db);
   const specialtyStore = options.specialtyStore ?? new FirestoreSpecialtyStore(db);
   const professionalStore = options.professionalStore ?? new FirestoreProfessionalStore(db);
+  const centerStore = options.centerStore ?? new FirestoreCenterStore(db);
   const appointmentStore = options.appointmentStore ?? new FirestoreAppointmentStore(db);
   const specialtyService = options.specialtyService ?? new SpecialtyService(specialtyStore);
 
@@ -61,6 +63,7 @@ export async function startServer(options = {}) {
     specialtyStore,
     specialtyService,
     professionalStore,
+    centerStore,
     appointmentStore,
     verifyIdToken,
     setCustomUserClaims,

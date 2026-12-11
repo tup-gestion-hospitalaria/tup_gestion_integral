@@ -1,0 +1,123 @@
+<section class="referrals-page">
+  <header class="page-brand">
+    <div class="brand-content">
+      <img src="/logo-proyect.png" alt="" class="brand-logo" width="88" height="88" />
+      <div class="brand-copy">
+        <h1>{{ 'REFERRALS.TITLE' | translate }}</h1>
+        <p>{{ 'REFERRALS.DESCRIPTION' | translate }}</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="page-panel toolbar-panel">
+    <div class="filters-bar">
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'REFERRALS.STATUS' | translate }}</mat-label>
+        <mat-select [(ngModel)]="status" (selectionChange)="load()">
+          <mat-option value="all">{{ 'REFERRALS.ALL' | translate }}</mat-option>
+          <mat-option value="draft">{{ 'REFERRAL.STATUS_DRAFT' | translate }}</mat-option>
+          <mat-option value="submitted">{{ 'REFERRAL.STATUS_SUBMITTED' | translate }}</mat-option>
+          <mat-option value="accepted">{{ 'REFERRAL.STATUS_ACCEPTED' | translate }}</mat-option>
+          <mat-option value="rejected">{{ 'REFERRAL.STATUS_REJECTED' | translate }}</mat-option>
+          <mat-option value="completed">{{ 'REFERRAL.STATUS_COMPLETED' | translate }}</mat-option>
+          <mat-option value="cancelled">{{ 'REFERRAL.STATUS_CANCELLED' | translate }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="patient-field">
+        <mat-label>{{ 'REFERRALS.PATIENT' | translate }}</mat-label>
+        <mat-select [(ngModel)]="patientId" (selectionChange)="load()">
+          <mat-option value="">{{ 'REFERRALS.ALL' | translate }}</mat-option>
+          <mat-option *ngFor="let patient of patients" [value]="patient.id">
+            {{ patient.fullName }} {{ patient.lastName }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'REFERRALS.PRIORITY' | translate }}</mat-label>
+        <mat-select [(ngModel)]="priority" (selectionChange)="load()">
+          <mat-option value="all">{{ 'REFERRALS.ALL' | translate }}</mat-option>
+          <mat-option value="low">{{ 'REFERRAL.PRIORITY_LOW' | translate }}</mat-option>
+          <mat-option value="normal">{{ 'REFERRAL.PRIORITY_NORMAL' | translate }}</mat-option>
+          <mat-option value="high">{{ 'REFERRAL.PRIORITY_HIGH' | translate }}</mat-option>
+          <mat-option value="urgent">{{ 'REFERRAL.PRIORITY_URGENT' | translate }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'REFERRALS.FROM_DATE' | translate }}</mat-label>
+        <input matInput type="date" [(ngModel)]="fromDate" (change)="load()" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'REFERRALS.TO_DATE' | translate }}</mat-label>
+        <input matInput type="date" [(ngModel)]="toDate" (change)="load()" />
+      </mat-form-field>
+    </div>
+  </div>
+
+  <div class="page-panel list-panel">
+    <app-ui-state
+      [loading]="isLoading"
+      [errorKey]="errorMessageKey"
+      [empty]="!isLoading && !errorMessageKey && referrals.length === 0"
+      [emptyKey]="'REFERRALS.EMPTY'"
+      [loadingKey]="'COMMON.LOADING'"
+    >
+      <div class="referrals-list">
+        <mat-card *ngFor="let referral of referrals" class="referral-card">
+          <mat-card-content>
+            <header class="card-header">
+              <div class="card-title">
+                <span class="patient-label">{{ patientName(referral.patientId) }}</span>
+                <h2>{{ referral.destination.name }}</h2>
+                <p>{{ referral.destination.address }}</p>
+              </div>
+              <span class="status-pill" [attr.data-status]="referral.status">
+                {{ statusLabel(referral.status) }}
+              </span>
+            </header>
+
+            <dl class="referral-meta">
+              <div>
+                <dt>{{ 'REFERRALS.PRIORITY' | translate }}</dt>
+                <dd>
+                  <span class="priority-badge" [attr.data-priority]="referral.priority">
+                    {{ priorityLabel(referral.priority) }}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>{{ 'REFERRALS.CREATED_AT' | translate }}</dt>
+                <dd>{{ referral.createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+              </div>
+            </dl>
+          </mat-card-content>
+
+          <mat-card-actions class="card-actions">
+            <a mat-button [routerLink]="['/derivaciones', referral.id]">
+              {{ 'REFERRALS.OPEN' | translate }}
+            </a>
+            <a
+              *ngIf="referral.status === 'draft'"
+              mat-button
+              [routerLink]="['/derivaciones', referral.id, 'editar']"
+            >
+              {{ 'REFERRALS.EDIT' | translate }}
+            </a>
+            <button
+              *ngIf="referral.status === 'draft'"
+              mat-button
+              type="button"
+              class="danger-action"
+              (click)="deleteDraft(referral)"
+            >
+              {{ 'REFERRALS.DELETE' | translate }}
+            </button>
+          </mat-card-actions>
+        </mat-card>
+      </div>
+    </app-ui-state>
+  </div>
+</section>
