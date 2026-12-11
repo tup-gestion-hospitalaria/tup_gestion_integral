@@ -97,6 +97,10 @@ npm run dev:windows
 | POST | `/api/v1/professionals` | Crear profesional (`admin`) |
 | GET/PUT/PATCH/DELETE | `/api/v1/professionals/:id` | Consultar, reemplazar, modificar o desactivar (`admin` escribe) |
 | PUT | `/api/v1/professionals/:id/availability` | Reemplazar disponibilidad horaria (`admin`) |
+| GET/POST | `/api/v1/patients/:patientId/clinical-records` | Listar o crear historial (`professional` explícitamente relacionado) |
+| GET | `/api/v1/patients/:patientId/clinical-records/:recordId` | Consultar registro clínico autorizado |
+| POST | `/api/v1/patients/:patientId/clinical-records/:recordId/attachments` | Adjuntar PDF/JPG/PNG privado |
+| GET | `/api/v1/patients/:patientId/clinical-records/:recordId/attachments/:attachmentId/{preview\|download}` | Vista previa o descarga autenticada |
 
 Ejemplos completos para probar cada operación:
 

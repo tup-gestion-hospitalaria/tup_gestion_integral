@@ -37,7 +37,7 @@ La decisión de una sola institución evita incorporar aislamiento multi-tenant 
 ### Fuera del MVP
 
 - Múltiples instituciones, sucursales o aislamiento multi-tenant.
-- Historia clínica, diagnósticos completos, recetas, internación y facturación.
+- Internación y facturación. El historial clínico básico y sus adjuntos se incorporaron posteriormente en GI-26; ver `GI-26-historial-clinico.md` para el alcance y la autorización cerrada vigentes.
 - Integraciones HL7/FHIR, obras sociales o sistemas gubernamentales.
 - Notificaciones push, correo o mensajería.
 - Administración de centros externos desde la aplicación.
