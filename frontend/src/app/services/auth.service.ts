@@ -225,6 +225,15 @@ export class AuthService {
     return ['admin', 'administrative'].includes(this.accountProfile?.role ?? '');
   }
 
+  canAccessClinicalRecords(): boolean {
+    return (
+      this.accountProfile?.status === 'approved' &&
+      this.accountProfile.active !== false &&
+      this.accountProfile.role === 'professional' &&
+      !!this.accountProfile.institutionId
+    );
+  }
+
   getCurrentUser(): User | null {
     return this.user;
   }

@@ -45,6 +45,10 @@ import { requestId } from './middleware/request-id.js';
 import { createLogger, requestLogger } from './middleware/logger.js';
 import { getDeploymentInstitutionId } from './deployment-institution.js';
 import { getDeployMetadata } from './deploy-metadata.js';
+import { ClinicalRecordStore } from './clinical-record-store.js';
+import { ClinicalAttachmentStore } from './clinical-attachment-store.js';
+import { ClinicalRecordService } from './clinical-record-service.js';
+import { registerClinicalRecordRoutes } from './clinical-record-routes.js';
 
 export function createApp(store = new PatientStore(), options = {}) {
   const app = express();
@@ -74,6 +78,8 @@ export function createApp(store = new PatientStore(), options = {}) {
   const specialtyStore = options.specialtyStore ?? new SpecialtyStore();
   const professionalStore = options.professionalStore ?? new ProfessionalStore();
   const appointmentStore = options.appointmentStore ?? new AppointmentStore();
+  const clinicalRecordStore = options.clinicalRecordStore ?? new ClinicalRecordStore();
+  const clinicalAttachmentStore = options.clinicalAttachmentStore ?? new ClinicalAttachmentStore();
   const specialtyService = options.specialtyService ?? new SpecialtyService(specialtyStore);
   const professionalService =
     options.professionalService ??
@@ -142,6 +148,8 @@ export function createApp(store = new PatientStore(), options = {}) {
       professionalService,
       specialtyService
     });
+  const clinicalAttachmentMaxBytes = Number(options.clinicalAttachmentMaxBytes ?? process.env.CLINICAL_ATTACHMENT_MAX_BYTES ?? 10 * 1024 * 1024);
+  const clinicalRecordService = options.clinicalRecordService ?? new ClinicalRecordService({ recordStore: clinicalRecordStore, attachmentStore: clinicalAttachmentStore, patientService, professionalService, appointmentStore, maxAttachmentBytes: clinicalAttachmentMaxBytes });
   const setCustomUserClaims =
     options.setCustomUserClaims ??
     (async () => {});
@@ -646,6 +654,8 @@ export function createApp(store = new PatientStore(), options = {}) {
     appointmentService,
     allowAuthenticatedUsers
   });
+
+  registerClinicalRecordRoutes(app, { clinicalRecordService, allowAuthenticatedUsers, maxAttachmentBytes: clinicalAttachmentMaxBytes });
 
   app.use((_request, response) => {
     response.status(404).json({ message: 'Ruta no encontrada.' });

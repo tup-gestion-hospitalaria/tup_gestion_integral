@@ -9,10 +9,12 @@ import {
 
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
+import { getStorage } from 'firebase-admin/storage';
 
 const emulatorHosts = [
   process.env.FIRESTORE_EMULATOR_HOST,
-  process.env.FIREBASE_AUTH_EMULATOR_HOST
+  process.env.FIREBASE_AUTH_EMULATOR_HOST,
+  process.env.FIREBASE_STORAGE_EMULATOR_HOST
 ];
 const usesEmulators = emulatorHosts.every(Boolean);
 
@@ -59,5 +61,15 @@ if (projectId) {
 
 const firebaseApp = getApps()[0] ?? initializeApp(options);
 
+function resolveStorageBucket() {
+  if (process.env.FIREBASE_STORAGE_BUCKET) return process.env.FIREBASE_STORAGE_BUCKET;
+  try {
+    return JSON.parse(process.env.FIREBASE_CONFIG ?? '{}').storageBucket;
+  } catch {
+    return undefined;
+  }
+}
+
 export const db = getFirestore(firebaseApp);
 export const auth = getAuth(firebaseApp);
+export const bucket = getStorage(firebaseApp).bucket(resolveStorageBucket());

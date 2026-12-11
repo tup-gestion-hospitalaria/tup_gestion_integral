@@ -1,6 +1,6 @@
 import { getAppEnv } from './app-env.js';
 import { createApp } from './app.js';
-import { auth, db } from './firebase.js';
+import { auth, bucket, db } from './firebase.js';
 import { SpecialtyService } from './specialty-service.js';
 import { FirestorePatientStore } from './firestore-patient-store.js';
 import { FirestoreReferralStore } from './firestore-referral-store.js';
@@ -9,6 +9,8 @@ import { FirestoreInstitutionStore } from './firestore-institution-store.js';
 import { FirestoreSpecialtyStore } from './firestore-specialty-store.js';
 import { FirestoreProfessionalStore } from './firestore-professional-store.js';
 import { FirestoreAppointmentStore } from './firestore-appointment-store.js';
+import { FirestoreClinicalRecordStore } from './firestore-clinical-record-store.js';
+import { FirebaseClinicalAttachmentStore } from './clinical-attachment-store.js';
 
 export async function backfillDefaultSpecialties(institutionStore, specialtyService) {
   const institutions = await institutionStore.listAll();
@@ -27,6 +29,8 @@ export async function startServer(options = {}) {
   const specialtyStore = options.specialtyStore ?? new FirestoreSpecialtyStore(db);
   const professionalStore = options.professionalStore ?? new FirestoreProfessionalStore(db);
   const appointmentStore = options.appointmentStore ?? new FirestoreAppointmentStore(db);
+  const clinicalRecordStore = options.clinicalRecordStore ?? new FirestoreClinicalRecordStore(db);
+  const clinicalAttachmentStore = options.clinicalAttachmentStore ?? new FirebaseClinicalAttachmentStore(bucket);
   const specialtyService = options.specialtyService ?? new SpecialtyService(specialtyStore);
 
   if (options.runDefaultSpecialtyBackfill !== false) {
@@ -62,6 +66,8 @@ export async function startServer(options = {}) {
     specialtyService,
     professionalStore,
     appointmentStore,
+    clinicalRecordStore,
+    clinicalAttachmentStore,
     verifyIdToken,
     setCustomUserClaims,
     revokeRefreshTokens,

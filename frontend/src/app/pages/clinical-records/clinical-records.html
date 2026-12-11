@@ -1,0 +1,66 @@
+<main class="clinical-page">
+  <a mat-button [routerLink]="['/pacientes', patientId]">{{ 'CLINICAL.BACK' | translate }}</a>
+  <header>
+    <h1>{{ 'CLINICAL.TITLE' | translate }}</h1>
+    <p *ngIf="patient">{{ patient.fullName }} {{ patient.lastName }}</p>
+  </header>
+  <p *ngIf="error" role="alert" class="error">{{ error }}</p>
+  <form [formGroup]="form" (ngSubmit)="submit()" aria-labelledby="new-record-title">
+    <h2 id="new-record-title">{{ 'CLINICAL.NEW' | translate }}</h2>
+    <label
+      >{{ 'CLINICAL.TYPE' | translate
+      }}<select formControlName="type">
+        <option value="antecedent">{{ 'CLINICAL.TYPE_ANTECEDENT' | translate }}</option>
+        <option value="attention">{{ 'CLINICAL.TYPE_ATTENTION' | translate }}</option>
+        <option value="observation">{{ 'CLINICAL.TYPE_OBSERVATION' | translate }}</option>
+        <option value="indication">{{ 'CLINICAL.TYPE_INDICATION' | translate }}</option>
+      </select></label
+    >
+    <label
+      >{{ 'CLINICAL.CONTENT' | translate
+      }}<textarea formControlName="content" rows="6" maxlength="10000"></textarea>
+    </label>
+    <label>{{ 'CLINICAL.APPOINTMENT' | translate }}<input formControlName="appointmentId" /></label>
+    <label>{{ 'CLINICAL.CORRECTS' | translate }}<input formControlName="correctsRecordId" /></label>
+    <button mat-flat-button type="submit" [disabled]="saving">
+      {{ 'CLINICAL.SAVE' | translate }}
+    </button>
+  </form>
+  <section aria-live="polite">
+    <p *ngIf="loading">{{ 'COMMON.LOADING' | translate }}</p>
+    <article *ngFor="let record of records">
+      <header>
+        <strong>{{ label(record.type) | translate }}</strong
+        ><time [attr.datetime]="record.createdAt">{{
+          record.createdAt | date: 'dd/MM/yyyy HH:mm'
+        }}</time>
+      </header>
+      <p class="content">{{ record.content }}</p>
+      <small>{{ 'CLINICAL.AUTHOR' | translate }}: {{ record.authorName }}</small>
+      <div *ngIf="record.correctsRecordId">
+        <small>{{ 'CLINICAL.CORRECTION_OF' | translate }} {{ record.correctsRecordId }}</small>
+      </div>
+      <ul>
+        <li *ngFor="let attachment of record.attachments">
+          {{ attachment.fileName }}
+          <button type="button" (click)="open(record, attachment.id, true)">
+            {{ 'CLINICAL.PREVIEW' | translate }}
+          </button>
+          <button type="button" (click)="open(record, attachment.id, false)">
+            {{ 'CLINICAL.DOWNLOAD' | translate }}
+          </button>
+        </li>
+      </ul>
+      <label class="file"
+        >{{ 'CLINICAL.ATTACH' | translate
+        }}<input
+          type="file"
+          accept="application/pdf,image/jpeg,image/png"
+          (change)="attach(record, $event)"
+      /></label>
+    </article>
+    <button *ngIf="nextCursor && !loading" type="button" (click)="load(nextCursor)">
+      {{ 'CLINICAL.MORE' | translate }}
+    </button>
+  </section>
+</main>
