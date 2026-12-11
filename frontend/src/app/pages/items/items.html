@@ -109,8 +109,18 @@
               {{ 'ITEMS.OPEN_PATIENT' | translate: { name: displayName(patient) } }}
             </button>
 
-            <button mat-button type="button" (click)="referPatient(patient)">
+            <button *ngIf="patient.active" mat-button type="button" (click)="referPatient(patient)">
               {{ 'ITEMS.REFER' | translate }}
+            </button>
+
+            <button
+              *ngIf="isAdmin && !patient.active"
+              mat-button
+              type="button"
+              [disabled]="restoringPatientId === patient.id"
+              (click)="restorePatient(patient)"
+            >
+              {{ 'PATIENT.RESTORE' | translate }}
             </button>
           </mat-card-actions>
         </div>

@@ -7,6 +7,7 @@ import { FirestoreUserStore } from './firestore-user-store.js';
 import { FirestoreInstitutionStore } from './firestore-institution-store.js';
 import { FirestoreSpecialtyStore } from './firestore-specialty-store.js';
 import { FirestoreProfessionalStore } from './firestore-professional-store.js';
+import { FirestoreCenterStore } from './firestore-center-store.js';
 
 export async function startServer(options = {}) {
   const port = Number(options.port ?? process.env.PORT ?? 3000);
@@ -17,6 +18,7 @@ export async function startServer(options = {}) {
   const institutionStore = options.institutionStore ?? new FirestoreInstitutionStore(db);
   const specialtyStore = options.specialtyStore ?? new FirestoreSpecialtyStore(db);
   const professionalStore = options.professionalStore ?? new FirestoreProfessionalStore(db);
+  const centerStore = options.centerStore ?? new FirestoreCenterStore(db);
   const verifyIdToken =
     options.verifyIdToken ?? ((token) => auth.verifyIdToken(token, true));
   const setCustomUserClaims =
@@ -45,6 +47,7 @@ export async function startServer(options = {}) {
     institutionStore,
     specialtyStore,
     professionalStore,
+    centerStore,
     verifyIdToken,
     setCustomUserClaims,
     revokeRefreshTokens,

@@ -1,0 +1,108 @@
+<section class="referrals-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">{{ 'REFERRALS.EYEBROW' | translate }}</p>
+      <h1>{{ 'REFERRALS.TITLE' | translate }}</h1>
+      <p>{{ 'REFERRALS.DESCRIPTION' | translate }}</p>
+    </div>
+  </header>
+
+  <div class="filters-bar">
+    <label>
+      <span>{{ 'REFERRALS.STATUS' | translate }}</span>
+      <select [(ngModel)]="status" (change)="load()">
+        <option value="all">{{ 'REFERRALS.ALL' | translate }}</option>
+        <option value="draft">{{ 'REFERRAL.STATUS_DRAFT' | translate }}</option>
+        <option value="submitted">{{ 'REFERRAL.STATUS_SUBMITTED' | translate }}</option>
+        <option value="accepted">{{ 'REFERRAL.STATUS_ACCEPTED' | translate }}</option>
+        <option value="rejected">{{ 'REFERRAL.STATUS_REJECTED' | translate }}</option>
+        <option value="completed">{{ 'REFERRAL.STATUS_COMPLETED' | translate }}</option>
+        <option value="cancelled">{{ 'REFERRAL.STATUS_CANCELLED' | translate }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>{{ 'REFERRALS.PATIENT' | translate }}</span>
+      <select [(ngModel)]="patientId" (change)="load()">
+        <option value="">{{ 'REFERRALS.ALL' | translate }}</option>
+        <option *ngFor="let patient of patients" [value]="patient.id">
+          {{ patient.fullName }} {{ patient.lastName }}
+        </option>
+      </select>
+    </label>
+
+    <label>
+      <span>{{ 'REFERRALS.PRIORITY' | translate }}</span>
+      <select [(ngModel)]="priority" (change)="load()">
+        <option value="all">{{ 'REFERRALS.ALL' | translate }}</option>
+        <option value="low">{{ 'REFERRAL.PRIORITY_LOW' | translate }}</option>
+        <option value="normal">{{ 'REFERRAL.PRIORITY_NORMAL' | translate }}</option>
+        <option value="high">{{ 'REFERRAL.PRIORITY_HIGH' | translate }}</option>
+        <option value="urgent">{{ 'REFERRAL.PRIORITY_URGENT' | translate }}</option>
+      </select>
+    </label>
+
+    <label>
+      <span>{{ 'REFERRALS.FROM_DATE' | translate }}</span>
+      <input type="date" [(ngModel)]="fromDate" (change)="load()" />
+    </label>
+
+    <label>
+      <span>{{ 'REFERRALS.TO_DATE' | translate }}</span>
+      <input type="date" [(ngModel)]="toDate" (change)="load()" />
+    </label>
+  </div>
+
+  <app-ui-state
+    [loading]="isLoading"
+    [errorKey]="errorMessageKey"
+    [empty]="!isLoading && !errorMessageKey && referrals.length === 0"
+    [emptyKey]="'REFERRALS.EMPTY'"
+    [loadingKey]="'COMMON.LOADING'"
+  >
+    <div class="referrals-list">
+      <article *ngFor="let referral of referrals" class="referral-card">
+        <header>
+          <div>
+            <p>{{ patientName(referral.patientId) }}</p>
+            <h2>{{ referral.destination.name }}</h2>
+          </div>
+          <span class="status-pill" [attr.data-status]="referral.status">
+            {{ statusLabel(referral.status) }}
+          </span>
+        </header>
+        <p>{{ referral.destination.address }}</p>
+        <dl>
+          <div>
+            <dt>{{ 'REFERRALS.PRIORITY' | translate }}</dt>
+            <dd>{{ priorityLabel(referral.priority) }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'REFERRALS.CREATED_AT' | translate }}</dt>
+            <dd>{{ referral.createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+          </div>
+        </dl>
+        <div class="card-actions">
+          <a [routerLink]="['/derivaciones', referral.id]" class="button secondary">
+            {{ 'REFERRALS.OPEN' | translate }}
+          </a>
+          <a
+            *ngIf="referral.status === 'draft'"
+            [routerLink]="['/derivaciones', referral.id, 'editar']"
+            class="button secondary"
+          >
+            {{ 'REFERRALS.EDIT' | translate }}
+          </a>
+          <button
+            *ngIf="referral.status === 'draft'"
+            type="button"
+            class="button danger"
+            (click)="deleteDraft(referral)"
+          >
+            {{ 'REFERRALS.DELETE' | translate }}
+          </button>
+        </div>
+      </article>
+    </div>
+  </app-ui-state>
+</section>

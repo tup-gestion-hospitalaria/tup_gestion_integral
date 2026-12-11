@@ -35,10 +35,12 @@ function buildEvent(store, { action, actorId, fromStatus, toStatus, changes, at 
 }
 
 export class ReferralService {
-  constructor(referralStore, patientService, userStore) {
+  constructor(referralStore, patientService, userStore, options = {}) {
     this.store = referralStore;
     this.patientService = patientService;
     this.userStore = userStore;
+    this.professionalService = options.professionalService ?? null;
+    this.centerService = options.centerService ?? null;
   }
 
   canView(referral, actor) {
@@ -99,6 +101,68 @@ export class ReferralService {
     return uid;
   }
 
+  async assertRequestingProfessional(professionalId, actor) {
+    if (professionalId === undefined) {
+      return undefined;
+    }
+    if (!this.professionalService || !actor.institutionId) {
+      throw new ReferralServiceError(
+        400,
+        'El profesional solicitante requiere una institución.',
+        'PROFESSIONAL_INSTITUTION_REQUIRED'
+      );
+    }
+
+    const professional = await this.professionalService.getById(
+      professionalId,
+      actor.institutionId
+    );
+    if (!professional) {
+      throw new ReferralServiceError(
+        404,
+        'Profesional solicitante no encontrado.',
+        'PROFESSIONAL_NOT_FOUND'
+      );
+    }
+    if (!professional.active) {
+      throw new ReferralServiceError(
+        409,
+        'El profesional solicitante debe estar activo.',
+        'PROFESSIONAL_INACTIVE'
+      );
+    }
+
+    return professional.id;
+  }
+
+  async assertDestination(destination, actor) {
+    if (destination.source !== 'internal') {
+      return;
+    }
+    if (!this.centerService || !actor.institutionId) {
+      throw new ReferralServiceError(
+        400,
+        'El centro interno requiere una institución.',
+        'CENTER_INSTITUTION_REQUIRED'
+      );
+    }
+
+    const center = await this.centerService.getById(
+      destination.centerId ?? destination.healthsiteId,
+      actor.institutionId
+    );
+    if (!center) {
+      throw new ReferralServiceError(404, 'Centro interno no encontrado.', 'CENTER_NOT_FOUND');
+    }
+    if (!center.active) {
+      throw new ReferralServiceError(
+        409,
+        'El centro interno debe estar activo.',
+        'CENTER_INACTIVE'
+      );
+    }
+  }
+
   async findDuplicateOpen(patientId, healthsiteId) {
     const referrals = await this.store.listAll();
     return referrals.find(
@@ -112,10 +176,16 @@ export class ReferralService {
   async create(input, actor, { idempotencyKey = null } = {}) {
     await this.assertPatientReferrable(input.patientId);
     const responsibleId = await this.assertResponsibleUser(input.responsibleId, actor);
+    const requestingProfessionalId = await this.assertRequestingProfessional(
+      input.requestingProfessionalId,
+      actor
+    );
+    await this.assertDestination(input.destination, actor);
 
     const fingerprint = buildCreateBodyFingerprint({
       ...input,
-      responsibleId: input.responsibleId ?? null
+      responsibleId: input.responsibleId ?? null,
+      requestingProfessionalId: requestingProfessionalId ?? null
     });
     const bodyHash = hashBodyFingerprint(fingerprint);
 
@@ -169,6 +239,7 @@ export class ReferralService {
       notes: input.notes,
       priority: input.priority,
       responsibleId,
+      requestingProfessionalId,
       status: 'draft',
       rejectionReason: null,
       createdAt: now,
@@ -189,7 +260,8 @@ export class ReferralService {
         patientId: referral.patientId,
         destination: referral.destination,
         priority: referral.priority,
-        responsibleId: referral.responsibleId
+        responsibleId: referral.responsibleId,
+        requestingProfessionalId: referral.requestingProfessionalId
       },
       at: now
     });
@@ -256,6 +328,18 @@ export class ReferralService {
       referrals = referrals.filter((referral) => referral.status === query.status);
     }
 
+    if (query.priority) {
+      referrals = referrals.filter((referral) => referral.priority === query.priority);
+    }
+
+    if (query.fromDate) {
+      referrals = referrals.filter((referral) => referral.createdAt >= query.fromDate);
+    }
+
+    if (query.toDate) {
+      referrals = referrals.filter((referral) => referral.createdAt <= query.toDate);
+    }
+
     referrals.sort((left, right) => right.createdAt.localeCompare(left.createdAt));
     return referrals.map((referral) => referralToResponse(referral));
   }
@@ -305,8 +389,17 @@ export class ReferralService {
       responsibleId = await this.assertResponsibleUser(input.responsibleId, actor);
     }
 
+    let requestingProfessionalId = existing.requestingProfessionalId;
+    if (input.requestingProfessionalId !== undefined) {
+      requestingProfessionalId = await this.assertRequestingProfessional(
+        input.requestingProfessionalId,
+        actor
+      );
+    }
+
     const now = new Date().toISOString();
     const nextDestination = input.destination ?? existing.destination;
+    await this.assertDestination(nextDestination, actor);
     const nextLockKey = openLockKey(existing.patientId, nextDestination.healthsiteId);
     const previousLockKey = openLockKey(
       existing.patientId,
@@ -334,6 +427,7 @@ export class ReferralService {
       ...input,
       destination: nextDestination,
       responsibleId,
+      requestingProfessionalId,
       updatedAt: now,
       updatedBy: actor.uid
     };

@@ -28,6 +28,9 @@ import { SpecialtyStore } from './specialty-store.js';
 import { ProfessionalService } from './professional-service.js';
 import { ProfessionalStore } from './professional-store.js';
 import { registerInstitutionRoutes } from './institution-routes.js';
+import { CenterService } from './center-service.js';
+import { CenterStore } from './center-store.js';
+import { registerCenterRoutes } from './center-routes.js';
 import { ReferralStore } from './referral-store.js';
 import {
   createHealthsitesService,
@@ -58,13 +61,8 @@ export function createApp(store = new PatientStore(), options = {}) {
   const patientService = options.patientService ?? new PatientService(store);
   const userStore = options.userStore ?? new UserStore();
   const referralStore = options.referralStore ?? new ReferralStore();
-  const referralService =
-    options.referralService ??
-    createReferralService({
-      referralStore,
-      patientService,
-      userStore
-    });
+  const centerStore = options.centerStore ?? new CenterStore();
+  const centerService = options.centerService ?? new CenterService(centerStore);
   const institutionStore = options.institutionStore ?? new InstitutionStore();
   const specialtyStore = options.specialtyStore ?? new SpecialtyStore();
   const professionalStore = options.professionalStore ?? new ProfessionalStore();
@@ -112,6 +110,15 @@ export function createApp(store = new PatientStore(), options = {}) {
 
         return { ok: true, value: linkedUser };
       }
+    });
+  const referralService =
+    options.referralService ??
+    createReferralService({
+      referralStore,
+      patientService,
+      userStore,
+      professionalService,
+      centerService
     });
   const institutionService =
     options.institutionService ??
@@ -615,6 +622,12 @@ export function createApp(store = new PatientStore(), options = {}) {
     specialtyService,
     professionalService,
     deploymentInstitutionId,
+    allowAuthenticatedUsers,
+    allowAdmins
+  });
+
+  registerCenterRoutes(app, {
+    centerService,
     allowAuthenticatedUsers,
     allowAdmins
   });

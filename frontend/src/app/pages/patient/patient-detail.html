@@ -192,7 +192,7 @@
     <p class="status-text">{{ 'PATIENT.STATUS_DETAIL' | translate }}</p>
 
     <div class="acts">
-      <button type="button" class="btn" (click)="referPatient()">
+      <button *ngIf="patient.active" type="button" class="btn" (click)="referPatient()">
         {{ 'ITEMS.REFER' | translate }}
       </button>
 
@@ -201,13 +201,23 @@
       </button>
 
       <button
-        *ngIf="isAdmin"
+        *ngIf="isAdmin && patient.active"
         type="button"
         class="btn danger"
         (click)="deactivatePatient()"
         [disabled]="isDeleting"
       >
         {{ 'PATIENT.DEACTIVATE' | translate }}
+      </button>
+
+      <button
+        *ngIf="isAdmin && !patient.active"
+        type="button"
+        class="btn"
+        [disabled]="isRestoring"
+        (click)="restorePatient()"
+      >
+        {{ 'PATIENT.RESTORE' | translate }}
       </button>
     </div>
   </div>

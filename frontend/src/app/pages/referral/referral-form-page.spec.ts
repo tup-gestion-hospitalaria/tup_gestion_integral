@@ -8,6 +8,8 @@ import { Patient } from '../../models/patient';
 import { Referral } from '../../models/referral';
 import { ItemsService } from '../../services/items.service';
 import { PatientService } from '../../services/patient.service';
+import { ProfessionalService } from '../../services/professional.service';
+import { ReferralCenterService } from '../../services/referral-center.service';
 import { ReferralService } from '../../services/referral.service';
 import { TranslateService } from '@ngx-translate/core';
 import { ReferralFormPage } from './referral-form-page';
@@ -29,6 +31,13 @@ describe('ReferralFormPage', () => {
           useValue: { getPatient: vi.fn().mockReturnValue(of(samplePatient())) },
         },
         { provide: ItemsService, useValue: { getHealthsites: vi.fn().mockReturnValue(of([])) } },
+        { provide: ReferralCenterService, useValue: { getCenters: () => of([]) } },
+        {
+          provide: ProfessionalService,
+          useValue: {
+            getProfessionals: () => of({ items: [], page: 1, limit: 100, total: 0, totalPages: 0 }),
+          },
+        },
         { provide: ReferralService, useValue: { create } },
         { provide: TranslateService, useValue: { instant: (key: string) => key } },
       ],
@@ -74,6 +83,27 @@ describe('ReferralFormPage', () => {
           provide: ItemsService,
           useValue: { getHealthsites: vi.fn().mockReturnValue(of([healthsite])) },
         },
+        { provide: ReferralCenterService, useValue: { getCenters: () => of([]) } },
+        {
+          provide: ProfessionalService,
+          useValue: {
+            getProfessionals: () =>
+              of({
+                items: [
+                  {
+                    id: 'pro-1',
+                    firstName: 'Ana',
+                    lastName: 'Profesional',
+                    licenseNumber: 'MP-1',
+                  },
+                ],
+                page: 1,
+                limit: 100,
+                total: 1,
+                totalPages: 1,
+              }),
+          },
+        },
         { provide: ReferralService, useValue: { create } },
         { provide: TranslateService, useValue: { instant: (key: string) => key } },
       ],
@@ -82,7 +112,8 @@ describe('ReferralFormPage', () => {
     const component = TestBed.runInInjectionContext(() => new ReferralFormPage());
     component.ngOnInit();
     component.form.setValue({
-      healthsiteId: 'h-1',
+      destinationKey: 'external:h-1',
+      requestingProfessionalId: 'pro-1',
       reason: 'Evaluación especializada',
       priority: 'high',
       notes: 'Llevar estudios previos',
@@ -97,12 +128,14 @@ describe('ReferralFormPage', () => {
         patientId: 'p-1',
         destination: {
           healthsiteId: 'h-1',
+          source: 'external',
           name: 'Hospital Central',
           address: 'Calle 1',
         },
         reason: 'Evaluación especializada',
         priority: 'high',
         notes: 'Llevar estudios previos',
+        requestingProfessionalId: 'pro-1',
       },
       expect.any(String),
     );
@@ -145,6 +178,7 @@ function sampleReferral(): Referral {
     notes: 'Llevar estudios previos',
     priority: 'high',
     responsibleId: 'u-1',
+    requestingProfessionalId: 'pro-1',
     status: 'draft',
     rejectionReason: null,
     createdAt: '2026-11-05T00:00:00.000Z',

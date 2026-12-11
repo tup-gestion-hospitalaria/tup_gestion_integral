@@ -1,0 +1,79 @@
+.referrals-page {
+  padding: 1rem;
+}
+
+.page-header {
+  margin-bottom: 1rem;
+}
+
+.eyebrow {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.filters-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.filters-bar label {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.filters-bar select,
+.filters-bar input {
+  min-height: 2.5rem;
+  padding: 0.5rem;
+}
+
+.referrals-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+
+.referral-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+}
+
+.referral-card header,
+.card-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.referral-card h2,
+.referral-card p {
+  margin: 0;
+}
+
+.referral-card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.referral-card dt {
+  font-size: 0.75rem;
+  color: var(--muted-color);
+}
+
+.referral-card dd {
+  margin: 0.25rem 0 0;
+}
+
+.card-actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}

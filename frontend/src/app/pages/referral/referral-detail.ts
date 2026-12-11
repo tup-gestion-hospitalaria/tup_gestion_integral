@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { httpErrorMessageKey } from '../../core/http-error-message';
 import { patientDisplayName } from '../../core/validators/patient-validators';
@@ -13,6 +13,7 @@ import { PatientService } from '../../services/patient.service';
 import { ReferralService } from '../../services/referral.service';
 import { UserService } from '../../services/user.service';
 import { UiState } from '../../shared/ui-state';
+import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 @Component({
@@ -24,16 +25,19 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 })
 export class ReferralDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly referralService = inject(ReferralService);
   private readonly patientService = inject(PatientService);
   private readonly userService = inject(UserService);
   private readonly translate = inject(TranslateService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
 
   referral: Referral | null = null;
   patient: Patient | null = null;
   profile: UserProfile | null = null;
   isLoading = true;
   isTransitioning = false;
+  isDeleting = false;
   errorMessageKey = '';
   feedbackMessageKey = '';
   feedbackParams: Record<string, string> = {};
@@ -81,6 +85,10 @@ export class ReferralDetail implements OnInit {
       accepted: ['cancelled'],
     };
     return ownerTransitions[this.referral.status] ?? [];
+  }
+
+  get canEditDraft(): boolean {
+    return this.referral?.status === 'draft';
   }
 
   patientName(): string {
@@ -154,6 +162,40 @@ export class ReferralDetail implements OnInit {
       return;
     }
     this.runTransition('rejected', reason);
+  }
+
+  deleteDraft(): void {
+    if (!this.referral || this.referral.status !== 'draft' || this.isDeleting) {
+      return;
+    }
+
+    this.confirmDialog
+      .open({
+        titleKey: 'REFERRALS.DELETE_TITLE',
+        messageKey: 'REFERRALS.DELETE_MESSAGE',
+        messageParams: { destination: this.referral.destination.name },
+        confirmKey: 'REFERRALS.DELETE_CONFIRM',
+        cancelKey: 'COMMON.CANCEL',
+        danger: true,
+      })
+      .subscribe((confirmed) => {
+        if (!confirmed || !this.referral) {
+          return;
+        }
+
+        this.isDeleting = true;
+        this.referralService.deleteDraft(this.referral.id).subscribe({
+          next: () => {
+            this.isDeleting = false;
+            this.feedbackMessageKey = 'REFERRALS.DELETE_SUCCESS';
+            void this.router.navigate(['/derivaciones']);
+          },
+          error: () => {
+            this.isDeleting = false;
+            this.feedbackMessageKey = 'REFERRALS.DELETE_ERROR';
+          },
+        });
+      });
   }
 
   private loadReferral(): void {

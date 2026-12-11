@@ -176,11 +176,126 @@ paths:
       responses:
         '200':
           description: Lista normalizada de centros de salud
+  /api/v1/centers:
+    get:
+      summary: Listar centros internos de la institución
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: active
+          in: query
+          schema:
+            type: boolean
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Centros internos visibles para la institución
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Center'
+    post:
+      summary: Crear centro interno (solo admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CenterWrite'
+      responses:
+        '201':
+          description: Centro creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Center'
+  /api/v1/centers/{id}:
+    get:
+      summary: Obtener centro interno
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Centro encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Center'
+    patch:
+      summary: Actualizar centro interno (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CenterWrite'
+      responses:
+        '200':
+          description: Centro actualizado
+    delete:
+      summary: Desactivar centro interno (solo admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Centro desactivado
   /api/v1/referrals:
     get:
       summary: Listar derivaciones (propias para user, todas para admin)
       security:
         - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, submitted, accepted, rejected, completed, cancelled]
+        - name: priority
+          in: query
+          schema:
+            type: string
+            enum: [low, normal, high, urgent]
+        - name: fromDate
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: toDate
+          in: query
+          schema:
+            type: string
+            format: date-time
       responses:
         '200':
           description: Lista de derivaciones
@@ -229,9 +344,9 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        '204':
           description: Derivación eliminada
-  /api/v1/referrals/{id}/transition:
+  /api/v1/referrals/{id}/transitions:
     post:
       summary: Ejecutar transición de estado de derivación
       security:
@@ -794,6 +909,84 @@ components:
             $ref: '#/components/schemas/ScheduleSlot'
         active:
           type: boolean
+    Center:
+      type: object
+      required:
+        - id
+        - institutionId
+        - name
+        - address
+        - city
+        - phone
+        - email
+        - services
+        - active
+      properties:
+        id:
+          type: string
+        institutionId:
+          type: string
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        address:
+          type: string
+          minLength: 3
+          maxLength: 300
+        city:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        services:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 2
+            maxLength: 80
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CenterWrite:
+      type: object
+      additionalProperties: false
+      required: [name, address, city]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        address:
+          type: string
+          minLength: 3
+          maxLength: 300
+        city:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        services:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 2
+            maxLength: 80
         createdAt:
           type: string
           format: date-time
