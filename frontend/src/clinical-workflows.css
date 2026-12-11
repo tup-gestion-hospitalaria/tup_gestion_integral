@@ -1,0 +1,528 @@
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('assets/fonts/atkinson-hyperlegible-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC;
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('assets/fonts/atkinson-hyperlegible-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC;
+}
+
+.referral-flow-page {
+  --ink: #15231f;
+  --muted: #5d6965;
+  --paper: #f2f4ef;
+  --card: #fff;
+  --line: #d5dcd5;
+  --accent: #0c6654;
+  --accent-soft: #dceee8;
+  --danger: #a42c24;
+  margin: -1.5rem;
+  min-height: calc(100vh - 4.5rem);
+  padding-bottom: 7rem;
+  color: var(--ink);
+  background: radial-gradient(circle at 100% 0, #dce9df 0, transparent 30rem), var(--paper);
+  font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
+}
+
+.referral-flow-page .flow-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+  padding: 0.85rem clamp(0.75rem, 4vw, 2rem);
+  background: rgb(255 255 255 / 88%);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+}
+
+.referral-flow-page .back-link {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.referral-flow-page :is(.eyebrow, .kicker) {
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.referral-flow-page :is(.flow-layout, .detail-layout) {
+  width: min(100% - 2rem, 68rem);
+  margin: 0 auto;
+  padding-top: 3rem;
+}
+
+.referral-flow-page .flow-intro {
+  max-width: 48rem;
+  margin-bottom: 3rem;
+}
+
+.referral-flow-page :is(.flow-intro, .detail-hero) h1 {
+  margin: 0.2rem 0 0.6rem;
+  font-size: clamp(2.2rem, 6vw, 4.4rem);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+
+.referral-flow-page :is(.flow-intro p:last-child, .detail-hero p, .block-content > p, .muted) {
+  color: var(--muted);
+}
+
+.referral-flow-page .flow-block {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 2rem 0 3rem;
+  border-top: 2px solid var(--ink);
+}
+
+.referral-flow-page :is(.block-number, .card-heading span) {
+  color: var(--accent);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.referral-flow-page :is(.block-content, .detail-card, .transition-panel) h2 {
+  margin: 0;
+  font-size: 1.55rem;
+}
+
+.referral-flow-page .block-content > p {
+  margin: 0.35rem 0 1.5rem;
+}
+
+.referral-flow-page .fields-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+
+.referral-flow-page .wide {
+  grid-column: 1 / -1;
+}
+
+.referral-flow-page label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 800;
+}
+
+.referral-flow-page label span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.referral-flow-page :is(.control, .rejection-form textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem 0.85rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1.5px solid #83908a;
+  border-radius: 0.45rem;
+  font: inherit;
+}
+
+.referral-flow-page textarea.control {
+  resize: vertical;
+}
+
+.referral-flow-page
+  :is(
+    .control:focus,
+    .rejection-form textarea:focus,
+    .button:focus-visible,
+    .back-link:focus-visible
+  ) {
+  outline: 3px solid #76b9a8;
+  outline-offset: 2px;
+}
+
+.referral-flow-page .field-error {
+  margin: 0.35rem 0 0;
+  color: var(--danger);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.referral-flow-page .flow-actions {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.5rem;
+  padding: 0.75rem 2rem;
+  background: rgb(255 255 255 / 94%);
+  border-top: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+}
+
+.referral-flow-page :is(.flow-actions > div, .inline-actions) {
+  display: flex;
+  gap: 0.65rem;
+}
+
+.referral-flow-page .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 2.9rem;
+  padding: 0.65rem 1rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1.5px solid var(--ink);
+  border-radius: 0.45rem;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.referral-flow-page .button.primary {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.referral-flow-page .button.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.referral-flow-page .button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.referral-flow-page .feedback {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.referral-flow-page :is(.feedback.error, .feedback.success) {
+  width: min(100% - 2rem, 68rem);
+  margin: 2rem auto 0;
+  padding: 0.9rem 1rem;
+  border-radius: 0.45rem;
+}
+
+.referral-flow-page .feedback.error {
+  color: #7e211b;
+  background: #fae5e2;
+  border: 1px solid #e1b2ad;
+}
+
+.referral-flow-page .feedback.success {
+  color: #0a5848;
+  background: var(--accent-soft);
+  border: 1px solid #a9d1c5;
+}
+
+.referral-flow-page .flow-loading {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 5rem 1rem;
+  color: var(--muted);
+}
+
+.patient-ficha-page {
+  --ficha-ink: #18212b;
+  --ficha-paper: #f4f5f2;
+  --ficha-card: #fff;
+  --ficha-line: #d9ddd6;
+  --ficha-field-line: #8c978f;
+  --ficha-muted: #55606a;
+  --ficha-accent: #0e5a4b;
+  --ficha-accent-soft: #e3efea;
+  --ficha-danger: #a8281e;
+  --ficha-change: #c77a12;
+  --ficha-focus: #7fb8a8;
+  margin: -1.5rem;
+  min-height: calc(100vh - 4.5rem);
+  padding-bottom: 7rem;
+  color: var(--ficha-ink);
+  background: var(--ficha-paper);
+  font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.patient-ficha-page :is(button, a, .inp):focus-visible {
+  outline: 3px solid var(--ficha-focus);
+  outline-offset: 2px;
+}
+
+.patient-ficha-page .ficha-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 32px;
+  background: var(--ficha-card);
+  border-bottom: 1px solid var(--ficha-line);
+}
+
+.patient-ficha-page .ficha-top h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.patient-ficha-page .back-link {
+  color: var(--ficha-ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.patient-ficha-page .ficha-layout {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 40px 32px 24px;
+}
+
+.patient-ficha-page .intro h2 {
+  margin: 0 0 8px;
+  font-size: 32px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.patient-ficha-page .intro p {
+  margin: 0 0 28px;
+  color: var(--ficha-muted);
+}
+
+.patient-ficha-page .block {
+  padding: 20px 0 40px;
+  border-top: 2px solid var(--ficha-ink);
+}
+
+.patient-ficha-page .block-head h3 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.patient-ficha-page .block-head p {
+  margin: 0 0 22px;
+  color: var(--ficha-muted);
+  font-size: 15px;
+}
+
+.patient-ficha-page .fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.patient-ficha-page .field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.patient-ficha-page .field.wide {
+  grid-column: 1 / -1;
+}
+
+.patient-ficha-page .field label {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.patient-ficha-page .field-readonly .value {
+  min-height: 48px;
+  padding: 10px 12px;
+  background: var(--ficha-card);
+  border: 1.5px solid var(--ficha-line);
+  border-radius: 6px;
+  font-size: 16px;
+}
+
+.patient-ficha-page .inp {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  color: var(--ficha-ink);
+  background: #fff;
+  border: 1.5px solid var(--ficha-field-line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+}
+
+.patient-ficha-page .inp::placeholder {
+  color: #8a938c;
+}
+
+.patient-ficha-page .ficha-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 32px;
+  background: var(--ficha-card);
+  border-top: 1px solid var(--ficha-line);
+}
+
+.patient-ficha-page .status-text {
+  margin: 0;
+  color: var(--ficha-muted);
+  font-size: 15px;
+}
+
+.patient-ficha-page .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.patient-ficha-page .btn {
+  min-height: 48px;
+  padding: 0 22px;
+  color: var(--ficha-ink);
+  background: #fff;
+  border: 1.5px solid var(--ficha-ink);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.patient-ficha-page .btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.patient-ficha-page .btn.primary {
+  color: #fff;
+  background: var(--ficha-accent);
+  border-color: var(--ficha-accent);
+}
+
+.patient-ficha-page .btn.danger {
+  color: var(--ficha-danger);
+  border-color: var(--ficha-danger);
+}
+
+.patient-ficha-page .btn:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+@media (min-width: 48rem) {
+  .referral-flow-page .flow-actions,
+  .patient-ficha-page .ficha-bar {
+    left: 15rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .referral-flow-page .flow-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .referral-flow-page .flow-actions {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.75rem 0.75rem calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .patient-ficha-page .ficha-top {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .patient-ficha-page .ficha-top h1 {
+    overflow-wrap: anywhere;
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 620px) {
+  .patient-ficha-page .fields {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-ficha-page .ficha-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 20px 5rem;
+  }
+
+  .patient-ficha-page .status-text {
+    text-align: center;
+  }
+
+  .patient-ficha-page .acts .btn {
+    flex: 1;
+  }
+
+  .patient-ficha-page .ficha-layout {
+    padding: 24px 20px;
+  }
+}
+
+@media (max-width: 760px) {
+  .referral-flow-page {
+    margin: -1rem;
+  }
+
+  .referral-flow-page .flow-top {
+    padding: 0.8rem 1rem;
+  }
+
+  .referral-flow-page :is(.flow-layout, .detail-layout) {
+    padding-top: 2rem;
+  }
+
+  .referral-flow-page .flow-block {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+
+  .referral-flow-page .fields-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .referral-flow-page .flow-actions {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.75rem 1rem 4.75rem;
+  }
+
+  .referral-flow-page :is(.flow-actions > div, .inline-actions) {
+    flex-wrap: wrap;
+  }
+}
