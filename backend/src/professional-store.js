@@ -168,6 +168,17 @@ export class ProfessionalStore {
     return professional ? structuredClone(professional) : null;
   }
 
+  async findByUserId(userId) {
+    if (!userId) {
+      return null;
+    }
+    const professionalId = this.userIndex.get(userId);
+    if (!professionalId) {
+      return null;
+    }
+    return this.findById(professionalId);
+  }
+
   async insert(id, data) {
     this.assertIdentityUnique(data.institutionId, data);
 

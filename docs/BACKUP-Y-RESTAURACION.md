@@ -3,7 +3,7 @@
 ## 1. Alcance del respaldo
 
 Los datos críticos del sistema residen en:
-1. **Cloud Firestore:** colecciones `users`, `patients`, `referrals` y subcolecciones/registros de auditoría.
+1. **Cloud Firestore:** colecciones `users`, `patients`, `referrals`, registros clínicos, metadatos de adjuntos y `clinicalAccessAudit`.
 2. **Firebase Authentication:** cuentas de usuario, UIDs y custom claims (`role`).
 3. **Configuración de proyecto:** `firestore.rules`, `firestore.indexes.json`, `render.yaml` y variables de entorno (almacenadas de forma segura fuera del repositorio).
 

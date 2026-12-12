@@ -31,6 +31,15 @@ export class FirestoreAppointmentStore {
     }));
   }
 
+  async listForClinicalAccess(institutionId, patientId, professionalId) {
+    const snapshot = await this.appointments
+      .where('institutionId', '==', institutionId)
+      .where('patientId', '==', patientId)
+      .where('professionalId', '==', professionalId)
+      .get();
+    return this.mapSnapshot(snapshot);
+  }
+
   async findById(id) {
     const document = await this.appointments.doc(id).get();
     return document.exists ? { id: document.id, ...document.data() } : null;

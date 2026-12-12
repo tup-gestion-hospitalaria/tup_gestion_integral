@@ -7,6 +7,7 @@ import { authGuard } from './core/guards/auth-guard';
 import { autoLoginGuard } from './core/guards/auto-login-guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 import { appointmentManagementGuard } from './core/guards/appointment-management-guard';
+import { clinicalRecordGuard } from './core/guards/clinical-record-guard';
 
 export const routes: Routes = [
   {
@@ -47,6 +48,12 @@ export const routes: Routes = [
         path: 'items/:id',
         loadComponent: () => import('./pages/patient/patient-detail').then((m) => m.PatientDetail),
         canActivate: [approvedAccountGuard],
+      },
+      {
+        path: 'pacientes/:id/historial',
+        loadComponent: () =>
+          import('./pages/clinical-records/clinical-records').then((m) => m.ClinicalRecordsPage),
+        canActivate: [clinicalRecordGuard],
       },
       {
         path: 'pacientes/:id/derivar',

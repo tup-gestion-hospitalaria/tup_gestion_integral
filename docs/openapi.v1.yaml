@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Gestión Integral Hospitalaria API
   version: 1.0.0
-  description: API REST versionada bajo /api/v1 para gestión de usuarios, instituciones, especialidades, profesionales, pacientes, centros de derivación y derivaciones.
+  description: API REST versionada bajo /api/v1 para gestión de usuarios, instituciones, especialidades, profesionales, pacientes, turnos, historial clínico y derivaciones.
 servers:
   - url: http://localhost:3000
     description: Desarrollo local
@@ -757,6 +757,85 @@ paths:
         '403': { description: Transición no autorizada o turno ajeno }
         '404': { description: Turno no encontrado }
         '409': { description: Estado terminal, transición o versión inválida }
+  /api/v1/patients/{patientId}/clinical-records:
+    parameters:
+      - name: patientId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Listar cronológicamente el historial clínico del paciente
+      description: Solo professional canónico, aprobado y activo, vinculado a un profesional activo de la institución y con relación asistencial vigente. La ventana provisional abre 24 h antes del turno confirmado y cierra al finalizarlo, o 48 h después de la atención. Admin, administrative y user legado reciben 403.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Página de registros, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicalRecordPage' } } } }
+        '400': { description: Filtros inválidos o cursor de paginación inexistente (INVALID_CURSOR) }
+        '401': { description: No autenticado }
+        '403': { description: Cuenta o relación clínica no autorizada }
+        '404': { description: Paciente no encontrado en la institución }
+    post:
+      summary: Crear un registro clínico inmutable o una corrección
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ClinicalRecordCreate' } } }
+      responses:
+        '201': { description: Registro creado, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicalRecord' } } } }
+        '400': { description: Cuerpo o vínculo de turno inválido }
+        '403': { description: Sin autorización clínica }
+        '404': { description: Paciente o registro corregido inexistente }
+  /api/v1/patients/{patientId}/clinical-records/{recordId}:
+    get:
+      summary: Consultar un registro clínico
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string } }
+        - { name: recordId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Registro, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicalRecord' } } } }
+        '403': { description: Sin autorización clínica }
+        '404': { description: Registro no encontrado }
+  /api/v1/patients/{patientId}/clinical-records/{recordId}/attachments:
+    post:
+      summary: Adjuntar un PDF, JPG o PNG privado (máximo configurable, 10 MiB por defecto)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string } }
+        - { name: recordId, in: path, required: true, schema: { type: string } }
+        - { name: X-File-Name, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/pdf: { schema: { type: string, format: binary } }
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/png: { schema: { type: string, format: binary } }
+      responses:
+        '201': { description: Metadatos del adjunto, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicalAttachment' } } } }
+        '400': { description: Extensión o firma inválida }
+        '403': { description: Sin autorización clínica }
+        '413': { description: Archivo demasiado grande }
+        '415': { description: MIME no permitido }
+  /api/v1/patients/{patientId}/clinical-records/{recordId}/attachments/{attachmentId}/download:
+    get:
+      summary: Descargar un adjunto clínico autenticado
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string } }
+        - { name: recordId, in: path, required: true, schema: { type: string } }
+        - { name: attachmentId, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: Binario privado }, '403': { description: Sin autorización clínica }, '404': { description: Adjunto inexistente } }
+  /api/v1/patients/{patientId}/clinical-records/{recordId}/attachments/{attachmentId}/preview:
+    get:
+      summary: Previsualizar un adjunto clínico autenticado
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string } }
+        - { name: recordId, in: path, required: true, schema: { type: string } }
+        - { name: attachmentId, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: Binario privado inline }, '403': { description: Sin autorización clínica }, '404': { description: Adjunto inexistente } }
 components:
   securitySchemes:
     bearerAuth:
@@ -1131,3 +1210,45 @@ components:
         limit: { type: integer }
         total: { type: integer }
         totalPages: { type: integer }
+    ClinicalAttachment:
+      type: object
+      required: [id, fileName, contentType, size, uploadedAt, uploadedBy]
+      properties:
+        id: { type: string }
+        fileName: { type: string }
+        contentType: { type: string, enum: [application/pdf, image/jpeg, image/png] }
+        size: { type: integer, minimum: 1 }
+        uploadedAt: { type: string, format: date-time }
+        uploadedBy: { type: string }
+    ClinicalRecord:
+      type: object
+      required: [id, institutionId, patientId, professionalId, type, content, version, attachments, createdAt, createdBy]
+      properties:
+        id: { type: string }
+        institutionId: { type: string }
+        patientId: { type: string }
+        professionalId: { type: string }
+        authorName: { type: string }
+        type: { type: string, enum: [antecedent, attention, observation, indication] }
+        content: { type: string, minLength: 1, maxLength: 10000 }
+        appointmentId: { type: string, nullable: true }
+        correctsRecordId: { type: string, nullable: true, description: Referencia inmutable al registro corregido; el original no se modifica. }
+        version: { type: integer, minimum: 1 }
+        attachments: { type: array, items: { $ref: '#/components/schemas/ClinicalAttachment' } }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+    ClinicalRecordCreate:
+      type: object
+      additionalProperties: false
+      required: [type, content]
+      properties:
+        type: { type: string, enum: [antecedent, attention, observation, indication] }
+        content: { type: string, minLength: 1, maxLength: 10000 }
+        appointmentId: { type: string, nullable: true, description: Debe pertenecer al paciente, institución y profesional y estar dentro de la ventana temporal vigente. }
+        correctsRecordId: { type: string, nullable: true }
+    ClinicalRecordPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ClinicalRecord' } }
+        nextCursor: { type: string, nullable: true }
