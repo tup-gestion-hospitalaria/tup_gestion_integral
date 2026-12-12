@@ -13,7 +13,22 @@ const professional = { id: 'professional-1', active: true, institutionId: 'insti
 const appointment = { id: 'appointment-1', institutionId: 'institution-1', patientId: patient.id, professionalId: professional.id, status: 'attended', startsAt: '2026-12-10T12:00:00.000Z', endsAt: '2026-12-10T12:30:00.000Z', updatedAt: '2026-12-10T12:30:00.000Z' };
 const actor = { uid: professional.userId, role: 'professional', profileRole: 'professional', status: 'approved', active: true, institutionId: 'institution-1', requestId: 'request-1' };
 
-function setup({ appointments = [appointment], linkedProfessional = professional, clock = now, accessConfig } = {}) {
+function filterAppointments(appointments, institutionId, patientId, professionalId) {
+  return appointments.filter(
+    (item) =>
+      item.institutionId === institutionId &&
+      item.patientId === patientId &&
+      item.professionalId === professionalId
+  );
+}
+
+function setup({
+  appointments = [appointment],
+  linkedProfessional = professional,
+  clock = now,
+  accessConfig,
+  patientData = patient
+} = {}) {
   const recordStore = new ClinicalRecordStore();
   const attachmentStore = new ClinicalAttachmentStore();
   const auditStore = new ClinicalAuditStore();
@@ -21,12 +36,19 @@ function setup({ appointments = [appointment], linkedProfessional = professional
     recordStore,
     attachmentStore,
     auditStore,
-    patientService: { getById: async (id) => id === patient.id ? patient : null },
-    professionalService: { getByUserId: async () => linkedProfessional },
-    appointmentStore: { listAll: async () => appointments, findById: async (id) => appointments.find((x) => x.id === id) ?? null },
+    patientService: { getById: async (id) => (id === patientData.id ? patientData : null) },
+    professionalService: {
+      getByUserId: async () => linkedProfessional,
+      findStoredByUserId: async () => linkedProfessional
+    },
+    appointmentStore: {
+      listForClinicalAccess: async (institutionId, patientId, professionalId) =>
+        filterAppointments(appointments, institutionId, patientId, professionalId),
+      findById: async (id) => appointments.find((x) => x.id === id) ?? null
+    },
     maxAttachmentBytes: 1024,
     accessConfig,
-    now: () => clock
+    now: typeof clock === 'function' ? clock : () => clock
   });
   return { service, recordStore, attachmentStore, auditStore };
 }
@@ -74,9 +96,44 @@ test('rechaza turnos ajenos y valida firma, MIME, extensión y tamaño de adjunt
   const record = await service.create(patient.id, { type: 'observation', content: 'Adjunto válido', appointmentId: null, correctsRecordId: null }, actor);
   await assert.rejects(() => service.upload(patient.id, record.id, { buffer: Buffer.from('not-pdf'), contentType: 'application/pdf', fileName: 'estudio.pdf' }, actor), /contenido del archivo/);
   const attachment = await service.upload(patient.id, record.id, { buffer: Buffer.from([0x25,0x50,0x44,0x46,0x2d]), contentType: 'application/pdf', fileName: 'estudio.pdf' }, actor);
+  assert.equal(Object.hasOwn(attachment, 'path'), false);
   const downloaded = await service.download(patient.id, record.id, attachment.id, actor);
   assert.equal(downloaded.buffer.toString('ascii'), '%PDF-');
   assert.equal(downloaded.attachment.path.includes('/institution-1/patient-1/'), true);
+});
+
+test('rechaza pacientes inactivos o sin flag active y cursores inválidos', async () => {
+  await assert.rejects(
+    () => setup({ patientData: { ...patient, active: false } }).service.list(patient.id, { limit: 20, cursor: null }, actor),
+  (error) => error instanceof ClinicalRecordError && error.status === 403
+  );
+  await assert.rejects(
+    () => setup({ patientData: { ...patient, active: undefined } }).service.list(patient.id, { limit: 20, cursor: null }, actor),
+  (error) => error instanceof ClinicalRecordError && error.status === 403
+  );
+  await assert.rejects(
+    () => setup({ linkedProfessional: { ...professional, active: false } }).service.list(patient.id, { limit: 20, cursor: null }, actor),
+  (error) => error instanceof ClinicalRecordError && error.status === 403
+  );
+  let tick = 0;
+  const { service } = setup({
+    clock: () => new Date(new Date('2026-12-11T12:00:00.000Z').getTime() + tick++ * 1000)
+  });
+  await service.create(patient.id, { type: 'observation', content: 'Primero', appointmentId: null, correctsRecordId: null }, actor);
+  const second = await service.create(patient.id, { type: 'observation', content: 'Segundo', appointmentId: null, correctsRecordId: null }, actor);
+  await assert.rejects(
+    () => service.list(patient.id, { limit: 1, cursor: 'missing-cursor' }, actor),
+    (error) => error instanceof ClinicalRecordError && error.code === 'INVALID_CURSOR'
+  );
+  const firstPage = await service.list(patient.id, { limit: 1, cursor: null }, actor);
+  assert.equal(firstPage.items.length, 1);
+  assert.equal(firstPage.nextCursor, firstPage.items[0].id);
+  const secondPage = await service.list(patient.id, { limit: 1, cursor: firstPage.nextCursor }, actor);
+  assert.equal(secondPage.items.length, 1);
+  assert.notEqual(secondPage.items[0].id, firstPage.items[0].id);
+  const pageIds = new Set([firstPage.items[0].id, secondPage.items[0].id]);
+  assert.equal(pageIds.size, 2);
+  assert.equal(pageIds.has(second.id), true);
 });
 
 test('conserva inmutable el registro y audita accesos sin contenido clínico', async () => {

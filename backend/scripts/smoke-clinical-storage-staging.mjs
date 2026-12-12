@@ -190,8 +190,10 @@ try {
   });
   assert.equal(uploadResult.response.status, 201, 'Falló la carga del adjunto por API.');
   const attachment = uploadResult.payload;
-  attachmentPath = attachment.path;
-  assert.equal(typeof attachmentPath, 'string', 'La API no persistió la ruta interna del adjunto.');
+  assert.equal(Object.hasOwn(attachment, 'path'), false, 'La API expuso la ruta interna del adjunto.');
+  const persistedAttachmentSnap = await recordRef.collection('attachments').doc(attachment.id).get();
+  attachmentPath = persistedAttachmentSnap.data()?.path ?? null;
+  assert.equal(typeof attachmentPath, 'string', 'Firestore no persistió la ruta interna del adjunto.');
   assert.equal(JSON.stringify(attachment).includes('signedUrl'), false, 'La API expuso una URL firmada.');
   assert.equal(JSON.stringify(attachment).includes('publicUrl'), false, 'La API expuso una URL pública.');
   assert.deepEqual((await recordRef.get()).data(), original, 'Adjuntar modificó el documento clínico inmutable.');

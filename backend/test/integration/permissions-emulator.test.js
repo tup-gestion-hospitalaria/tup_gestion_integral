@@ -695,13 +695,16 @@ test('GI-26 persiste historial y adjuntos privados sólo para el profesional rel
   });
   assert.equal(uploadResponse.status, 201);
   const attachment = await uploadResponse.json();
-  assert.equal(attachment.path.startsWith('clinical/inst-hospital-italiano/patient-1/'), true);
-  assert.equal((await bucket.file(attachment.path).exists())[0], true);
+  assert.equal(Object.hasOwn(attachment, 'path'), false);
+  const persistedAttachment = await persisted.ref.collection('attachments').doc(attachment.id).get();
+  assert.equal(persistedAttachment.exists, true);
+  const storedPath = persistedAttachment.data().path;
+  assert.equal(typeof storedPath, 'string');
+  assert.equal(storedPath.startsWith('clinical/inst-hospital-italiano/patient-1/'), true);
+  assert.equal((await bucket.file(storedPath).exists())[0], true);
   const unchangedRecord = (await persisted.ref.get()).data();
   assert.equal(Object.hasOwn(unchangedRecord, 'attachments'), false);
   assert.equal(Object.hasOwn(unchangedRecord, 'updatedAt'), false);
-  const persistedAttachment = await persisted.ref.collection('attachments').doc(attachment.id).get();
-  assert.equal(persistedAttachment.exists, true);
 
   const downloadResponse = await fetch(`${baseUrl}${path}/${created.id}/attachments/${attachment.id}/download`, {
     headers: { Authorization: `Bearer ${tokens.professional}` }
@@ -715,7 +718,7 @@ test('GI-26 persiste historial y adjuntos privados sólo para el profesional rel
   assert.equal(auditSnapshot.docs.some((item) => item.data().action === 'clinical-attachment.download'), true);
   assert.equal(auditSnapshot.docs.some((item) => JSON.stringify(item.data()).includes('GI26_SYNTHETIC')), false);
 
-  await bucket.file(attachment.path).delete({ ignoreNotFound: true });
+  await bucket.file(storedPath).delete({ ignoreNotFound: true });
   await db.recursiveDelete(db.collection('patients').doc('patient-1').collection('clinicalRecords'));
 });
 

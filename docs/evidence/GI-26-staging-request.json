@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "phase": "validate-restoration",
+  "phase": "prepared",
   "prNumber": 49,
   "branch": "26-historial-clinico",
-  "reviewedCommitSha": "bd12192a5392361d3c4c8a46d04f2527b2857838",
-  "requestBaseSha": "18c8782cfd57f70ed6080411237421b5df09bf63",
-  "expectedCommitSha": "d8cdaf698da1cfb84a4ad2884be9714e2083b00b",
-  "habitualCommitSha": "d8cdaf698da1cfb84a4ad2884be9714e2083b00b",
-  "attempt": 3,
-  "requestedAt": "2026-12-12T02:22:25Z",
+  "reviewedCommitSha": null,
+  "requestBaseSha": null,
+  "expectedCommitSha": null,
+  "habitualCommitSha": null,
+  "attempt": 0,
+  "requestedAt": "2026-12-11T00:00:00Z",
   "manualChecks": {
-    "autoDeployRestored": true,
+    "autoDeployRestored": false,
     "productionUntouched": true
   },
-  "reason": "Reintentar la validación final restaurada después de ampliar el checkout para verificar el SHA revisado histórico"
+  "reason": "Plantilla preparada; no autoriza despliegues ni accede a secretos"
 }

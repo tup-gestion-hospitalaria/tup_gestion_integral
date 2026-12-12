@@ -25,7 +25,27 @@ export class ClinicalRecordStore {
     return { ...structuredClone(record), attachments: structuredClone(this.attachments.get(this.attachmentKey(patientId, record.id)) ?? []) };
   }
   async findById(patientId, id) { return this.withAttachments(patientId, this.key(patientId).get(id)); }
-  async list(patientId) { return [...this.key(patientId).values()].map((value) => this.withAttachments(patientId, value)); }
+  async list(patientId, { limit, cursor, institutionId }) {
+    const records = [...this.key(patientId).values()]
+      .filter((item) => item.institutionId === institutionId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    let start = 0;
+    if (cursor) {
+      const cursorIndex = records.findIndex((item) => item.id === cursor);
+      if (cursorIndex === -1) {
+        const error = new Error('Cursor de paginación no válido.');
+        error.code = 'INVALID_CURSOR';
+        throw error;
+      }
+      start = cursorIndex + 1;
+    }
+    const page = records.slice(start, start + limit);
+    const items = page.map((value) => this.withAttachments(patientId, value));
+    return {
+      items,
+      nextCursor: start + limit < records.length ? items.at(-1)?.id ?? null : null
+    };
+  }
   async addAttachment(patientId, recordId, attachment) {
     const record = this.key(patientId).get(recordId);
     if (!record) return null;

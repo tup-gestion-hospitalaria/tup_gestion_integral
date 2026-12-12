@@ -772,7 +772,7 @@ paths:
         - { name: cursor, in: query, schema: { type: string } }
       responses:
         '200': { description: Página de registros, content: { application/json: { schema: { $ref: '#/components/schemas/ClinicalRecordPage' } } } }
-        '400': { description: Filtros inválidos }
+        '400': { description: Filtros inválidos o cursor de paginación inexistente (INVALID_CURSOR) }
         '401': { description: No autenticado }
         '403': { description: Cuenta o relación clínica no autorizada }
         '404': { description: Paciente no encontrado en la institución }

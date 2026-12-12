@@ -92,13 +92,11 @@ export class ClinicalRecordsPage implements OnInit {
   attach(record: ClinicalRecord, event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    this.recordsService
-      .upload(this.patientId, record.id, file)
-      .subscribe({
-        next: (attachment) => (record.attachments = [...record.attachments, attachment]),
-        error: (e: HttpErrorResponse) =>
-          (this.error = e.error?.message ?? 'No se pudo adjuntar el archivo.'),
-      });
+    this.recordsService.upload(this.patientId, record.id, file).subscribe({
+      next: (attachment) => (record.attachments = [...record.attachments, attachment]),
+      error: (e: HttpErrorResponse) =>
+        (this.error = e.error?.message ?? 'No se pudo adjuntar el archivo.'),
+    });
   }
   open(record: ClinicalRecord, attachmentId: string, preview: boolean) {
     this.recordsService.download(this.patientId, record.id, attachmentId, preview).subscribe({
@@ -106,12 +104,14 @@ export class ClinicalRecordsPage implements OnInit {
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement('a');
         anchor.href = url;
+        anchor.rel = 'noopener';
         if (preview) anchor.target = '_blank';
-        else
+        else {
           anchor.download =
             record.attachments.find((x) => x.id === attachmentId)?.fileName ?? 'adjunto';
+          setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        }
         anchor.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
       error: () => (this.error = 'No se pudo acceder al adjunto.'),
     });

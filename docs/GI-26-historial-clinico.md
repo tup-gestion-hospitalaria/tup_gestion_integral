@@ -6,11 +6,15 @@ Los registros se almacenan en Firestore bajo `patients/{patientId}/clinicalRecor
 
 Los metadatos de documentos se almacenan en `patients/{patientId}/clinicalRecords/{recordId}/attachments/{attachmentId}`. Separarlos evita modificar el documento clínico cuando se incorpora un adjunto. El API los compone en la respuesta por compatibilidad con la interfaz.
 
-Los binarios usan la ruta `clinical/{institutionId}/{patientId}/{recordId}/{attachmentId}.{ext}`. El servidor genera identificador y ruta. PDF, JPG y PNG se validan por MIME, extensión y magic bytes; el límite se configura con `CLINICAL_ATTACHMENT_MAX_BYTES` (10 MiB por defecto). Si falla la persistencia de metadatos se elimina el objeto subido. No se generan URLs públicas, firmadas ni tokens de descarga: vista previa y descarga siempre pasan por la API.
+Los binarios usan la ruta `clinical/{institutionId}/{patientId}/{recordId}/{attachmentId}.{ext}`. El servidor genera identificador y ruta internamente; **no se expone `path` en las respuestas JSON** (solo metadatos visibles para el cliente). PDF, JPG y PNG se validan por MIME, extensión y magic bytes; el límite se configura con `CLINICAL_ATTACHMENT_MAX_BYTES` (10 MiB por defecto). Si falla la persistencia de metadatos se elimina el objeto subido. No se generan URLs públicas, firmadas ni tokens de descarga: vista previa y descarga siempre pasan por la API.
+
+El alta y el detalle JSON del historial aceptan cuerpos de hasta **64 KiB** para admitir contenidos de hasta 10.000 caracteres; el resto de la API conserva el límite global de 8 KiB.
 
 ## Autorización cerrada y ventana temporal
 
-Sólo accede una cuenta `professional` canónica, aprobada y activa, vinculada a un profesional activo de la misma institución y al paciente mediante un turno vigente. `admin`, `administrative`, `user` legado, cuentas pendientes/rechazadas/deshabilitadas, roles inconsistentes y profesionales inactivos reciben `403`.
+Sólo accede una cuenta `professional` canónica, aprobada y activa, vinculada a un profesional con `active: true` en el documento almacenado de la misma institución y al paciente con `active: true` mediante un turno vigente. La autorización resuelve el profesional por `professionalUsers/{uid}` y consulta únicamente los turnos de esa institución, paciente y profesional (no escanea colecciones completas). `admin`, `administrative`, `user` legado, cuentas pendientes/rechazadas/deshabilitadas, roles inconsistentes y profesionales inactivos reciben `403`.
+
+El listado pagina en Firestore por `institutionId` y `createdAt` descendente; hidrata adjuntos solo de la página actual. Un `cursor` inválido responde `400` con código `INVALID_CURSOR`.
 
 La relación se reevalúa en backend para cada listado, detalle, alta, carga, vista previa o descarga:
 

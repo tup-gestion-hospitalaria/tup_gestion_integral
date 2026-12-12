@@ -1,8 +1,23 @@
 import { CLINICAL_ATTACHMENT_TYPES, validateClinicalAttachment } from './clinical-attachment-store.js';
 import { clinicalAccessConfig, evaluateClinicalAccess } from './clinical-access-policy.js';
+import { normalizeStoredProfessional } from './professional-schema.js';
 
 export class ClinicalRecordError extends Error {
   constructor(status, message, code) { super(message); this.status = status; this.code = code; }
+}
+
+function stripAttachmentPath(attachment) {
+  if (!attachment) return attachment;
+  const { path: _path, ...rest } = attachment;
+  return rest;
+}
+
+function stripRecordPaths(record) {
+  if (!record) return record;
+  return {
+    ...record,
+    attachments: (record.attachments ?? []).map(stripAttachmentPath)
+  };
 }
 
 export class ClinicalRecordService {
@@ -42,15 +57,18 @@ export class ClinicalRecordService {
     if (!patient || (patient.institutionId && patient.institutionId !== actor.institutionId)) {
       return this.deny(patientId, actor, action, 'PATIENT_NOT_FOUND_OR_FOREIGN', resource, 404, 'PATIENT_NOT_FOUND');
     }
-    if (patient.active === false) return this.deny(patientId, actor, action, 'INACTIVE_PATIENT', resource);
+    if (patient.active !== true) return this.deny(patientId, actor, action, 'INACTIVE_PATIENT', resource);
 
-    const professional = await this.professionalService.getByUserId(actor.uid, actor.institutionId);
-    if (!professional || professional.active === false || professional.institutionId !== actor.institutionId) {
+    const storedProfessional = await this.professionalService.findStoredByUserId(actor.uid, actor.institutionId);
+    if (!storedProfessional || storedProfessional.active !== true) {
       return this.deny(patientId, actor, action, 'INACTIVE_OR_UNLINKED_PROFESSIONAL', resource);
     }
+    const professional = normalizeStoredProfessional(storedProfessional);
 
-    const related = (await this.appointmentStore.listAll()).filter((item) =>
-      item.institutionId === actor.institutionId && item.patientId === patientId && item.professionalId === professional.id
+    const related = await this.appointmentStore.listForClinicalAccess(
+      actor.institutionId,
+      patientId,
+      professional.id
     );
     const evaluations = related.map((appointment) => ({ appointment, evaluation: evaluateClinicalAccess(appointment, this.now(), this.accessConfig) }));
     const grant = evaluations.find(({ evaluation }) => evaluation.allowed);
@@ -97,15 +115,28 @@ export class ClinicalRecordService {
   async get(patientId, recordId, actor) {
     await this.authorize(patientId, actor, 'clinical-record.read', { recordId });
     const record = await this.recordStore.findById(patientId, recordId);
-    return !record || record.institutionId !== actor.institutionId ? null : record;
+    if (!record || record.institutionId !== actor.institutionId) return null;
+    return stripRecordPaths(record);
   }
 
   async list(patientId, { limit, cursor }, actor) {
     await this.authorize(patientId, actor, 'clinical-record.list');
-    const records = (await this.recordStore.list(patientId)).filter((item) => item.institutionId === actor.institutionId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const start = cursor ? records.findIndex((item) => item.id === cursor) + 1 : 0;
-    const items = records.slice(start, start + limit);
-    return { items, nextCursor: start + limit < records.length ? items.at(-1)?.id ?? null : null };
+    try {
+      const page = await this.recordStore.list(patientId, {
+        limit,
+        cursor,
+        institutionId: actor.institutionId
+      });
+      return {
+        items: page.items.map(stripRecordPaths),
+        nextCursor: page.nextCursor
+      };
+    } catch (error) {
+      if (error.code === 'INVALID_CURSOR') {
+        throw new ClinicalRecordError(400, 'El cursor de paginación no es válido.', 'INVALID_CURSOR');
+      }
+      throw error;
+    }
   }
 
   async upload(patientId, recordId, file, actor) {
@@ -122,7 +153,7 @@ export class ClinicalRecordService {
     try {
       const updated = await this.recordStore.addAttachment(patientId, recordId, metadata);
       if (!updated) throw new Error('Registro no encontrado.');
-      return metadata;
+      return stripAttachmentPath(metadata);
     } catch (error) {
       await this.attachmentStore.delete(path);
       throw error;

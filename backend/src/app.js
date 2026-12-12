@@ -297,7 +297,13 @@ export function createApp(store = new PatientStore(), options = {}) {
     app.use(rateLimiter);
   }
 
-  app.use(express.json({ limit: options.bodyLimit ?? '8kb' }));
+  app.use((request, response, next) => {
+    const clinicalRecordJson = /\/api\/v1\/patients\/[^/]+\/clinical-records(?:\/[^/]+)?$/.test(
+      request.path
+    );
+    const limit = options.bodyLimit ?? (clinicalRecordJson ? '64kb' : '8kb');
+    return express.json({ limit })(request, response, next);
+  });
 
   // Rutas de Usuario (GI-04 / Contrato v1)
   // Perfil propio (accesible incluso si está pending para ver el estado de su cuenta)

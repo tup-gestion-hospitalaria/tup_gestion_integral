@@ -24,9 +24,29 @@ export class FirestoreClinicalRecordStore {
     const doc = await ref.get();
     return doc.exists ? this.hydrate(ref, { id: doc.id, ...doc.data() }) : null;
   }
-  async list(patientId) {
-    const snap = await this.collection(patientId).orderBy('createdAt', 'desc').get();
-    return Promise.all(snap.docs.map((doc) => this.hydrate(doc.ref, { id: doc.id, ...doc.data() })));
+  async list(patientId, { limit, cursor, institutionId }) {
+    let query = this.collection(patientId)
+      .where('institutionId', '==', institutionId)
+      .orderBy('createdAt', 'desc')
+      .limit(limit);
+    if (cursor) {
+      const cursorRef = this.collection(patientId).doc(cursor);
+      const cursorSnap = await cursorRef.get();
+      if (!cursorSnap.exists || cursorSnap.data().institutionId !== institutionId) {
+        const error = new Error('Cursor de paginación no válido.');
+        error.code = 'INVALID_CURSOR';
+        throw error;
+      }
+      query = query.startAfter(cursorSnap);
+    }
+    const snap = await query.get();
+    const items = await Promise.all(
+      snap.docs.map((doc) => this.hydrate(doc.ref, { id: doc.id, ...doc.data() }))
+    );
+    return {
+      items,
+      nextCursor: snap.docs.length === limit ? snap.docs.at(-1).id : null
+    };
   }
   async addAttachment(patientId, recordId, attachment) {
     const ref = this.collection(patientId).doc(recordId);
