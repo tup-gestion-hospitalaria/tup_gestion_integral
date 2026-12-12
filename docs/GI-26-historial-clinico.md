@@ -29,13 +29,15 @@ Las respuestas de documentos usan `Cache-Control: private, no-store`. La clave d
 
 ## Proveedores por entorno
 
-- **Staging:** bucket privado Supabase configurado con `SUPABASE_URL`, `SUPABASE_SECRET_KEY` y `SUPABASE_STORAGE_BUCKET`; el inicio falla cerrado si falta una variable. El bucket debe admitir sólo PDF/JPEG/PNG y al menos 10 MiB.
+- **Staging:** bucket privado Supabase configurado con `SUPABASE_URL`, `SUPABASE_SECRET_KEY` y `SUPABASE_STORAGE_BUCKET`; el inicio falla cerrado si falta una variable. El bucket existente debe admitir exclusivamente PDF/JPEG/PNG y limitar cada archivo a 10 MiB.
 - **Desarrollo y CI:** Firebase Storage Emulator conserva pruebas reproducibles sin Internet ni secretos reales.
 - **Producción:** no se modifica en GI-26; conserva su proveedor vigente hasta una migración independiente aprobada.
 - **Registros y auditoría:** Firestore en todos los entornos.
 
 ## Verificación
 
-`npm run smoke:clinical:staging` valida con datos exclusivamente ficticios el bucket real privado, carga/descarga/eliminación, denegación anónima, persistencia Firestore, metadatos separados, inmutabilidad y auditoría. Tiene guardas que exigen `APP_ENV=staging`, un `FIREBASE_PROJECT_ID` que contenga `staging` y `GI26_STAGING_FIXTURE_ACK=synthetic-only`; limpia sus fixtures al finalizar.
+`npm run smoke:clinical:staging` valida con datos exclusivamente ficticios el bucket real privado, carga/descarga/vista previa/eliminación, denegación anónima, persistencia y reglas Firestore, roles, relación asistencial, revocaciones, límites 24/48, metadatos separados, inmutabilidad y auditoría. Tiene guardas que exigen `APP_ENV=staging`, una cuenta de servicio cuyo `project_id` contenga `staging`, el SHA desplegado exacto y `GI26_STAGING_FIXTURE_ACK=synthetic-only`; limpia sus fixtures al finalizar.
+
+El despliegue temporal reproducible y la configuración de GitHub, Render y el bucket existente se detallan en [GI-26 — validación real en staging](GI-26-staging-validation.md).
 
 La evidencia y el estado de cada criterio se registran en [GI-26-acceptance.md](evidence/GI-26-acceptance.md). El smoke real y la aceptación funcional deben ejecutarse por separado en staging antes del merge. La tarjeta permanece en REVISAR y el PR #49 no debe aprobarse ni mergearse hasta la revisión independiente.

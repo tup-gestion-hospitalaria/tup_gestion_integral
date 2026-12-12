@@ -13,7 +13,7 @@ Estado de trabajo del PR #49. Sólo se marca como respaldado aquello que tiene u
 | Confidencialidad | Respaldado local | Acceso cliente denegado por reglas, sin URLs públicas/firmadas, `private, no-store`, redacción y pruebas de permisos. La privacidad real del bucket queda pendiente del smoke. |
 | Trazabilidad de accesos | Respaldado local | Eventos append-only `clinicalAccessAudit` en Firestore con IDs y request ID, sin contenido clínico; pruebas unitarias/integración. |
 | Aplicación desde backend | Respaldado local | Todas las rutas invocan autorización del servicio; Angular sólo complementa UX. |
-| Validación real en staging con datos ficticios | Pendiente | Requiere credenciales de staging no presentes en el workspace y despliegue del SHA del PR. |
+| Validación real en staging con datos ficticios | Pendiente | Workflow reproducible `validate-gi26-staging.yml` y smoke funcional preparados; falta configurar referencias al proyecto/bucket existentes y obtener una ejecución `status: passed`. |
 | Revisión independiente | Pendiente | Sin reviews ni aprobación en PR #49 al iniciar esta iteración. |
 
 ## Comando de staging
@@ -21,10 +21,12 @@ Estado de trabajo del PR #49. Sólo se marca como respaldado aquello que tiene u
 ```powershell
 $env:APP_ENV='staging'
 $env:GI26_STAGING_FIXTURE_ACK='synthetic-only'
+$env:BASE_URL='https://gestion-hospitalaria-api-staging-0dpl.onrender.com'
+$env:EXPECTED_COMMIT_SHA='<SHA completo desplegado>'
 npm run smoke:clinical:staging
 ```
 
-Además se requieren las credenciales exclusivas de Firebase y Supabase staging listadas en `backend/.env.example`. No usar credenciales ni datos productivos. Adjuntar la salida JSON saneada, el SHA desplegado y la fecha de ejecución antes de cambiar el criterio de staging.
+Además se requieren `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_WEB_API_KEY` y las referencias exclusivas al proyecto/bucket Supabase staging existentes. No usar credenciales ni datos productivos. El procedimiento completo está en [GI-26-staging-validation.md](../GI-26-staging-validation.md). Adjuntar la salida JSON saneada, el SHA desplegado, la restauración y la fecha de ejecución antes de cambiar el criterio de staging.
 
 ## Estado de flujo
 

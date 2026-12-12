@@ -1,0 +1,232 @@
+name: Validate GI-26 temporarily in staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR de GI-26 cuyo HEAD se validará
+        required: true
+        default: "49"
+        type: string
+      expected_commit_sha:
+        description: SHA completo e inmutable del HEAD del PR
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: gi26-temporary-staging
+  cancel-in-progress: false
+
+jobs:
+  validate-and-restore:
+    name: Deploy exact SHA, validate synthetic fixtures, restore staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: staging
+      url: ${{ vars.API_BASE_URL }}
+    env:
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+      EXPECTED_COMMIT_SHA: ${{ inputs.expected_commit_sha }}
+      RENDER_SERVICE_ID: ${{ vars.RENDER_STAGING_SERVICE_ID }}
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      RENDER_API: https://api.render.com/v1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the exact reviewed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.expected_commit_sha }}
+
+      - name: Validate immutable target and staging-only configuration
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_STORAGE_BUCKET: ${{ vars.SUPABASE_STORAGE_BUCKET }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "expected_commit_sha must be a full SHA"; exit 1; }
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .head.sha)" = "$EXPECTED_COMMIT_SHA" || {
+            echo "The requested SHA is no longer the PR HEAD"; exit 1;
+          }
+          test -n "$API_BASE_URL" || { echo "Missing staging variable API_BASE_URL"; exit 1; }
+          test -n "$RENDER_SERVICE_ID" || { echo "Missing staging variable RENDER_STAGING_SERVICE_ID"; exit 1; }
+          test -n "$RENDER_API_KEY" || { echo "Missing staging secret RENDER_API_KEY"; exit 1; }
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || { echo "Missing staging secret FIREBASE_SERVICE_ACCOUNT"; exit 1; }
+          test -n "$FIREBASE_WEB_API_KEY" || { echo "Missing staging secret FIREBASE_WEB_API_KEY"; exit 1; }
+          test -n "$SUPABASE_URL" || { echo "Missing staging secret SUPABASE_URL"; exit 1; }
+          test -n "$SUPABASE_SECRET_KEY" || { echo "Missing staging secret SUPABASE_SECRET_KEY"; exit 1; }
+          test -n "$SUPABASE_STORAGE_BUCKET" || { echo "Missing staging variable SUPABASE_STORAGE_BUCKET"; exit 1; }
+
+      - name: Capture and verify the habitual staging state
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gi26-evidence"
+          curl --fail-with-body --silent --show-error \
+            --header "Authorization: Bearer $RENDER_API_KEY" \
+            --header "Accept: application/json" \
+            "$RENDER_API/services/$RENDER_SERVICE_ID" > "$RUNNER_TEMP/gi26-evidence/render-before.json"
+          curl --fail-with-body --silent --show-error "$API_BASE_URL/live" \
+            > "$RUNNER_TEMP/gi26-evidence/live-before.json"
+          service_branch="$(jq -r .branch "$RUNNER_TEMP/gi26-evidence/render-before.json")"
+          service_name="$(jq -r .name "$RUNNER_TEMP/gi26-evidence/render-before.json")"
+          original_auto_deploy="$(jq -r .autoDeployTrigger "$RUNNER_TEMP/gi26-evidence/render-before.json")"
+          previous_sha="$(jq -r .deploy.commitSha "$RUNNER_TEMP/gi26-evidence/live-before.json")"
+          previous_env="$(jq -r .deploy.appEnv "$RUNNER_TEMP/gi26-evidence/live-before.json")"
+          test "$service_branch" = "develop" || { echo "Refusing non-develop Render service"; exit 1; }
+          test "$service_name" = "gestion-hospitalaria-api-staging" || { echo "Refusing unexpected Render service"; exit 1; }
+          test "$previous_env" = "staging" || { echo "Refusing non-staging API"; exit 1; }
+          [[ "$previous_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Habitual staging SHA is invalid"; exit 1; }
+          [[ "$original_auto_deploy" =~ ^(commit|checksPass|off)$ ]] || { echo "Unknown auto-deploy state"; exit 1; }
+          echo "PREVIOUS_SHA=$previous_sha" >> "$GITHUB_ENV"
+          echo "ORIGINAL_AUTO_DEPLOY=$original_auto_deploy" >> "$GITHUB_ENV"
+          echo "STATE_CAPTURED=true" >> "$GITHUB_ENV"
+          printf 'previousSha=%s\nbranch=%s\nautoDeploy=%s\n' \
+            "$previous_sha" "$service_branch" "$original_auto_deploy" \
+            > "$RUNNER_TEMP/gi26-evidence/state-before.txt"
+
+      - name: Freeze auto-deploy during the controlled validation
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error \
+            --request PATCH \
+            --header "Authorization: Bearer $RENDER_API_KEY" \
+            --header "Content-Type: application/json" \
+            --data '{"autoDeployTrigger":"off"}' \
+            "$RENDER_API/services/$RENDER_SERVICE_ID" \
+            > "$RUNNER_TEMP/gi26-evidence/render-autodeploy-off.json"
+          test "$(jq -r .autoDeployTrigger "$RUNNER_TEMP/gi26-evidence/render-autodeploy-off.json")" = "off"
+          echo "AUTO_DEPLOY_FROZEN=true" >> "$GITHUB_ENV"
+
+      - name: Deploy the exact PR SHA to staging
+        run: |
+          set -euo pipefail
+          jq -n --arg commitId "$EXPECTED_COMMIT_SHA" '{commitId:$commitId}' \
+            > "$RUNNER_TEMP/gi26-evidence/deploy-request.json"
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $RENDER_API_KEY" \
+            --header "Content-Type: application/json" \
+            --data @"$RUNNER_TEMP/gi26-evidence/deploy-request.json" \
+            "$RENDER_API/services/$RENDER_SERVICE_ID/deploys" \
+            > "$RUNNER_TEMP/gi26-evidence/deploy-pr.json"
+          echo "PR_DEPLOY_REQUESTED=true" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.1"
+
+      - name: Install the pinned backend dependencies
+        working-directory: backend
+        run: |
+          npm install --global npm@11.11.0
+          npm ci
+
+      - name: Wait for and validate the exact deployed SHA
+        working-directory: backend
+        env:
+          BASE_URL: ${{ vars.API_BASE_URL }}
+          EXPECTED_APP_ENV: staging
+          SMOKE_MAX_ATTEMPTS: "60"
+          SMOKE_RETRY_DELAY_MS: "15000"
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
+          SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
+          SMOKE_HEALTHSITES: "false"
+        run: |
+          set -o pipefail
+          npm run smoke:deploy 2>&1 | tee "$RUNNER_TEMP/gi26-evidence/deploy-pr-smoke.log"
+
+      - name: Run GI-26 real storage and functional smoke with synthetic data
+        working-directory: backend
+        env:
+          APP_ENV: staging
+          GI26_STAGING_FIXTURE_ACK: synthetic-only
+          BASE_URL: ${{ vars.API_BASE_URL }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_STORAGE_BUCKET: ${{ vars.SUPABASE_STORAGE_BUCKET }}
+        run: |
+          set -o pipefail
+          npm run smoke:clinical:staging 2>&1 | tee "$RUNNER_TEMP/gi26-evidence/gi26-functional-smoke.log"
+
+      - name: Restore the previous staging SHA
+        if: always() && env.STATE_CAPTURED == 'true' && env.AUTO_DEPLOY_FROZEN == 'true'
+        run: |
+          set -euo pipefail
+          jq -n --arg commitId "$PREVIOUS_SHA" '{commitId:$commitId}' \
+            > "$RUNNER_TEMP/gi26-evidence/restore-request.json"
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $RENDER_API_KEY" \
+            --header "Content-Type: application/json" \
+            --data @"$RUNNER_TEMP/gi26-evidence/restore-request.json" \
+            "$RENDER_API/services/$RENDER_SERVICE_ID/deploys" \
+            > "$RUNNER_TEMP/gi26-evidence/deploy-restore.json"
+          restored=false
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error "$API_BASE_URL/live" \
+              > "$RUNNER_TEMP/gi26-evidence/live-restore-attempt.json"; then
+              actual_sha="$(jq -r .deploy.commitSha "$RUNNER_TEMP/gi26-evidence/live-restore-attempt.json")"
+              actual_env="$(jq -r .deploy.appEnv "$RUNNER_TEMP/gi26-evidence/live-restore-attempt.json")"
+              if [[ "$actual_sha" = "$PREVIOUS_SHA" && "$actual_env" = "staging" ]]; then
+                cp "$RUNNER_TEMP/gi26-evidence/live-restore-attempt.json" "$RUNNER_TEMP/gi26-evidence/live-restored.json"
+                restored=true
+                break
+              fi
+            fi
+            sleep 15
+          done
+          test "$restored" = "true" || { echo "Staging SHA restoration timed out"; exit 1; }
+
+      - name: Restore the habitual Render auto-deploy setting
+        if: always() && env.STATE_CAPTURED == 'true'
+        run: |
+          set -euo pipefail
+          jq -n --arg value "$ORIGINAL_AUTO_DEPLOY" '{autoDeployTrigger:$value}' \
+            > "$RUNNER_TEMP/gi26-evidence/autodeploy-restore-request.json"
+          curl --fail-with-body --silent --show-error \
+            --request PATCH \
+            --header "Authorization: Bearer $RENDER_API_KEY" \
+            --header "Content-Type: application/json" \
+            --data @"$RUNNER_TEMP/gi26-evidence/autodeploy-restore-request.json" \
+            "$RENDER_API/services/$RENDER_SERVICE_ID" \
+            > "$RUNNER_TEMP/gi26-evidence/render-restored.json"
+          test "$(jq -r .autoDeployTrigger "$RUNNER_TEMP/gi26-evidence/render-restored.json")" = "$ORIGINAL_AUTO_DEPLOY"
+          test "$(jq -r .branch "$RUNNER_TEMP/gi26-evidence/render-restored.json")" = "develop"
+
+      - name: Record a redacted evidence summary
+        if: always()
+        run: |
+          {
+            echo "# GI-26 staging validation"
+            echo
+            echo "- PR: #${{ inputs.pr_number }}"
+            echo "- Requested SHA: $EXPECTED_COMMIT_SHA"
+            echo "- Previous/restored SHA: ${PREVIOUS_SHA:-not-captured}"
+            echo "- Fixtures: synthetic-only"
+            echo "- Production modified: no"
+            echo "- Merge or approval performed: no"
+          } | tee "$RUNNER_TEMP/gi26-evidence/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload redacted staging evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gi26-staging-${{ inputs.expected_commit_sha }}
+          path: ${{ runner.temp }}/gi26-evidence
+          if-no-files-found: error
+          retention-days: 30

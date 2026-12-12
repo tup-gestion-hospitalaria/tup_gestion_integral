@@ -6,6 +6,7 @@
 - [Comandos de desarrollo y pruebas](DESARROLLO-Y-PRUEBAS.md)
 - [Despliegue, rollback y troubleshooting](DESPLIEGUE-Y-TROUBLESHOOTING.md)
 - [GI-19 — Runbook de despliegue reproducible](GI-19-runbook.md)
+- [GI-26 — Validación real y temporal en staging](GI-26-staging-validation.md)
 - [Backup y restauración](BACKUP-Y-RESTAURACION.md)
 - [GI-12 — Matriz de permisos y emuladores](GI-12-matriz-permisos-emuladores.md)
 - [GI-14 — Seguridad API, errores y logs](GI-14-seguridad-api-errores-logs.md)
