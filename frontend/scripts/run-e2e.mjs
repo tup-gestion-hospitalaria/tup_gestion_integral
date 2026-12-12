@@ -212,7 +212,7 @@ async function runInsideEmulators() {
 }
 
 async function runOuter() {
-  await assertPortsAvailable([4000, 8080, 9099, 3000, 4201]);
+  await assertPortsAvailable([4000, 8080, 9099, 9199, 3000, 4201]);
   await withMaterializedConfigs(managedConfigs, async () => {
     try {
       const firebaseCli = join(
@@ -233,7 +233,7 @@ async function runOuter() {
           '--project',
           projectId,
           '--only',
-          'auth,firestore',
+          'auth,firestore,storage',
           command,
         ],
         { env: { ...process.env, GCLOUD_PROJECT: projectId, FIREBASE_PROJECT_ID: projectId } },

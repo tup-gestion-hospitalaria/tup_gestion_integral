@@ -34,6 +34,15 @@ export class AppointmentStore {
     return [...this.appointments.values()].map((item) => structuredClone(item));
   }
 
+  async listForClinicalAccess(institutionId, patientId, professionalId) {
+    return (await this.listAll()).filter(
+      (item) =>
+        item.institutionId === institutionId &&
+        item.patientId === patientId &&
+        item.professionalId === professionalId
+    );
+  }
+
   async findById(id) {
     const appointment = this.appointments.get(id);
     return appointment ? structuredClone(appointment) : null;

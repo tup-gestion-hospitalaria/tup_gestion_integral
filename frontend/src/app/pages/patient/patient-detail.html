@@ -229,6 +229,13 @@
     <p class="status-text">{{ 'PATIENT.STATUS_DETAIL' | translate }}</p>
 
     <div class="acts">
+      <a
+        *ngIf="canAccessClinicalRecords"
+        class="btn"
+        [routerLink]="['/pacientes', patient.id, 'historial']"
+        >{{ 'CLINICAL.OPEN' | translate }}</a
+      >
+
       <button
         *ngIf="hasInstitution && patient.active"
         type="button"

@@ -7,8 +7,9 @@ import {
   initializeTestEnvironment
 } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { getBytes, ref, uploadBytes } from 'firebase/storage';
 
-import { auth, db } from '../../src/firebase.js';
+import { auth, bucket, db } from '../../src/firebase.js';
 import { cuilCheckDigitFromBody } from '../../src/cuil-utils.js';
 import { startServer } from '../../src/start-server.js';
 import {
@@ -102,9 +103,11 @@ before(async () => {
     new URL('../../../firestore.rules', import.meta.url),
     'utf8'
   );
+  const storageRules = await readFile(new URL('../../../storage.rules', import.meta.url), 'utf8');
   rulesEnvironment = await initializeTestEnvironment({
     projectId: EMULATOR_PROJECT_ID,
-    firestore: { rules }
+    firestore: { rules },
+    storage: { rules: storageRules }
   });
 });
 
@@ -597,6 +600,9 @@ test('las reglas Firestore rechazan lecturas y escrituras directas para todo rol
 
   for (const clientDb of clientDbs) {
     await assertFails(getDoc(doc(clientDb, 'patients/patient-1')));
+    await assertFails(getDoc(doc(clientDb, 'patients/patient-1/clinicalRecords/record-1')));
+    await assertFails(getDoc(doc(clientDb, 'patients/patient-1/clinicalRecords/record-1/attachments/attachment-1')));
+    await assertFails(getDoc(doc(clientDb, 'clinicalAccessAudit/event-1')));
     await assertFails(getDoc(doc(clientDb, 'users/user-1')));
     await assertFails(getDoc(doc(clientDb, 'referrals/referral-direct')));
     await assertFails(getDoc(doc(clientDb, 'institutions/inst-hospital-italiano')));
@@ -629,5 +635,102 @@ test('las reglas Firestore rechazan lecturas y escrituras directas para todo rol
         firstName: 'Profesional no autorizado'
       })
     );
+  }
+});
+
+test('GI-26 persiste historial y adjuntos privados sólo para el profesional relacionado', async () => {
+  const path = '/api/v1/patients/patient-1/clinical-records';
+  const accessStartsAt = new Date(Date.now() + 60 * 60 * 1000);
+  await db.collection('appointments').doc('appt-seed-1').update({
+    status: 'confirmed',
+    startsAt: accessStartsAt.toISOString(),
+    endsAt: new Date(accessStartsAt.getTime() + 30 * 60 * 1000).toISOString(),
+    updatedAt: new Date().toISOString()
+  });
+  for (const token of [tokens.admin, tokens.administrative, tokens.user]) {
+    const denied = await request(path, { token });
+    assert.equal(denied.status, 403);
+  }
+
+  const createdResponse = await request(path, {
+    token: tokens.professional,
+    method: 'POST',
+    body: {
+      type: 'attention',
+      content: 'GI26_SYNTHETIC evolución de integración',
+      appointmentId: 'appt-seed-1'
+    }
+  });
+  assert.equal(createdResponse.status, 201);
+  const created = await createdResponse.json();
+  assert.equal(created.createdBy, 'professional-1');
+
+  const persisted = await db.collection('patients').doc('patient-1')
+    .collection('clinicalRecords').doc(created.id).get();
+  assert.equal(persisted.exists, true);
+  assert.equal(persisted.data().content, 'GI26_SYNTHETIC evolución de integración');
+
+  const correctionResponse = await request(path, {
+    token: tokens.professional,
+    method: 'POST',
+    body: {
+      type: 'attention',
+      content: 'GI26_SYNTHETIC evolución corregida',
+      appointmentId: 'appt-seed-1',
+      correctsRecordId: created.id
+    }
+  });
+  assert.equal(correctionResponse.status, 201);
+  assert.equal((await persisted.ref.get()).data().content, 'GI26_SYNTHETIC evolución de integración');
+
+  const pdf = Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d]);
+  const uploadResponse = await fetch(`${baseUrl}${path}/${created.id}/attachments`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${tokens.professional}`,
+      'Content-Type': 'application/pdf',
+      'X-File-Name': 'GI26_SYNTHETIC.pdf'
+    },
+    body: pdf
+  });
+  assert.equal(uploadResponse.status, 201);
+  const attachment = await uploadResponse.json();
+  assert.equal(Object.hasOwn(attachment, 'path'), false);
+  const persistedAttachment = await persisted.ref.collection('attachments').doc(attachment.id).get();
+  assert.equal(persistedAttachment.exists, true);
+  const storedPath = persistedAttachment.data().path;
+  assert.equal(typeof storedPath, 'string');
+  assert.equal(storedPath.startsWith('clinical/inst-hospital-italiano/patient-1/'), true);
+  assert.equal((await bucket.file(storedPath).exists())[0], true);
+  const unchangedRecord = (await persisted.ref.get()).data();
+  assert.equal(Object.hasOwn(unchangedRecord, 'attachments'), false);
+  assert.equal(Object.hasOwn(unchangedRecord, 'updatedAt'), false);
+
+  const downloadResponse = await fetch(`${baseUrl}${path}/${created.id}/attachments/${attachment.id}/download`, {
+    headers: { Authorization: `Bearer ${tokens.professional}` }
+  });
+  assert.equal(downloadResponse.status, 200);
+  assert.deepEqual(Buffer.from(await downloadResponse.arrayBuffer()), pdf);
+
+  const auditSnapshot = await db.collection('clinicalAccessAudit')
+    .where('patientId', '==', 'patient-1').get();
+  assert.equal(auditSnapshot.docs.some((item) => item.data().action === 'clinical-record.create'), true);
+  assert.equal(auditSnapshot.docs.some((item) => item.data().action === 'clinical-attachment.download'), true);
+  assert.equal(auditSnapshot.docs.some((item) => JSON.stringify(item.data()).includes('GI26_SYNTHETIC')), false);
+
+  await bucket.file(storedPath).delete({ ignoreNotFound: true });
+  await db.recursiveDelete(db.collection('patients').doc('patient-1').collection('clinicalRecords'));
+});
+
+test('las reglas Storage rechazan acceso directo a documentos clínicos para todo rol', async () => {
+  const storages = [
+    rulesEnvironment.unauthenticatedContext().storage(),
+    rulesEnvironment.authenticatedContext('admin-1', { role: 'admin' }).storage(),
+    rulesEnvironment.authenticatedContext('professional-1', { role: 'professional' }).storage()
+  ];
+  for (const storage of storages) {
+    const clinicalRef = ref(storage, 'clinical/inst/patient/record/file.pdf');
+    await assertFails(uploadBytes(clinicalRef, new Uint8Array([0x25, 0x50, 0x44, 0x46]), { contentType: 'application/pdf' }));
+    await assertFails(getBytes(clinicalRef));
   }
 });

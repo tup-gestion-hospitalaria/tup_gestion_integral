@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "phase": "prepared",
+  "prNumber": 49,
+  "branch": "26-historial-clinico",
+  "reviewedCommitSha": null,
+  "requestBaseSha": null,
+  "expectedCommitSha": null,
+  "habitualCommitSha": null,
+  "attempt": 0,
+  "requestedAt": "2026-12-11T00:00:00Z",
+  "manualChecks": {
+    "autoDeployRestored": false,
+    "productionUntouched": true
+  },
+  "reason": "Plantilla preparada; no autoriza despliegues ni accede a secretos"
+}

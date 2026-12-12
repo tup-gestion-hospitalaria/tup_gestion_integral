@@ -48,6 +48,11 @@ import { requestId } from './middleware/request-id.js';
 import { createLogger, requestLogger } from './middleware/logger.js';
 import { getDeploymentInstitutionId } from './deployment-institution.js';
 import { getDeployMetadata } from './deploy-metadata.js';
+import { ClinicalRecordStore } from './clinical-record-store.js';
+import { ClinicalAttachmentStore } from './clinical-attachment-store.js';
+import { ClinicalRecordService } from './clinical-record-service.js';
+import { registerClinicalRecordRoutes } from './clinical-record-routes.js';
+import { ClinicalAuditStore } from './clinical-audit-store.js';
 
 export function createApp(store = new PatientStore(), options = {}) {
   const app = express();
@@ -72,6 +77,9 @@ export function createApp(store = new PatientStore(), options = {}) {
   const specialtyStore = options.specialtyStore ?? new SpecialtyStore();
   const professionalStore = options.professionalStore ?? new ProfessionalStore();
   const appointmentStore = options.appointmentStore ?? new AppointmentStore();
+  const clinicalRecordStore = options.clinicalRecordStore ?? new ClinicalRecordStore();
+  const clinicalAttachmentStore = options.clinicalAttachmentStore ?? new ClinicalAttachmentStore();
+  const clinicalAuditStore = options.clinicalAuditStore ?? new ClinicalAuditStore();
   const specialtyService = options.specialtyService ?? new SpecialtyService(specialtyStore);
   const professionalService =
     options.professionalService ??
@@ -149,6 +157,18 @@ export function createApp(store = new PatientStore(), options = {}) {
       professionalService,
       specialtyService
     });
+  const clinicalAttachmentMaxBytes = Number(options.clinicalAttachmentMaxBytes ?? process.env.CLINICAL_ATTACHMENT_MAX_BYTES ?? 10 * 1024 * 1024);
+  const clinicalRecordService = options.clinicalRecordService ?? new ClinicalRecordService({
+    recordStore: clinicalRecordStore,
+    attachmentStore: clinicalAttachmentStore,
+    auditStore: clinicalAuditStore,
+    patientService,
+    professionalService,
+    appointmentStore,
+    maxAttachmentBytes: clinicalAttachmentMaxBytes,
+    accessConfig: options.clinicalAccessConfig,
+    now: options.clinicalNow
+  });
   const setCustomUserClaims =
     options.setCustomUserClaims ??
     (async () => {});
@@ -284,7 +304,13 @@ export function createApp(store = new PatientStore(), options = {}) {
     app.use(rateLimiter);
   }
 
-  app.use(express.json({ limit: options.bodyLimit ?? '8kb' }));
+  app.use((request, response, next) => {
+    const clinicalRecordJson = /\/api\/v1\/patients\/[^/]+\/clinical-records(?:\/[^/]+)?$/.test(
+      request.path
+    );
+    const limit = options.bodyLimit ?? (clinicalRecordJson ? '64kb' : '8kb');
+    return express.json({ limit })(request, response, next);
+  });
 
   // Rutas de Usuario (GI-04 / Contrato v1)
   // Perfil propio (accesible incluso si está pending para ver el estado de su cuenta)
@@ -658,6 +684,12 @@ export function createApp(store = new PatientStore(), options = {}) {
   registerAppointmentRoutes(app, {
     appointmentService,
     allowAuthenticatedUsers
+  });
+
+  registerClinicalRecordRoutes(app, {
+    clinicalRecordService,
+    authenticatedUsers: authenticatedChain,
+    maxAttachmentBytes: clinicalAttachmentMaxBytes
   });
 
   app.use((_request, response) => {

@@ -1,0 +1,14 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Los documentos clínicos son privados. Solo el backend con Admin SDK
+    // puede leer o escribir; nunca se emiten URLs públicas ni download tokens.
+    match /clinical/{allPaths=**} {
+      allow read, write: if false;
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

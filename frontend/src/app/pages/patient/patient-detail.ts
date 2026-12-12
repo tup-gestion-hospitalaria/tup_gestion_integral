@@ -48,6 +48,7 @@ export class PatientDetail implements OnInit {
   isRestoring = false;
   errorMessageKey = '';
   isAdmin = false;
+  canAccessClinicalRecords = false;
 
   displayName(patient: Patient): string {
     return patientDisplayName(patient.fullName, patient.lastName);
@@ -70,8 +71,13 @@ export class PatientDetail implements OnInit {
     this.userService.getMe().subscribe({
       next: (profile) => {
         this.isAdmin = profile.role === 'admin' || profile.role === 'administrative';
-        this.loadPatient(this.isAdmin);
         this.hasInstitution = !!profile.institutionId;
+        this.canAccessClinicalRecords =
+          profile.status === 'approved' &&
+          profile.active !== false &&
+          profile.role === 'professional' &&
+          !!profile.institutionId;
+        this.loadPatient(this.isAdmin);
       },
       error: () => {
         this.isAdmin = false;

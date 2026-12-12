@@ -32,6 +32,18 @@ export class FirestoreProfessionalStore {
     return doc.exists ? { id: doc.id, ...doc.data() } : null;
   }
 
+  async findByUserId(userId) {
+    if (!userId) {
+      return null;
+    }
+    const link = await this.userIndex.doc(userId).get();
+    if (!link.exists) {
+      return null;
+    }
+    const { professionalId } = link.data();
+    return professionalId ? this.findById(professionalId) : null;
+  }
+
   async insert(id, data) {
     const reference = this.collection.doc(id);
     const licenseRef = this.licenseIndex.doc(

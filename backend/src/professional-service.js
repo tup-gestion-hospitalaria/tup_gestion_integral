@@ -87,8 +87,19 @@ export class ProfessionalService {
   }
 
   async getByUserId(userId, institutionId) {
-    const professionals = await this.listRawByInstitution(institutionId);
-    return professionals.find((item) => item.userId === userId) ?? null;
+    const professional = await this.store.findByUserId(userId);
+    if (!professional || professional.institutionId !== institutionId) {
+      return null;
+    }
+    return normalizeStoredProfessional(professional);
+  }
+
+  async findStoredByUserId(userId, institutionId) {
+    const professional = await this.store.findByUserId(userId);
+    if (!professional || professional.institutionId !== institutionId) {
+      return null;
+    }
+    return professional;
   }
 
   assertAvailabilityKeepsAppointments(availability, appointments, now = Date.now()) {

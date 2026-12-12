@@ -1,0 +1,299 @@
+name: Validate GI-26 temporarily in staging
+
+on:
+  push:
+    branches:
+      - 26-historial-clinico
+    paths:
+      - "docs/evidence/GI-26-staging-request.json"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: gi26-temporary-staging
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Validate versioned request, branch, PR and SHAs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      phase: ${{ steps.request.outputs.phase }}
+      reviewed_commit_sha: ${{ steps.request.outputs.reviewed_commit_sha }}
+      expected_commit_sha: ${{ steps.request.outputs.expected_commit_sha }}
+      habitual_commit_sha: ${{ steps.request.outputs.habitual_commit_sha }}
+      attempt: ${{ steps.request.outputs.attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Restoration requests can follow evidence commits; the reviewed SHA
+          # must remain available for the ancestry check.
+          fetch-depth: 0
+
+      - name: Validate request before entering the staging environment
+        id: request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          request_file="docs/evidence/GI-26-staging-request.json"
+
+          test "$EVENT_NAME" = "push" || { echo "Only a controlled push is accepted"; exit 1; }
+          test "$EVENT_REF" = "refs/heads/26-historial-clinico" || { echo "Unexpected branch"; exit 1; }
+          test "$(git rev-parse HEAD)" = "$EVENT_SHA" || { echo "Checked-out SHA differs from event SHA"; exit 1; }
+
+          mapfile -t request < <(node -e '
+            const fs = require("node:fs");
+            const value = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const fields = [
+              value.schemaVersion, value.phase, value.prNumber, value.branch,
+              value.reviewedCommitSha ?? "", value.requestBaseSha ?? "",
+              value.expectedCommitSha ?? "", value.habitualCommitSha ?? "",
+              value.attempt, value.manualChecks?.autoDeployRestored ?? false,
+              value.manualChecks?.productionUntouched ?? false
+            ];
+            for (const field of fields) console.log(String(field));
+          ' "$request_file")
+
+          schema_version="${request[0]}"
+          phase="${request[1]}"
+          pr_number="${request[2]}"
+          branch="${request[3]}"
+          reviewed_commit_sha="${request[4]}"
+          request_base_sha="${request[5]}"
+          expected_commit_sha="${request[6]}"
+          habitual_commit_sha="${request[7]}"
+          attempt="${request[8]}"
+          auto_deploy_restored="${request[9]}"
+          production_untouched="${request[10]}"
+
+          test "$schema_version" = "1" || { echo "Unsupported request schema"; exit 1; }
+          [[ "$phase" =~ ^(prepared|validate-pr|validate-restoration)$ ]] || { echo "Invalid phase"; exit 1; }
+          test "$pr_number" = "49" || { echo "Only PR #49 is accepted"; exit 1; }
+          test "$branch" = "26-historial-clinico" || { echo "Request branch mismatch"; exit 1; }
+          [[ "$attempt" =~ ^[0-9]+$ ]] || { echo "attempt must be a non-negative integer"; exit 1; }
+
+          pr_json="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number")"
+          test "$(jq -r .state <<<"$pr_json")" = "open" || { echo "PR #49 is not open"; exit 1; }
+          test "$(jq -r .base.ref <<<"$pr_json")" = "develop" || { echo "Unexpected PR base"; exit 1; }
+          test "$(jq -r .head.ref <<<"$pr_json")" = "$branch" || { echo "Unexpected PR head branch"; exit 1; }
+          test "$(jq -r .head.sha <<<"$pr_json")" = "$EVENT_SHA" || { echo "Push SHA is no longer PR HEAD"; exit 1; }
+
+          if [[ "$phase" != "prepared" ]]; then
+            [[ "$reviewed_commit_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "reviewedCommitSha must be a full lowercase SHA"; exit 1; }
+            [[ "$request_base_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "requestBaseSha must be a full lowercase SHA"; exit 1; }
+            [[ "$expected_commit_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "expectedCommitSha must be a full lowercase SHA"; exit 1; }
+            [[ "$habitual_commit_sha" =~ ^[0-9a-f]{40}$ ]] || { echo "habitualCommitSha must be a full lowercase SHA"; exit 1; }
+            test "$(git rev-parse HEAD^)" = "$request_base_sha" || { echo "Request is not based on declared requestBaseSha"; exit 1; }
+            git merge-base --is-ancestor "$reviewed_commit_sha" "$request_base_sha" || { echo "Reviewed SHA is not in PR history"; exit 1; }
+            mapfile -t changed_files < <(git diff-tree --no-commit-id --name-only -r HEAD)
+            test "${#changed_files[@]}" -eq 1 || { echo "An active request commit may change only the request file"; exit 1; }
+            test "${changed_files[0]}" = "$request_file" || { echo "Unexpected file in request commit"; exit 1; }
+
+            if [[ "$phase" = "validate-pr" ]]; then
+              test "$expected_commit_sha" = "$reviewed_commit_sha" || { echo "PR validation must target reviewedCommitSha"; exit 1; }
+            else
+              test "$expected_commit_sha" = "$habitual_commit_sha" || { echo "Restoration must target habitualCommitSha"; exit 1; }
+              test "$auto_deploy_restored" = "true" || { echo "Render auto-deploy restoration was not confirmed"; exit 1; }
+              test "$production_untouched" = "true" || { echo "Production isolation was not confirmed"; exit 1; }
+            fi
+          fi
+
+          echo "phase=$phase" >> "$GITHUB_OUTPUT"
+          echo "reviewed_commit_sha=$reviewed_commit_sha" >> "$GITHUB_OUTPUT"
+          echo "expected_commit_sha=$expected_commit_sha" >> "$GITHUB_OUTPUT"
+          echo "habitual_commit_sha=$habitual_commit_sha" >> "$GITHUB_OUTPUT"
+          echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
+
+  validate-pr:
+    needs: prepare
+    if: needs.prepare.outputs.phase == 'validate-pr'
+    name: Validate exact PR SHA with synthetic fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: staging
+      url: ${{ vars.API_BASE_URL }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the exact reviewed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.reviewed_commit_sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.1"
+
+      - name: Validate staging configuration without disclosing values
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_STORAGE_BUCKET: ${{ vars.SUPABASE_STORAGE_BUCKET }}
+        run: |
+          set -euo pipefail
+          test -n "$API_BASE_URL" || { echo "Missing staging variable API_BASE_URL"; exit 1; }
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || { echo "Missing staging secret FIREBASE_SERVICE_ACCOUNT"; exit 1; }
+          test -n "$FIREBASE_WEB_API_KEY" || { echo "Missing staging secret FIREBASE_WEB_API_KEY"; exit 1; }
+          test -n "$SUPABASE_URL" || { echo "Missing staging secret SUPABASE_URL"; exit 1; }
+          test -n "$SUPABASE_SECRET_KEY" || { echo "Missing staging secret SUPABASE_SECRET_KEY"; exit 1; }
+          test -n "$SUPABASE_STORAGE_BUCKET" || { echo "Missing staging variable SUPABASE_STORAGE_BUCKET"; exit 1; }
+
+      - name: Install pinned backend dependencies
+        working-directory: backend
+        run: |
+          npm install --global npm@11.11.0
+          npm ci
+
+      - name: Validate the exact manually deployed SHA
+        working-directory: backend
+        env:
+          BASE_URL: ${{ vars.API_BASE_URL }}
+          EXPECTED_COMMIT_SHA: ${{ needs.prepare.outputs.expected_commit_sha }}
+          EXPECTED_APP_ENV: staging
+          SMOKE_MAX_ATTEMPTS: "20"
+          SMOKE_RETRY_DELAY_MS: "15000"
+          SMOKE_HEALTHSITES: "false"
+        run: |
+          mkdir -p "$RUNNER_TEMP/gi26-evidence"
+          set -o pipefail
+          npm run smoke:deploy 2>&1 | tee "$RUNNER_TEMP/gi26-evidence/deploy-pr-smoke.log"
+
+      - name: Run real Supabase and Firestore smoke with synthetic data only
+        working-directory: backend
+        env:
+          APP_ENV: staging
+          GI26_STAGING_FIXTURE_ACK: synthetic-only
+          BASE_URL: ${{ vars.API_BASE_URL }}
+          EXPECTED_COMMIT_SHA: ${{ needs.prepare.outputs.expected_commit_sha }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_STORAGE_BUCKET: ${{ vars.SUPABASE_STORAGE_BUCKET }}
+        run: |
+          set -o pipefail
+          npm run smoke:clinical:staging 2>&1 | tee "$RUNNER_TEMP/gi26-evidence/gi26-functional-smoke.log"
+
+      - name: Record redacted validation evidence
+        if: always()
+        env:
+          REVIEWED_SHA: ${{ needs.prepare.outputs.reviewed_commit_sha }}
+          ATTEMPT: ${{ needs.prepare.outputs.attempt }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/gi26-evidence"
+          {
+            echo "# GI-26 staging validation"
+            echo
+            echo "- PR: #49"
+            echo "- Reviewed and expected SHA: $REVIEWED_SHA"
+            echo "- Request attempt: $ATTEMPT"
+            echo "- Fixtures: synthetic-only"
+            echo "- Render mutation by workflow: no"
+            echo "- Production modified: no"
+            echo "- Merge or approval performed: no"
+          } | tee "$RUNNER_TEMP/gi26-evidence/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload redacted evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gi26-staging-${{ needs.prepare.outputs.reviewed_commit_sha }}-attempt-${{ needs.prepare.outputs.attempt }}
+          path: ${{ runner.temp }}/gi26-evidence
+          if-no-files-found: error
+          retention-days: 30
+
+  validate-restoration:
+    needs: prepare
+    if: needs.prepare.outputs.phase == 'validate-restoration'
+    name: Validate final habitual staging state
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging
+      url: ${{ vars.API_BASE_URL }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the reviewed implementation tools
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.reviewed_commit_sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.1"
+
+      - name: Install pinned backend dependencies
+        working-directory: backend
+        run: |
+          npm install --global npm@11.11.0
+          npm ci
+
+      - name: Validate exact restored SHA and application environment
+        working-directory: backend
+        env:
+          BASE_URL: ${{ vars.API_BASE_URL }}
+          EXPECTED_COMMIT_SHA: ${{ needs.prepare.outputs.expected_commit_sha }}
+          EXPECTED_APP_ENV: staging
+          SMOKE_HEALTHSITES: "true"
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
+          SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
+          SMOKE_MAX_ATTEMPTS: "20"
+          SMOKE_RETRY_DELAY_MS: "15000"
+        run: |
+          mkdir -p "$RUNNER_TEMP/gi26-evidence"
+          set -o pipefail
+          npm run smoke:deploy 2>&1 | tee "$RUNNER_TEMP/gi26-evidence/restoration-smoke.log"
+
+      - name: Validate final public deployment metadata
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          EXPECTED_COMMIT_SHA: ${{ needs.prepare.outputs.expected_commit_sha }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error "$API_BASE_URL/live" > "$RUNNER_TEMP/gi26-evidence/live-restored.json"
+          test "$(jq -r .deploy.commitSha "$RUNNER_TEMP/gi26-evidence/live-restored.json")" = "$EXPECTED_COMMIT_SHA"
+          test "$(jq -r .deploy.appEnv "$RUNNER_TEMP/gi26-evidence/live-restored.json")" = "staging"
+          test "$(jq -r .deploy.branch "$RUNNER_TEMP/gi26-evidence/live-restored.json")" = "develop"
+
+      - name: Record redacted restoration evidence
+        if: always()
+        env:
+          RESTORED_SHA: ${{ needs.prepare.outputs.expected_commit_sha }}
+          ATTEMPT: ${{ needs.prepare.outputs.attempt }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/gi26-evidence"
+          {
+            echo "# GI-26 staging restoration"
+            echo
+            echo "- Restored SHA: $RESTORED_SHA"
+            echo "- Expected branch: develop"
+            echo "- Expected APP_ENV: staging"
+            echo "- Render auto-deploy: manually confirmed restored in versioned request"
+            echo "- Request attempt: $ATTEMPT"
+            echo "- Production modified: no"
+          } | tee "$RUNNER_TEMP/gi26-evidence/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload redacted restoration evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gi26-staging-restoration-${{ needs.prepare.outputs.expected_commit_sha }}-attempt-${{ needs.prepare.outputs.attempt }}
+          path: ${{ runner.temp }}/gi26-evidence
+          if-no-files-found: error
+          retention-days: 30

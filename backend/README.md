@@ -38,6 +38,19 @@ El proxy de Healthsites cancela cada consulta al proveedor después de
 normalizada durante `HEALTHSITES_CACHE_TTL_MS` (5 minutos por defecto). También
 se puede ajustar la cantidad de páginas con `HEALTHSITES_PAGE_COUNT`.
 
+Los adjuntos clínicos usan Firebase Storage Emulator en desarrollo/CI y Supabase
+Storage privado cuando `APP_ENV=staging`. Staging requiere `SUPABASE_URL`,
+`SUPABASE_SECRET_KEY` y `SUPABASE_STORAGE_BUCKET` exclusivamente en el backend;
+si falta alguna, el servidor falla cerrado. La API no genera URLs públicas ni
+firmadas y mantiene la validación de tipo, firma y tamaño antes de subir archivos.
+
+El acceso clínico se resuelve nuevamente en backend para cada operación. Los
+plazos provisionales se configuran con `CLINICAL_ACCESS_BEFORE_CONFIRMED_HOURS`
+(24 por defecto) y `CLINICAL_ACCESS_AFTER_ATTENDED_HOURS` (48 por defecto).
+Cancelaciones, ausencias y vencimientos revocan el acceso inmediatamente. Los
+eventos concedidos y denegados se persisten sin contenido clínico en
+`clinicalAccessAudit`.
+
 Las rutas bajo `/api/v1` (y su alias `/api`) requieren un ID token de Firebase en el encabezado:
 
 ```http
@@ -97,6 +110,15 @@ npm run dev:windows
 | POST | `/api/v1/professionals` | Crear profesional (`admin`) |
 | GET/PUT/PATCH/DELETE | `/api/v1/professionals/:id` | Consultar, reemplazar, modificar o desactivar (`admin` escribe) |
 | PUT | `/api/v1/professionals/:id/availability` | Reemplazar disponibilidad horaria (`admin`) |
+| GET/POST | `/api/v1/patients/:patientId/clinical-records` | Listar o crear historial (`professional` explícitamente relacionado) |
+| GET | `/api/v1/patients/:patientId/clinical-records/:recordId` | Consultar registro clínico autorizado |
+| POST | `/api/v1/patients/:patientId/clinical-records/:recordId/attachments` | Adjuntar PDF/JPG/PNG privado |
+| GET | `/api/v1/patients/:patientId/clinical-records/:recordId/attachments/:attachmentId/{preview\|download}` | Vista previa o descarga autenticada |
+
+El smoke `npm run smoke:clinical:staging` usa únicamente fixtures ficticios y
+comprueba Supabase privado más Firestore real. Exige las guardas documentadas en
+`docs/GI-26-historial-clinico.md` y nunca debe ejecutarse con un proyecto que no
+sea staging.
 
 Ejemplos completos para probar cada operación:
 
@@ -198,7 +220,8 @@ Firebase no son necesarias para estos comandos locales.
 El archivo `render.yaml` de la raíz define el servicio (`npm ci`, Node 24,
 `healthCheckPath: /ready`). Tras conectar el Blueprint en Render, configurar en el
 dashboard las variables marcadas `sync: false` (`FIREBASE_*`, `HEALTHSITES_API_KEY`,
-`CORS_ALLOWED_ORIGINS`). Sin esas credenciales, `/ready` puede responder `503`.
+`CORS_ALLOWED_ORIGINS` y, sólo en staging, `SUPABASE_*`). Sin esas credenciales,
+`/ready` puede responder `503`.
 
 Cuando Render entregue la URL pública, alinear `backendApiUrl` en el environment
 del frontend con `<URL-DE-RENDER>/api`.

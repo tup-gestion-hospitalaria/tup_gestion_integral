@@ -34,6 +34,8 @@ La equivalencia usada por todo el sistema es directa y no depende de etiquetas d
 | Personal administrativo | `administrative` | Lectura y gestión de pacientes; derivaciones propias; sin administración de usuarios |
 | Profesional de salud | `professional` | Lectura de pacientes y gestión de derivaciones propias; sin escritura de pacientes ni administración de usuarios |
 
+El acceso a información clínica es una excepción más restrictiva: sólo corresponde al `professional` aprobado y activo con relación asistencial vigente y dentro de la ventana temporal definida en [el anexo clínico del Estatuto](ESTATUTO-ANEXO-ACCESO-CLINICO.md). No se extiende a `admin`, `administrative` ni al rol legado `user`.
+
 El valor histórico `user` se acepta únicamente al autenticar cuentas existentes y se evalúa con los mismos permisos restringidos que `professional`. No aparece entre los roles asignables y el backend rechaza nuevas asignaciones `user`. Esto evita elevar privilegios durante la migración: cada cuenta legado debe migrarse explícitamente a `administrative` o `professional` según corresponda.
 
 El rol del ID token y el rol persistido en `users/{uid}` deben coincidir. Ante una diferencia, el backend responde `403 ROLE_CLAIM_MISMATCH`; un cambio administrativo actualiza el Custom Claim, revoca tokens y persiste el mismo rol. Las cuentas sin rol, pendientes, rechazadas o desactivadas no obtienen acceso operativo.
