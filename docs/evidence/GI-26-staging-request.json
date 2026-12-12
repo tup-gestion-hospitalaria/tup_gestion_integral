@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "phase": "validate-pr",
+  "phase": "validate-restoration",
   "prNumber": 49,
   "branch": "26-historial-clinico",
   "reviewedCommitSha": "bd12192a5392361d3c4c8a46d04f2527b2857838",
-  "requestBaseSha": "bd12192a5392361d3c4c8a46d04f2527b2857838",
-  "expectedCommitSha": "bd12192a5392361d3c4c8a46d04f2527b2857838",
+  "requestBaseSha": "4602a7b271191674bf9543bf142576e391189230",
+  "expectedCommitSha": "d8cdaf698da1cfb84a4ad2884be9714e2083b00b",
   "habitualCommitSha": "d8cdaf698da1cfb84a4ad2884be9714e2083b00b",
-  "attempt": 1,
-  "requestedAt": "2026-12-12T02:13:04Z",
+  "attempt": 2,
+  "requestedAt": "2026-12-12T02:20:43Z",
   "manualChecks": {
-    "autoDeployRestored": false,
+    "autoDeployRestored": true,
     "productionUntouched": true
   },
-  "reason": "Validar el SHA exacto del PR ya publicado manualmente en Render staging con fixtures exclusivamente sintéticos"
+  "reason": "Validar el estado final restaurado: SHA habitual, rama develop, appEnv staging, Auto-Deploy On Commit y producción sin cambios"
 }
