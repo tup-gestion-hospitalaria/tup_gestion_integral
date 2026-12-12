@@ -1,23 +1,41 @@
 # GI-26 — Historial clínico y adjuntos privados
 
-## Alcance y modelo
+## Alcance y persistencia
 
-Los registros se almacenan en `patients/{patientId}/clinicalRecords/{recordId}` con tipo `antecedent`, `attention`, `observation` o `indication`, contenido, institución, paciente, profesional, autoría y fechas del servidor. No existe actualización ni borrado: una corrección crea otro registro con `correctsRecordId`, conservando íntegro el original.
+Los registros se almacenan en Firestore bajo `patients/{patientId}/clinicalRecords/{recordId}` con tipo `antecedent`, `attention`, `observation` o `indication`, contenido, institución, paciente, profesional, autoría y fecha del servidor. Son append-only: no hay endpoints de actualización o borrado y una corrección crea otro registro con `correctsRecordId`, conservando íntegro el original.
 
-Los adjuntos se guardan bajo `clinical/{institutionId}/{patientId}/{recordId}/{attachmentId}.{ext}`. El identificador y la ruta los genera el servidor. PDF, JPG y PNG se validan por MIME, extensión y magic bytes; el límite se configura con `CLINICAL_ATTACHMENT_MAX_BYTES` (10 MiB por defecto). Ante un fallo de persistencia de metadatos se elimina el objeto subido. No se generan URLs públicas, firmadas ni tokens de descarga: vista previa y descarga siempre pasan por la API y vuelven a ejecutar la autorización clínica.
+Los metadatos de documentos se almacenan en `patients/{patientId}/clinicalRecords/{recordId}/attachments/{attachmentId}`. Separarlos evita modificar el documento clínico cuando se incorpora un adjunto. El API los compone en la respuesta por compatibilidad con la interfaz.
 
-## Autorización cerrada
+Los binarios usan la ruta `clinical/{institutionId}/{patientId}/{recordId}/{attachmentId}.{ext}`. El servidor genera identificador y ruta. PDF, JPG y PNG se validan por MIME, extensión y magic bytes; el límite se configura con `CLINICAL_ATTACHMENT_MAX_BYTES` (10 MiB por defecto). Si falla la persistencia de metadatos se elimina el objeto subido. No se generan URLs públicas, firmadas ni tokens de descarga: vista previa y descarga siempre pasan por la API.
 
-El repositorio y la tarjeta no contienen el texto íntegro del Estatuto. Para no ampliar permisos, GI-26 aplica la interpretación mínima: sólo un `professional` canónico, aprobado y activo, vinculado a un profesional activo de la misma institución y con al menos un turno no cancelado/ausente con el paciente puede operar. `admin`, `administrative`, `user` legado, cuentas pendientes/rechazadas/deshabilitadas, profesionales inactivos o sin relación reciben `403`. Esta interpretación requiere ratificación funcional cuando el Estatuto quede versionado.
+## Autorización cerrada y ventana temporal
 
-Vincular un registro a un turno es opcional. Si se informa, el turno debe corresponder al mismo paciente, institución y profesional, y estar `confirmed` o `attended`. El historial no modifica el estado del turno.
+Sólo accede una cuenta `professional` canónica, aprobada y activa, vinculada a un profesional activo de la misma institución y al paciente mediante un turno vigente. `admin`, `administrative`, `user` legado, cuentas pendientes/rechazadas/deshabilitadas, roles inconsistentes y profesionales inactivos reciben `403`.
 
-Cada listado, detalle, alta, carga, vista previa y descarga revalida autorización. Firestore y Storage niegan todo acceso directo del cliente; sólo la API usa credenciales de servidor. Los logs y respuestas administrativas no incluyen contenido clínico; los campos de trazabilidad (`createdBy`, `updatedBy`, timestamps e IDs de recurso) quedan disponibles para GI-28.
+La relación se reevalúa en backend para cada listado, detalle, alta, carga, vista previa o descarga:
+
+- turno `confirmed`: desde 24 horas antes de `startsAt` hasta `endsAt`;
+- turno `attended`: desde la apertura anterior hasta 48 horas después de `attendedAt` o del timestamp servidor de la transición;
+- turno `pending`, `cancelled` o `absent`: acceso revocado;
+- plazo vencido, paciente o profesional ajeno/inactivo: acceso denegado.
+
+Los valores iniciales 24/48 son una **decisión provisional** configurable con `CLINICAL_ACCESS_BEFORE_CONFIRMED_HOURS` y `CLINICAL_ACCESS_AFTER_ATTENDED_HOURS`. Vincular un registro a un turno sigue siendo opcional, pero si se informa ese turno también debe estar dentro de la ventana vigente. Ver [Anexo al Estatuto](ESTATUTO-ANEXO-ACCESO-CLINICO.md).
+
+## Confidencialidad y trazabilidad
+
+Firestore y Storage niegan todo acceso directo del cliente. Sólo la API usa credenciales servidoras. Cada decisión de acceso se persiste de forma append-only en `clinicalAccessAudit` con acción, resultado, motivo, actor, institución, paciente, profesional, turno, IDs de recurso, request ID y timestamp. No se guardan contenido clínico, nombres de archivo, binarios, tokens ni secretos en la auditoría o logs.
+
+Las respuestas de documentos usan `Cache-Control: private, no-store`. La clave de Supabase existe sólo en backend, no se registra y nunca llega a Angular.
 
 ## Proveedores por entorno
 
-- **Staging:** usa el bucket privado de Supabase Storage configurado con `SUPABASE_URL`, `SUPABASE_SECRET_KEY` y `SUPABASE_STORAGE_BUCKET`. La clave secreta existe sólo en Render/backend, nunca se entrega al frontend y no se registra en logs. El inicio falla de forma cerrada si falta alguna variable. El bucket debe conservar el límite de 10 MB y permitir únicamente `application/pdf`, `image/jpeg` e `image/png`.
-- **Desarrollo y CI:** conservan Firebase Storage Emulator, `storage.rules` y `firebase.json`; no necesitan Internet ni credenciales de Supabase.
-- **Producción:** no cambia en GI-26 y conserva su configuración vigente de Firebase Storage.
+- **Staging:** bucket privado Supabase configurado con `SUPABASE_URL`, `SUPABASE_SECRET_KEY` y `SUPABASE_STORAGE_BUCKET`; el inicio falla cerrado si falta una variable. El bucket debe admitir sólo PDF/JPEG/PNG y al menos 10 MiB.
+- **Desarrollo y CI:** Firebase Storage Emulator conserva pruebas reproducibles sin Internet ni secretos reales.
+- **Producción:** no se modifica en GI-26; conserva su proveedor vigente hasta una migración independiente aprobada.
+- **Registros y auditoría:** Firestore en todos los entornos.
 
-La sustitución en staging evita activar Firebase Blaze. Antes del merge, otro integrante debe ratificar la decisión y verificar en el proyecto `sgih-storage-staging` que `clinical-documents` siga privado, que las restricciones del bucket coincidan con las validaciones de la API y que las operaciones reales de carga, descarga y eliminación funcionen sin exponer URLs.
+## Verificación
+
+`npm run smoke:clinical:staging` valida con datos exclusivamente ficticios el bucket real privado, carga/descarga/eliminación, denegación anónima, persistencia Firestore, metadatos separados, inmutabilidad y auditoría. Tiene guardas que exigen `APP_ENV=staging`, un `FIREBASE_PROJECT_ID` que contenga `staging` y `GI26_STAGING_FIXTURE_ACK=synthetic-only`; limpia sus fixtures al finalizar.
+
+La evidencia y el estado de cada criterio se registran en [GI-26-acceptance.md](evidence/GI-26-acceptance.md). El smoke real y la aceptación funcional deben ejecutarse por separado en staging antes del merge. La tarjeta permanece en REVISAR y el PR #49 no debe aprobarse ni mergearse hasta la revisión independiente.

@@ -765,7 +765,7 @@ paths:
         schema: { type: string }
     get:
       summary: Listar cronológicamente el historial clínico del paciente
-      description: Solo professional canónico, aprobado y activo, vinculado a un profesional activo de la institución y con relación clínica explícita con el paciente. Admin, administrative y user legado reciben 403.
+      description: Solo professional canónico, aprobado y activo, vinculado a un profesional activo de la institución y con relación asistencial vigente. La ventana provisional abre 24 h antes del turno confirmado y cierra al finalizarlo, o 48 h después de la atención. Admin, administrative y user legado reciben 403.
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
@@ -1237,8 +1237,6 @@ components:
         attachments: { type: array, items: { $ref: '#/components/schemas/ClinicalAttachment' } }
         createdAt: { type: string, format: date-time }
         createdBy: { type: string }
-        updatedAt: { type: string, format: date-time }
-        updatedBy: { type: string }
     ClinicalRecordCreate:
       type: object
       additionalProperties: false
@@ -1246,7 +1244,7 @@ components:
       properties:
         type: { type: string, enum: [antecedent, attention, observation, indication] }
         content: { type: string, minLength: 1, maxLength: 10000 }
-        appointmentId: { type: string, nullable: true, description: Debe pertenecer al paciente, institución y profesional; estado confirmed o attended. }
+        appointmentId: { type: string, nullable: true, description: Debe pertenecer al paciente, institución y profesional y estar dentro de la ventana temporal vigente. }
         correctsRecordId: { type: string, nullable: true }
     ClinicalRecordPage:
       type: object

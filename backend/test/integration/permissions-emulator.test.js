@@ -601,6 +601,8 @@ test('las reglas Firestore rechazan lecturas y escrituras directas para todo rol
   for (const clientDb of clientDbs) {
     await assertFails(getDoc(doc(clientDb, 'patients/patient-1')));
     await assertFails(getDoc(doc(clientDb, 'patients/patient-1/clinicalRecords/record-1')));
+    await assertFails(getDoc(doc(clientDb, 'patients/patient-1/clinicalRecords/record-1/attachments/attachment-1')));
+    await assertFails(getDoc(doc(clientDb, 'clinicalAccessAudit/event-1')));
     await assertFails(getDoc(doc(clientDb, 'users/user-1')));
     await assertFails(getDoc(doc(clientDb, 'referrals/referral-direct')));
     await assertFails(getDoc(doc(clientDb, 'institutions/inst-hospital-italiano')));
@@ -638,7 +640,14 @@ test('las reglas Firestore rechazan lecturas y escrituras directas para todo rol
 
 test('GI-26 persiste historial y adjuntos privados sólo para el profesional relacionado', async () => {
   const path = '/api/v1/patients/patient-1/clinical-records';
-  for (const token of [tokens.admin, tokens.administrative, tokens.user]) {
+  const accessStartsAt = new Date(Date.now() + 60 * 60 * 1000);
+  await db.collection('appointments').doc('appt-seed-1').update({
+    status: 'confirmed',
+    startsAt: accessStartsAt.toISOString(),
+    endsAt: new Date(accessStartsAt.getTime() + 30 * 60 * 1000).toISOString(),
+    updatedAt: new Date().toISOString()
+  });
+  for (const token of [tokens.admin, tokens.administrative, tokens.user, tokens.pending]) {
     const denied = await request(path, { token });
     assert.equal(denied.status, 403);
   }
@@ -688,12 +697,23 @@ test('GI-26 persiste historial y adjuntos privados sólo para el profesional rel
   const attachment = await uploadResponse.json();
   assert.equal(attachment.path.startsWith('clinical/inst-hospital-italiano/patient-1/'), true);
   assert.equal((await bucket.file(attachment.path).exists())[0], true);
+  const unchangedRecord = (await persisted.ref.get()).data();
+  assert.equal(Object.hasOwn(unchangedRecord, 'attachments'), false);
+  assert.equal(Object.hasOwn(unchangedRecord, 'updatedAt'), false);
+  const persistedAttachment = await persisted.ref.collection('attachments').doc(attachment.id).get();
+  assert.equal(persistedAttachment.exists, true);
 
   const downloadResponse = await fetch(`${baseUrl}${path}/${created.id}/attachments/${attachment.id}/download`, {
     headers: { Authorization: `Bearer ${tokens.professional}` }
   });
   assert.equal(downloadResponse.status, 200);
   assert.deepEqual(Buffer.from(await downloadResponse.arrayBuffer()), pdf);
+
+  const auditSnapshot = await db.collection('clinicalAccessAudit')
+    .where('patientId', '==', 'patient-1').get();
+  assert.equal(auditSnapshot.docs.some((item) => item.data().action === 'clinical-record.create'), true);
+  assert.equal(auditSnapshot.docs.some((item) => item.data().action === 'clinical-attachment.download'), true);
+  assert.equal(auditSnapshot.docs.some((item) => JSON.stringify(item.data()).includes('GI26_SYNTHETIC')), false);
 
   await bucket.file(attachment.path).delete({ ignoreNotFound: true });
   await db.recursiveDelete(db.collection('patients').doc('patient-1').collection('clinicalRecords'));

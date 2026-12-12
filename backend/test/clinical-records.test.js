@@ -4,33 +4,58 @@ import test from 'node:test';
 import { ClinicalAttachmentStore } from '../src/clinical-attachment-store.js';
 import { ClinicalRecordService, ClinicalRecordError } from '../src/clinical-record-service.js';
 import { ClinicalRecordStore } from '../src/clinical-record-store.js';
+import { ClinicalAuditStore } from '../src/clinical-audit-store.js';
+import { clinicalAccessConfig, evaluateClinicalAccess } from '../src/clinical-access-policy.js';
 
+const now = new Date('2026-12-11T12:00:00.000Z');
 const patient = { id: 'patient-1', active: true };
 const professional = { id: 'professional-1', active: true, institutionId: 'institution-1', userId: 'professional-user' };
-const appointment = { id: 'appointment-1', institutionId: 'institution-1', patientId: patient.id, professionalId: professional.id, status: 'attended' };
-const actor = { uid: professional.userId, role: 'professional', institutionId: 'institution-1' };
+const appointment = { id: 'appointment-1', institutionId: 'institution-1', patientId: patient.id, professionalId: professional.id, status: 'attended', startsAt: '2026-12-10T12:00:00.000Z', endsAt: '2026-12-10T12:30:00.000Z', updatedAt: '2026-12-10T12:30:00.000Z' };
+const actor = { uid: professional.userId, role: 'professional', profileRole: 'professional', status: 'approved', active: true, institutionId: 'institution-1', requestId: 'request-1' };
 
-function setup({ appointments = [appointment], linkedProfessional = professional } = {}) {
+function setup({ appointments = [appointment], linkedProfessional = professional, clock = now, accessConfig } = {}) {
   const recordStore = new ClinicalRecordStore();
   const attachmentStore = new ClinicalAttachmentStore();
+  const auditStore = new ClinicalAuditStore();
   const service = new ClinicalRecordService({
     recordStore,
     attachmentStore,
+    auditStore,
     patientService: { getById: async (id) => id === patient.id ? patient : null },
     professionalService: { getByUserId: async () => linkedProfessional },
     appointmentStore: { listAll: async () => appointments, findById: async (id) => appointments.find((x) => x.id === id) ?? null },
-    maxAttachmentBytes: 1024
+    maxAttachmentBytes: 1024,
+    accessConfig,
+    now: () => clock
   });
-  return { service, recordStore, attachmentStore };
+  return { service, recordStore, attachmentStore, auditStore };
 }
 
 test('solo el profesional explícitamente relacionado accede al historial', async () => {
   const { service } = setup();
   for (const role of ['admin', 'administrative', 'user']) {
-    await assert.rejects(() => service.list(patient.id, { limit: 20, cursor: null }, { ...actor, role }), (error) => error instanceof ClinicalRecordError && error.status === 403);
+    await assert.rejects(() => service.list(patient.id, { limit: 20, cursor: null }, { ...actor, role, profileRole: role }), (error) => error instanceof ClinicalRecordError && error.status === 403);
   }
   await assert.rejects(() => setup({ appointments: [] }).service.list(patient.id, { limit: 20, cursor: null }, actor), /autorización clínica/);
   assert.deepEqual(await service.list(patient.id, { limit: 20, cursor: null }, actor), { items: [], nextCursor: null });
+});
+
+test('revoca por estado o vencimiento y aplica plazos configurables', async () => {
+  const confirmed = { ...appointment, status: 'confirmed', startsAt: '2026-12-12T13:00:00.000Z', endsAt: '2026-12-12T13:30:00.000Z' };
+  await assert.rejects(() => setup({ appointments: [confirmed] }).service.list(patient.id, { limit: 20, cursor: null }, actor), /autorización clínica/);
+  assert.deepEqual(await setup({ appointments: [confirmed], accessConfig: { beforeConfirmedHours: 25, afterAttendedHours: 48 } }).service.list(patient.id, { limit: 20, cursor: null }, actor), { items: [], nextCursor: null });
+
+  for (const status of ['cancelled', 'absent']) {
+    await assert.rejects(() => setup({ appointments: [{ ...appointment, status }] }).service.list(patient.id, { limit: 20, cursor: null }, actor), /autorización clínica/);
+  }
+  await assert.rejects(() => setup({ clock: new Date('2026-12-12T12:31:00.000Z') }).service.list(patient.id, { limit: 20, cursor: null }, actor), /autorización clínica/);
+});
+
+test('valida configuración y límites exactos de la ventana temporal', () => {
+  assert.deepEqual(clinicalAccessConfig({}), { beforeConfirmedHours: 24, afterAttendedHours: 48 });
+  assert.throws(() => clinicalAccessConfig({ CLINICAL_ACCESS_BEFORE_CONFIRMED_HOURS: '-1' }), /mayor o igual a cero/);
+  assert.equal(evaluateClinicalAccess(appointment, new Date('2026-12-12T12:30:00.000Z'), { beforeConfirmedHours: 24, afterAttendedHours: 48 }).allowed, true);
+  assert.equal(evaluateClinicalAccess(appointment, new Date('2026-12-12T12:30:00.001Z'), { beforeConfirmedHours: 24, afterAttendedHours: 48 }).allowed, false);
 });
 
 test('crea, lista y conserva correcciones como registros inmutables', async () => {
@@ -52,4 +77,18 @@ test('rechaza turnos ajenos y valida firma, MIME, extensión y tamaño de adjunt
   const downloaded = await service.download(patient.id, record.id, attachment.id, actor);
   assert.equal(downloaded.buffer.toString('ascii'), '%PDF-');
   assert.equal(downloaded.attachment.path.includes('/institution-1/patient-1/'), true);
+});
+
+test('conserva inmutable el registro y audita accesos sin contenido clínico', async () => {
+  const { service, recordStore, auditStore } = setup();
+  const record = await service.create(patient.id, { type: 'observation', content: 'dato clínico secreto', appointmentId: appointment.id, correctsRecordId: null }, actor);
+  await service.upload(patient.id, record.id, { buffer: Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d]), contentType: 'application/pdf', fileName: 'estudio.pdf' }, actor);
+
+  const raw = recordStore.key(patient.id).get(record.id);
+  assert.equal(Object.hasOwn(raw, 'attachments'), false);
+  assert.equal(Object.hasOwn(raw, 'updatedAt'), false);
+  const events = await auditStore.list();
+  assert.equal(events.some((event) => event.action === 'clinical-record.create' && event.result === 'granted'), true);
+  assert.equal(events.some((event) => event.action === 'clinical-attachment.upload' && event.recordId === record.id), true);
+  assert.equal(JSON.stringify(events).includes('dato clínico secreto'), false);
 });

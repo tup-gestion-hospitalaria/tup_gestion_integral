@@ -27,6 +27,7 @@
     "smoke": "node scripts/smoke-health.mjs",
     "smoke:deploy": "node scripts/smoke-deploy.mjs",
     "smoke:appointments:staging": "node scripts/smoke-appointments-staging.mjs",
+    "smoke:clinical:staging": "node scripts/smoke-clinical-storage-staging.mjs",
     "role:set": "node scripts/set-user-role.js"
   },
   "dependencies": {

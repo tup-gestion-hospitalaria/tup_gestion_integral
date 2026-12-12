@@ -12,6 +12,7 @@
 - [GI-15 — UX, accesibilidad y responsive](GI-15-ux-accesibilidad-responsive.md)
 - [GI-22 — Gestión visual de usuarios, roles y perfil propio](GI-22-gestion-visual-usuarios-roles-perfil.md)
 - [GI-26 — Historial clínico y adjuntos privados](GI-26-historial-clinico.md)
+- [Anexo al Estatuto — acceso a información clínica](ESTATUTO-ANEXO-ACCESO-CLINICO.md)
 - [Rendimiento del bundle inicial](rendimiento-inicial.md)
 
 Los documentos de esta carpeta definen el alcance acordado. Si el código y un contrato aprobado difieren, se debe registrar una decisión nueva y actualizar ambos en el mismo cambio.

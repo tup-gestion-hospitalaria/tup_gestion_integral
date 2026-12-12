@@ -44,6 +44,13 @@ Storage privado cuando `APP_ENV=staging`. Staging requiere `SUPABASE_URL`,
 si falta alguna, el servidor falla cerrado. La API no genera URLs públicas ni
 firmadas y mantiene la validación de tipo, firma y tamaño antes de subir archivos.
 
+El acceso clínico se resuelve nuevamente en backend para cada operación. Los
+plazos provisionales se configuran con `CLINICAL_ACCESS_BEFORE_CONFIRMED_HOURS`
+(24 por defecto) y `CLINICAL_ACCESS_AFTER_ATTENDED_HOURS` (48 por defecto).
+Cancelaciones, ausencias y vencimientos revocan el acceso inmediatamente. Los
+eventos concedidos y denegados se persisten sin contenido clínico en
+`clinicalAccessAudit`.
+
 Las rutas bajo `/api/v1` (y su alias `/api`) requieren un ID token de Firebase en el encabezado:
 
 ```http
@@ -107,6 +114,11 @@ npm run dev:windows
 | GET | `/api/v1/patients/:patientId/clinical-records/:recordId` | Consultar registro clínico autorizado |
 | POST | `/api/v1/patients/:patientId/clinical-records/:recordId/attachments` | Adjuntar PDF/JPG/PNG privado |
 | GET | `/api/v1/patients/:patientId/clinical-records/:recordId/attachments/:attachmentId/{preview\|download}` | Vista previa o descarga autenticada |
+
+El smoke `npm run smoke:clinical:staging` usa únicamente fixtures ficticios y
+comprueba Supabase privado más Firestore real. Exige las guardas documentadas en
+`docs/GI-26-historial-clinico.md` y nunca debe ejecutarse con un proyecto que no
+sea staging.
 
 Ejemplos completos para probar cada operación:
 
