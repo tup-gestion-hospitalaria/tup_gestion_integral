@@ -1,82 +1,145 @@
 # GI-26 — validación real y temporal en staging
 
-Este procedimiento reutiliza el servicio Render, el proyecto Firebase y el proyecto/bucket Supabase Free ya existentes. No crea infraestructura y no toca producción. Sigue el criterio de GI-19: capturar el estado servido, desplegar un SHA completo, validar ese mismo SHA, conservar evidencia y restaurar el estado habitual.
+Este procedimiento reutiliza el servicio Render, Firebase y el proyecto/bucket Supabase Free existentes. No crea infraestructura, no usa una API key de Render y no toca producción. Adapta el patrón de GI-19: una solicitud JSON versionada dispara por `push` una validación de sólo lectura; el despliegue y la restauración se realizan manualmente en Render.
 
-## Estado previo verificado el 2026-12-11
+## Decisión sobre Render API
 
-- PR #49 abierto, sin review aprobatoria ni merge; HEAD `f48eff0234d77df49ace06d65d86de9fd9c53afe`.
-- CI del HEAD: run `48912086493`, exitoso.
-- Render staging servía `d8cdaf698da1cfb84a4ad2884be9714e2083b00b`, rama `develop`, `APP_ENV=staging`.
-- GitHub environment `staging` contenía los secretos Firebase, pero no `SUPABASE_*` ni `RENDER_API_KEY`.
-- La única deployment branch autorizada en `staging` era `develop`.
+Las API keys detalladas de Render se limitan por workspace y permisos de recursos/acciones, no por un único servicio. Una key con `Deploys: Run` puede ejecutar, cancelar o revertir despliegues de los servicios accesibles en ese workspace. Si producción comparte el workspace, no existe el aislamiento por servicio requerido para GI-26.
 
-Los nombres y estados anteriores se obtuvieron sin leer valores secretos. Volver a comprobarlos inmediatamente antes de ejecutar porque son estado mutable.
+Por lo tanto:
 
-## 1. Verificar el recurso Supabase existente
+- no crear ni cargar `RENDER_API_KEY`;
+- no configurar `RENDER_STAGING_SERVICE_ID` en GitHub;
+- Actions no modifica servicios, autodeploy ni deployments de Render;
+- una persona opera exclusivamente `gestion-hospitalaria-api-staging` desde el Dashboard y comprueba el nombre del servicio antes de confirmar cada acción.
 
-Supabase Dashboard → seleccionar el proyecto de staging existente:
+## 1. Comprobaciones previas
 
-1. **Project Settings → API**: copiar la Project URL para `SUPABASE_URL`. Para el backend usar una clave secreta de servidor (`secret` o la clave heredada `service_role`), nunca la clave `anon`/publishable.
-2. **Storage → Buckets**: abrir el bucket clínico existente; no pulsar **New bucket**.
-3. Confirmar **Public bucket = Off**.
-4. Confirmar **File size limit = 10 MB binarios / 10 MiB (`10485760`)**.
-5. Confirmar que los únicos MIME permitidos sean `application/pdf`, `image/jpeg` y `image/png`.
-6. No agregar una policy pública de `SELECT`. Los clientes no reciben la clave servidor ni URLs firmadas; todas las operaciones pasan por la API.
+Antes de cargar secretos o desplegar:
 
-El smoke consulta el bucket con `getBucket`, sube un PDF sintético, lo descarga por la API, prueba que su URL pública falle y elimina el objeto en `finally`. Si una propiedad difiere, falla sin crear otro bucket ni corregirla automáticamente.
+1. Confirmar que el PR #49 está abierto, apunta a `develop`, su rama es `26-historial-clinico` y su CI está verde.
+2. Confirmar que el workflow existe en la rama del PR y que sólo se dispara por cambios a `docs/evidence/GI-26-staging-request.json` mediante `push` a esa rama.
+3. Consultar `API_BASE_URL/live` y anotar el SHA habitual, `branch=develop` y `appEnv=staging`.
+4. En Render, abrir **gestion-hospitalaria-api-staging**, comprobar nuevamente el nombre y anotar la configuración actual de Auto-Deploy. No abrir ni modificar el servicio productivo.
+5. En Supabase, usar el proyecto y bucket ya existentes; no pulsar **New project** ni **New bucket**.
 
-## 2. Variables existentes en Render
+## 2. Configuración existente de Supabase
 
-Render Dashboard → servicio **gestion-hospitalaria-api-staging** → **Environment**:
+Supabase Dashboard → proyecto de staging existente:
 
-1. Verificar, sin reemplazar valores que ya sean correctos, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` y `SUPABASE_STORAGE_BUCKET` contra el proyecto/bucket del paso anterior.
-2. Verificar `APP_ENV=staging`, `FIREBASE_PROJECT_ID=tup-gestion-integral-staging` y las credenciales Firebase exclusivas de staging.
-3. Verificar `CLINICAL_ATTACHMENT_MAX_BYTES=10485760`.
-4. Verificar `CLINICAL_ACCESS_BEFORE_CONFIRMED_HOURS=24` y `CLINICAL_ACCESS_AFTER_ATTENDED_HOURS=48`. Son una **decisión provisional**, no una regla definitiva.
-5. No modificar el servicio productivo ni copiar credenciales entre entornos.
+1. **Project Settings → API**: verificar la Project URL y una clave secreta de servidor (`secret` o la heredada `service_role`). Nunca usar `anon`/publishable en el backend.
+2. **Storage → Buckets**: abrir el bucket clínico existente y confirmar **Public bucket = Off**.
+3. Confirmar límite de `10485760` bytes.
+4. Confirmar que los MIME permitidos sean únicamente `application/pdf`, `image/jpeg` e `image/png`.
+5. Confirmar que no exista una policy pública de `SELECT`.
 
-Si no hay diferencias, no guardar cambios: una edición de Environment puede disparar un redeploy. El ID `srv-…` del servicio se obtiene desde su URL/dashboard y se usa como variable, no como secreto.
+El smoke llama `getBucket`, carga un PDF sintético, lo recupera únicamente por la API backend, comprueba que el acceso anónimo directo falle y elimina el objeto en `finally`. Si la configuración difiere, falla sin crear ni corregir infraestructura.
 
-## 3. Configurar el environment `staging` de GitHub
+## 3. Variables y secretos
+
+### Render staging
+
+Dashboard → **gestion-hospitalaria-api-staging** → **Environment**. Verificar valores actuales antes de editar:
+
+- `SUPABASE_URL`
+- `SUPABASE_SECRET_KEY`
+- `SUPABASE_STORAGE_BUCKET`
+- `APP_ENV=staging`
+- `FIREBASE_PROJECT_ID=tup-gestion-integral-staging`
+- `CLINICAL_ATTACHMENT_MAX_BYTES=10485760`
+- `CLINICAL_ACCESS_BEFORE_CONFIRMED_HOURS=24`
+- `CLINICAL_ACCESS_AFTER_ATTENDED_HOURS=48`
+
+Las ventanas de 24/48 horas son una **decisión provisional**. Si todos los valores ya son correctos, no guardar: una edición puede iniciar un deployment.
+
+### GitHub environment `staging`
 
 Repositorio → **Settings → Environments → staging**.
 
-En **Environment secrets → Add secret**, agregar referencias al recurso existente:
+En **Environment secrets**, verificar los existentes y agregar sólo los faltantes:
 
-- `SUPABASE_URL`: Project URL de staging.
-- `SUPABASE_SECRET_KEY`: clave secreta servidor de staging.
-- `RENDER_API_KEY`: clave limitada al workspace/servicio de staging, con permisos para leer/actualizar el servicio y ejecutar deploys.
+- `SUPABASE_URL`
+- `SUPABASE_SECRET_KEY`
+- `FIREBASE_SERVICE_ACCOUNT` (existente)
+- `FIREBASE_WEB_API_KEY` (existente)
+- `SMOKE_USER_EMAIL` (existente)
+- `SMOKE_USER_PASSWORD` (existente)
 
-En **Environment variables → Add variable**:
+En **Environment variables**:
 
-- `SUPABASE_STORAGE_BUCKET`: nombre exacto del bucket existente.
-- `RENDER_STAGING_SERVICE_ID`: ID `srv-…` de `gestion-hospitalaria-api-staging`.
+- `SUPABASE_STORAGE_BUCKET`
+- `API_BASE_URL` (existente)
 
-Ya existen `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_WEB_API_KEY`, `SMOKE_USER_EMAIL`, `SMOKE_USER_PASSWORD` y `API_BASE_URL`; verificar sus nombres, no duplicarlos a nivel repositorio. Los valores secretos no se pegan en issues, PR, Trello, logs ni archivos `.env` versionados.
+No cargar secretos Render. No copiar valores a archivos versionados, PR, Trello, artefactos o logs. Autorizar temporalmente `26-historial-clinico` en **Deployment branches and tags**, conservando `develop`; retirarla al terminar.
 
-Para autorizar esta ejecución sin ampliar permanentemente staging, en **Deployment branches and tags** agregar temporalmente la rama `26-historial-clinico`. Mantener `develop`. Eliminar la rama temporal después de la ejecución y comprobar que sólo quede `develop`.
+## 4. Solicitud versionada y validaciones previas a secretos
 
-## 4. Ejecución reproducible
+El job `prepare` no declara `environment: staging`, por lo que no puede acceder a sus secretos. Antes de iniciar cualquier job con environment, exige:
 
-1. Confirmar que el HEAD actual del PR sigue siendo el SHA solicitado y que su CI está verde.
-2. GitHub → **Actions → Validate GI-26 temporarily in staging → Run workflow**.
-3. Seleccionar la rama `26-historial-clinico`.
-4. Informar `pr_number=49` y el SHA completo del HEAD.
-5. El workflow comprueba que el SHA siga siendo HEAD del PR, captura SHA/rama/autodeploy actuales, desactiva temporalmente autodeploy, despliega el commit exacto mediante Render API y espera que `/live` publique ese SHA con `appEnv=staging`.
-6. Ejecuta login y smoke de deploy, luego crea sólo fixtures con prefijo `gi26-smoke-`: cuatro usuarios sintéticos, un paciente, un profesional, un turno, registros, auditorías y un PDF ficticio.
-7. Valida historial, corrección append-only, carga/descarga/vista previa, roles admin/administrative, profesional no vinculado/inactivo, cancelación, ausencia, vencimiento, límites 24/48, acceso Firestore directo, acceso Supabase anónimo, caché y ausencia de contenido clínico en auditoría.
-8. El bloque `always()` vuelve a desplegar el SHA capturado y restaura exactamente `autoDeployTrigger`, aun cuando el smoke falle.
-9. Descargar el artefacto `gi26-staging-<SHA>`. No contiene tokens ni claves.
+- evento `push` y ref exacta `refs/heads/26-historial-clinico`;
+- esquema conocido, PR `49` y rama declarada correcta;
+- PR abierto, base `develop`, head branch correcta y `head.sha` igual al SHA del evento;
+- SHAs completos en minúsculas;
+- `requestBaseSha` igual al padre del commit de solicitud;
+- `reviewedCommitSha` perteneciente al historial del PR;
+- commit activo que modifica únicamente el JSON de solicitud;
+- coherencia del SHA esperado con la fase.
 
-## 5. Cierre y restauración
+La plantilla `phase=prepared` prueba el punto de entrada sin entrar al environment ni leer secretos. Para ejecutar una fase activa, modificar únicamente el JSON y crear un commit nuevo.
 
-Antes de considerar terminada la ejecución:
+## 5. Despliegue temporal y fase `validate-pr`
 
-- `/live` debe volver al SHA previo, rama `develop`, `appEnv=staging`.
-- Render debe volver al valor de autodeploy capturado (`commit`, `checksPass` u `off`).
-- GitHub environment `staging` debe volver a permitir sólo `develop`.
-- No deben quedar usuarios ni documentos `gi26-smoke-*`, objetos `clinical/gi26-smoke-*` ni auditorías del fixture.
-- Registrar run, artefacto, SHA temporal, SHA restaurado y resultados en `docs/evidence/GI-26-acceptance.md`.
-- Mantener Trello en **REVISAR** y el PR abierto, sin aprobación propia ni merge, hasta la revisión independiente.
+1. Tomar como `reviewedCommitSha` el SHA de implementación inmediatamente anterior al commit de solicitud.
+2. Anotar el SHA habitual de staging en `habitualCommitSha`.
+3. En Render → servicio staging → **Manual Deploy → Deploy a specific commit**, pegar `reviewedCommitSha`. Render desactiva Auto-Deploy al desplegar un commit específico; anotar el estado que deberá restaurarse.
+4. Esperar a que Render muestre el deployment como **Live** y comprobar `/live`: SHA exacto, `appEnv=staging`.
+5. Cambiar sólo `docs/evidence/GI-26-staging-request.json`:
+   - `phase`: `validate-pr`
+   - `reviewedCommitSha` y `expectedCommitSha`: SHA desplegado
+   - `requestBaseSha`: HEAD actual antes de crear el commit de solicitud
+   - `habitualCommitSha`: SHA capturado antes del despliegue
+   - incrementar `attempt` y actualizar `requestedAt`/`reason`
+6. Commit y push sobre `26-historial-clinico`. No usar `workflow_dispatch`.
 
-Si falla la restauración automática, no repetir pruebas: restaurar primero desde Render al SHA anotado en `state-before.txt`, restablecer el autodeploy indicado allí y validar `/live` con el workflow de rollback de GI-19.
+El workflow valida el deployment exacto y ejecuta únicamente con datos sintéticos: historial clínico, correcciones append-only, carga/descarga/vista previa, roles administrativos, relación asistencial, profesional activo, revocación por cancelación/ausencia/vencimiento, límites 24/48, acceso Firestore directo, acceso Supabase anónimo, inmutabilidad y auditoría sin contenido clínico.
+
+Los artefactos contienen sólo los logs de los smokes y un resumen redactado. No se capturan respuestas de APIs administrativas ni valores de secretos. Los errores de limpieza se informan únicamente por cantidad, sin serializar objetos del proveedor.
+
+## 6. Restauración y fase `validate-restoration`
+
+La restauración no se considera completa por haber solicitado un deployment:
+
+1. En el mismo servicio staging, **Manual Deploy → Deploy a specific commit** y seleccionar `habitualCommitSha`.
+2. Esperar hasta que Render marque el deployment como **Live**.
+3. Restaurar manualmente Auto-Deploy a su valor previo y confirmar que la rama configurada sea `develop`.
+4. Comprobar visualmente que el servicio productivo no tuvo deployments ni cambios.
+5. Cambiar sólo el JSON:
+   - `phase`: `validate-restoration`
+   - conservar `reviewedCommitSha` y `habitualCommitSha`
+   - `expectedCommitSha`: `habitualCommitSha`
+   - `requestBaseSha`: HEAD actual antes del nuevo commit
+   - `manualChecks.autoDeployRestored`: `true`
+   - `manualChecks.productionUntouched`: `true`
+   - incrementar `attempt`
+6. Commit y push.
+
+La fase final exige `/ready` y `/live` saludables, SHA habitual exacto, `appEnv=staging`, `branch=develop` y login sintético. Luego retirar la rama temporal de las deployment branches de GitHub y comprobar que quede sólo `develop`.
+
+## 7. Recuperación ante cancelación, timeout o fallo
+
+Actions no despliega ni restaura, por lo que cancelar un run no inicia una mutación adicional. Si `validate-pr` se cancela, excede el tiempo o falla:
+
+1. No repetir fixtures ni emitir otra validación mientras el SHA temporal siga servido.
+2. Restaurar manualmente `habitualCommitSha` en el servicio staging.
+3. Esperar estado **Live**, restaurar Auto-Deploy y rama `develop`.
+4. Emitir una solicitud `validate-restoration` incrementando `attempt`.
+5. Si la validación de restauración también se cancela, comprobar `/live` manualmente y volver a emitirla con un nuevo commit que modifique sólo el JSON.
+
+Si el cleanup de fixtures falla, conservar el run y escalar la eliminación usando exclusivamente los identificadores sintéticos `gi26-smoke-*`; no borrar colecciones, buckets ni prefijos amplios.
+
+## 8. Cierre
+
+- Registrar URL del run, artefactos, SHA revisado, SHA habitual/restaurado y resultados en `docs/evidence/GI-26-acceptance.md`.
+- Marcar únicamente criterios respaldados por evidencia del run.
+- Mantener GI-26 en **REVISAR** y PR #49 abierto, sin aprobación propia ni merge, hasta la revisión independiente.
+- No modificar `main`, `develop`, producción ni funcionalidades fuera del alcance.

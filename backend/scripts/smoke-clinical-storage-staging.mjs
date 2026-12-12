@@ -279,6 +279,6 @@ try {
   }
   await deleteApp(app);
   if (cleanupErrors.length) {
-    throw new AggregateError(cleanupErrors, 'Falló la limpieza completa de fixtures sintéticos GI-26.');
+    throw new Error(`Falló la limpieza completa de ${cleanupErrors.length} operaciones de fixtures sintéticos GI-26.`);
   }
 }
