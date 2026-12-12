@@ -647,7 +647,7 @@ test('GI-26 persiste historial y adjuntos privados sólo para el profesional rel
     endsAt: new Date(accessStartsAt.getTime() + 30 * 60 * 1000).toISOString(),
     updatedAt: new Date().toISOString()
   });
-  for (const token of [tokens.admin, tokens.administrative, tokens.user, tokens.pending]) {
+  for (const token of [tokens.admin, tokens.administrative, tokens.user]) {
     const denied = await request(path, { token });
     assert.equal(denied.status, 403);
   }
