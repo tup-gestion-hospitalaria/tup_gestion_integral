@@ -41,6 +41,14 @@ services:
         sync: false
       - key: FIREBASE_PRIVATE_KEY
         sync: false
+      - key: FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: CLINICAL_ATTACHMENT_MAX_BYTES
+        value: "10485760"
+      - key: CLINICAL_ACCESS_BEFORE_CONFIRMED_HOURS
+        value: "24"
+      - key: CLINICAL_ACCESS_AFTER_ATTENDED_HOURS
+        value: "48"
 
   - type: web
     name: gestion-hospitalaria-api-staging
@@ -86,3 +94,16 @@ services:
         sync: false
       - key: FIREBASE_PRIVATE_KEY
         sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        sync: false
+      - key: CLINICAL_ATTACHMENT_MAX_BYTES
+        value: "10485760"
+      # Plazos provisionales GI-26; cambiar sólo tras ratificación funcional.
+      - key: CLINICAL_ACCESS_BEFORE_CONFIRMED_HOURS
+        value: "24"
+      - key: CLINICAL_ACCESS_AFTER_ATTENDED_HOURS
+        value: "48"

@@ -24,10 +24,11 @@ const EMULATOR_USER_AUDIT = {
 export function assertEmulatorEnvironment() {
   if (
     !process.env.FIRESTORE_EMULATOR_HOST ||
-    !process.env.FIREBASE_AUTH_EMULATOR_HOST
+    !process.env.FIREBASE_AUTH_EMULATOR_HOST ||
+    !process.env.FIREBASE_STORAGE_EMULATOR_HOST
   ) {
     throw new Error(
-      'Este comando requiere FIRESTORE_EMULATOR_HOST y FIREBASE_AUTH_EMULATOR_HOST.'
+      'Este comando requiere FIRESTORE_EMULATOR_HOST, FIREBASE_AUTH_EMULATOR_HOST y FIREBASE_STORAGE_EMULATOR_HOST.'
     );
   }
 

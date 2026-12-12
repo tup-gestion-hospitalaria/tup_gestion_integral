@@ -47,6 +47,7 @@ export class PatientDetail implements OnInit {
   isDeleting = false;
   errorMessageKey = '';
   isAdmin = false;
+  canAccessClinicalRecords = false;
 
   displayName(patient: Patient): string {
     return patientDisplayName(patient.fullName, patient.lastName);
@@ -70,6 +71,11 @@ export class PatientDetail implements OnInit {
       next: (profile) => {
         this.isAdmin = profile.role === 'admin' || profile.role === 'administrative';
         this.hasInstitution = !!profile.institutionId;
+        this.canAccessClinicalRecords =
+          profile.status === 'approved' &&
+          profile.active !== false &&
+          profile.role === 'professional' &&
+          !!profile.institutionId;
         if (this.hasInstitution && this.patient) {
           this.loadAppointments(this.patient.id);
         }

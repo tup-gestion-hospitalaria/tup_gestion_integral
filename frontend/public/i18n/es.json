@@ -121,6 +121,27 @@
     "WEAK_PASSWORD": "La contraseña debe tener al menos 6 caracteres.",
     "PASSWORD_MISMATCH": "Las contraseñas no coinciden."
   },
+  "CLINICAL": {
+    "TITLE": "Historial clínico",
+    "OPEN": "Ver historial clínico",
+    "BACK": "Volver al paciente",
+    "NEW": "Nuevo registro",
+    "TYPE": "Tipo",
+    "TYPE_ANTECEDENT": "Antecedente",
+    "TYPE_ATTENTION": "Atención",
+    "TYPE_OBSERVATION": "Observación",
+    "TYPE_INDICATION": "Indicación",
+    "CONTENT": "Contenido clínico",
+    "APPOINTMENT": "ID de turno (opcional)",
+    "CORRECTS": "ID del registro corregido (opcional)",
+    "CORRECTION_OF": "Corrección de",
+    "AUTHOR": "Autor",
+    "SAVE": "Guardar registro",
+    "ATTACH": "Adjuntar PDF, JPG o PNG",
+    "PREVIEW": "Vista previa",
+    "DOWNLOAD": "Descargar",
+    "MORE": "Cargar más"
+  },
   "SETTINGS": {
     "LOGOUT": "Cerrar sesión",
     "AUTH_WITH": "Usuario autenticado con",

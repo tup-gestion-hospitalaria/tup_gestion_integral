@@ -75,6 +75,16 @@ service cloud.firestore {
     // y accede mediante Admin SDK, que no queda sujeto a estas reglas.
     match /patients/{patientId} {
       allow read, write: if false;
+      match /clinicalRecords/{recordId} {
+        allow read, write: if false;
+        match /attachments/{attachmentId} {
+          allow read, write: if false;
+        }
+      }
+    }
+
+    match /clinicalAccessAudit/{eventId} {
+      allow read, write: if false;
     }
 
     match /patientDocuments/{documentId} {
