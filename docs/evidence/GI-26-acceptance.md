@@ -1,35 +1,68 @@
 # GI-26 — criterios de aceptación y evidencia
 
-Estado de trabajo del PR #49. Sólo se marca como respaldado aquello que tiene una evidencia reproducible; “pendiente” no equivale a fallo. Los plazos 24/48 h son una **decisión provisional** pendiente de ratificación en revisión independiente.
+Estado del PR #49. Sólo se marca como respaldado aquello que tiene evidencia reproducible. Los plazos 24/48 h son una **decisión provisional** pendiente de ratificación durante la revisión independiente.
+
+## Matriz de aceptación
 
 | Criterio | Estado | Evidencia verificable |
 | --- | --- | --- |
-| Registros clínicos persistidos en Firestore | Respaldado local/CI | `FirestoreClinicalRecordStore`; integración con emulador persiste y relee el documento. |
-| Adjuntos privados en Supabase Storage de staging | Pendiente de ejecución real | Implementación y pruebas contractuales disponibles; ejecutar `npm run smoke:clinical:staging` con secretos de staging. No se marca hasta obtener salida `status: passed`. |
-| Acceso exclusivo de profesional activo, autorizado y relacionado | Respaldado local | Middleware de cuenta + validación redundante en `ClinicalRecordService`; pruebas unitarias y matriz con emuladores. |
-| Ventana configurable 24 h antes / 48 h después | Respaldado local | `clinical-access-policy.js`, variables de entorno y pruebas de límites/configuración. Decisión provisional. |
-| Revocación por cancelación, ausencia o vencimiento | Respaldado local | Relectura del turno en cada operación y pruebas de estados/plazos. |
-| Inmutabilidad de registros y correcciones | Respaldado local | Creación transaccional; adjuntos en subcolección; pruebas verifican que el documento original no cambia. |
-| Confidencialidad | Respaldado local | Acceso cliente denegado por reglas, sin URLs públicas/firmadas, `private, no-store`, redacción y pruebas de permisos. La privacidad real del bucket queda pendiente del smoke. |
-| Trazabilidad de accesos | Respaldado local | Eventos append-only `clinicalAccessAudit` en Firestore con IDs y request ID, sin contenido clínico; pruebas unitarias/integración. |
-| Aplicación desde backend | Respaldado local | Todas las rutas invocan autorización del servicio; Angular sólo complementa UX. |
-| Validación real en staging con datos ficticios | Pendiente | Workflow reproducible `validate-gi26-staging.yml` y smoke funcional preparados; falta configurar referencias al proyecto/bucket existentes y obtener una ejecución `status: passed`. |
-| Revisión independiente | Pendiente | Sin reviews ni aprobación en PR #49 al iniciar esta iteración. |
+| Registros clínicos persistidos en Firestore | Respaldado en staging | Run `48917853430`, artefacto `gi26-staging-bd12192a5392361d3c4c8a46d04f2527b2857838-attempt-1`: `clinicalHistory=true`, usando `tup-gestion-integral-staging`. |
+| Adjuntos privados en Supabase Storage de staging | Respaldado en staging | Bucket existente `clinical-documents`: `bucketPublic=false`, MIME PDF/JPEG/PNG, máximo `10485760`, carga/descarga/vista previa exitosas. |
+| Acceso exclusivo de profesional activo, autorizado y relacionado | Respaldado en staging | `rolesDenied`: `admin`, `administrative`, profesional no relacionado y profesional inactivo; acceso autorizado ejercido por profesional sintético válido. |
+| Ventana configurable 24 h antes / 48 h después | Respaldado en staging, decisión provisional | `windows.beforeConfirmedHours=24`, `afterAttendedHours=48`, límites abiertos/cerrados ejercidos por el smoke. |
+| Revocación por cancelación, ausencia o vencimiento | Respaldado en staging | `revocation=[cancelled, absent, expired]`. |
+| Inmutabilidad de registros y correcciones | Respaldado en staging | `immutableRecord=true`; el smoke relee el documento original después de corrección y adjunto. |
+| Confidencialidad | Respaldado en staging | `anonymousSupabaseDenied=true`, `directFirestoreDenied=true`, respuesta sin URLs públicas/firmadas y descarga `private, no-store`. |
+| Trazabilidad de accesos | Respaldado en staging | `auditPersistedWithoutClinicalContent=true`; existen eventos concedidos y denegados sin contenido clínico ni nombre del archivo. |
+| Aplicación desde backend | Respaldado en staging | Pruebas realizadas contra la API; acceso administrativo, Firestore cliente y Supabase anónimo denegados independientemente de Angular. |
+| Validación real en staging con datos ficticios | Respaldado en staging | `fixtureType=synthetic`, SHA exacto `bd12192a5392361d3c4c8a46d04f2527b2857838`, `appEnv=staging`, ambos smokes `status=passed`. |
+| Restauración del estado habitual | Pendiente | Debe restaurarse `d8cdaf698da1cfb84a4ad2884be9714e2083b00b`, rama `develop`, Auto-Deploy `On Commit`, y ejecutar `validate-restoration`. |
+| Revisión independiente | Pendiente | PR #49 continúa abierto, sin aprobación propia ni merge. |
 
-## Comando de staging
+## Evidencia de staging — 2026-12-12
 
-```powershell
-$env:APP_ENV='staging'
-$env:GI26_STAGING_FIXTURE_ACK='synthetic-only'
-$env:BASE_URL='https://gestion-hospitalaria-api-staging-0dpl.onrender.com'
-$env:EXPECTED_COMMIT_SHA='<SHA completo desplegado>'
-npm run smoke:clinical:staging
+- Workflow run: `48917853430`.
+- Job de prevalidación: `150449261214`, exitoso; comprobó evento, rama, PR, HEAD, historia y commit de solicitud de archivo único antes de entrar al environment.
+- Job funcional: `150449314884`, exitoso en 49 segundos.
+- SHA probado y servido: `bd12192a5392361d3c4c8a46d04f2527b2857838`.
+- Solicitud versionada: commit `60745542591d021f6c745761658a88b496199c94`.
+- Artefacto: `gi26-staging-bd12192a5392361d3c4c8a46d04f2527b2857838-attempt-1`, ID `16591968408`.
+- Digest del artefacto: `sha256:c62be52cad22c7a5e7651fe9588da1cb76387506944f8e2fccb247b0f755c0fb`.
+- Retención informada por GitHub: hasta `2027-01-11T02:14:39Z`.
+- Escaneo local del artefacto por nombres de secretos, claves privadas, encabezados Authorization/Bearer y claves de proveedor: sin coincidencias.
+- El workflow no realizó mutaciones en Render y no modificó producción.
+
+Salida funcional saneada:
+
+```json
+{
+  "status": "passed",
+  "fixtureType": "synthetic",
+  "commitSha": "bd12192a5392361d3c4c8a46d04f2527b2857838",
+  "firebaseProjectId": "tup-gestion-integral-staging",
+  "bucket": "clinical-documents",
+  "bucketPublic": false,
+  "bucketMimeTypes": ["application/pdf", "image/jpeg", "image/png"],
+  "bucketMaxBytes": 10485760,
+  "clinicalHistory": true,
+  "uploadDownloadPreview": true,
+  "rolesDenied": ["admin", "administrative", "unlinked-professional", "inactive-professional"],
+  "revocation": ["cancelled", "absent", "expired"],
+  "windows": {
+    "beforeConfirmedHours": 24,
+    "afterAttendedHours": 48,
+    "provisional": true
+  },
+  "immutableRecord": true,
+  "auditPersistedWithoutClinicalContent": true,
+  "directFirestoreDenied": true,
+  "anonymousSupabaseDenied": true
+}
 ```
-
-Además se requieren `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_WEB_API_KEY` y las referencias exclusivas al proyecto/bucket Supabase staging existentes. No usar credenciales ni datos productivos. El procedimiento completo está en [GI-26-staging-validation.md](../GI-26-staging-validation.md). Adjuntar la salida JSON saneada, el SHA desplegado, la restauración y la fecha de ejecución antes de cambiar el criterio de staging.
 
 ## Estado de flujo
 
-- Trello: mantener en **REVISAR**.
+- Trello: mantener GI-26 en **REVISAR**; no marcar restauración ni revisión independiente.
 - PR #49: abierto, sin aprobación ni merge.
-- Ningún criterio pendiente debe marcarse como completado.
+- Staging aún sirve temporalmente el SHA del PR; restaurar antes de cerrar la validación operativa.
+- Producción: sin cambios.
