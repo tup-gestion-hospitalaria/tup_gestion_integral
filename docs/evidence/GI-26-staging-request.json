@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "phase": "prepared",
+  "phase": "validate-pr",
   "prNumber": 49,
   "branch": "26-historial-clinico",
-  "reviewedCommitSha": null,
-  "requestBaseSha": null,
-  "expectedCommitSha": null,
-  "habitualCommitSha": null,
-  "attempt": 0,
-  "requestedAt": "2026-12-11T00:00:00Z",
+  "reviewedCommitSha": "bd12192a5392361d3c4c8a46d04f2527b2857838",
+  "requestBaseSha": "bd12192a5392361d3c4c8a46d04f2527b2857838",
+  "expectedCommitSha": "bd12192a5392361d3c4c8a46d04f2527b2857838",
+  "habitualCommitSha": "d8cdaf698da1cfb84a4ad2884be9714e2083b00b",
+  "attempt": 1,
+  "requestedAt": "2026-12-12T02:13:04Z",
   "manualChecks": {
     "autoDeployRestored": false,
     "productionUntouched": true
   },
-  "reason": "Plantilla preparada; no autoriza despliegues ni accede a secretos"
+  "reason": "Validar el SHA exacto del PR ya publicado manualmente en Render staging con fixtures exclusivamente sintéticos"
 }
