@@ -186,7 +186,7 @@ export class ReferralFormPage implements OnInit {
       centers: this.centerService.getCenters(true),
       professionals: this.professionalService.getProfessionals({
         active: true,
-        limit: 100,
+        limit: 50,
       }),
     }).subscribe({
       next: ({ patient, healthsites, centers, professionals }) => {

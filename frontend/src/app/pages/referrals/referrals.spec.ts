@@ -25,7 +25,7 @@ describe('Referrals', () => {
         {
           provide: PatientService,
           useValue: {
-            getPatients: () => of({ items: [], page: 1, limit: 100, total: 0, totalPages: 0 }),
+            getPatients: () => of({ items: [], page: 1, limit: 50, total: 0, totalPages: 0 }),
           },
         },
         { provide: ConfirmDialogService, useValue: { open: () => of(false) } },

@@ -85,7 +85,10 @@ test.describe('flujos críticos GI (navegador)', () => {
     await page.getByRole('button', { name: 'Derivar' }).click();
     await expect(page).toHaveURL(/\/pacientes\/patient-2\/derivar/);
 
-    await page.locator('#healthsiteId').selectOption(healthsite.id);
+    await page
+      .getByLabel('Centro de derivación')
+      .selectOption(`external:${healthsite.id}`);
+    await page.getByLabel('Profesional solicitante').selectOption({ index: 1 });
     await page.locator('#reason').fill('ab');
     await page.getByRole('button', { name: 'Crear derivación' }).click();
     await expect(page).toHaveURL(/\/derivar/);
@@ -152,6 +155,77 @@ test.describe('flujos críticos GI (navegador)', () => {
     await page.locator('.search-field input').fill('Berisso');
     await expect(page.locator('.healthsite-card')).toHaveCount(1);
     await expect(page.getByText('Clínica Berisso', { exact: true })).toBeVisible();
+  });
+
+  test('admin crea, edita y desactiva un centro interno', async ({ page }) => {
+    const suffix = Date.now();
+    const originalName = `Centro interno E2E ${suffix}`;
+    const editedName = `Centro interno editado ${suffix}`;
+
+    await loginWithEmail(page, CREDENTIALS.admin.email, CREDENTIALS.admin.password);
+    await page.goto('/centros-derivacion');
+    await page.getByLabel('Nombre').fill(originalName);
+    await page.getByLabel('Dirección').fill('Calle interna 123');
+    await page.getByRole('textbox', { name: 'Ciudad' }).fill('La Plata');
+    await page.getByLabel('Teléfono').fill('2215550101');
+    await page.getByLabel('Correo').fill(`centro-${suffix}@example.test`);
+    await page.getByLabel('Servicios disponibles').fill('Cardiología, Diagnóstico');
+    const createResponsePromise = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().endsWith('/centers'),
+    );
+    await page.getByRole('button', { name: 'Guardar centro' }).click();
+    const createResponse = await createResponsePromise;
+    expect(createResponse.status(), await createResponse.text()).toBe(201);
+
+    const card = page.locator('.internal-card').filter({ hasText: originalName });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Cardiología, Diagnóstico');
+    await card.getByRole('button', { name: 'Editar' }).click();
+    await page.getByLabel('Nombre').fill(editedName);
+    await page.getByRole('button', { name: 'Guardar centro' }).click();
+
+    const editedCard = page.locator('.internal-card').filter({ hasText: editedName });
+    await expect(editedCard).toBeVisible();
+    await editedCard.getByRole('button', { name: 'Desactivar' }).click();
+    await page.getByRole('button', { name: 'Desactivar' }).click();
+    await expect(editedCard).toHaveCount(0);
+  });
+
+  test('profesional edita y elimina un borrador de derivación', async ({ page }) => {
+    await loginWithEmail(page, CREDENTIALS.professional.email, CREDENTIALS.professional.password);
+    await page.goto('/pacientes/patient-4/derivar');
+    await page.getByLabel('Centro de derivación').selectOption(`external:${E2E_HEALTHSITE.id}`);
+    await page.getByLabel('Profesional solicitante').selectOption({ index: 1 });
+    await page.locator('#reason').fill('Motivo inicial de derivación E2E');
+    await page.getByRole('button', { name: 'Crear derivación' }).click();
+    await expect(page).toHaveURL(/\/derivaciones\/[^/]+$/);
+
+    await page.getByRole('link', { name: 'Editar' }).click();
+    await expect(page).toHaveURL(/\/editar$/);
+    await page.locator('#reason').fill('Motivo actualizado de derivación E2E');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page.getByText('Motivo actualizado de derivación E2E', { exact: true })).toBeVisible();
+    await expect(page.locator('.timeline li')).toHaveCount(2);
+
+    await page.getByRole('button', { name: 'Eliminar' }).click();
+    await page.getByRole('button', { name: 'Eliminar' }).last().click();
+    await expect(page).toHaveURL(/\/derivaciones$/);
+  });
+
+  test('admin da de baja y restaura un paciente desde el listado', async ({ page }) => {
+    await loginWithEmail(page, CREDENTIALS.admin.email, CREDENTIALS.admin.password);
+    await page.goto('/pacientes/patient-5');
+    await expect(page.getByRole('button', { name: 'Dar de baja' })).toBeVisible();
+    await page.getByRole('button', { name: 'Dar de baja' }).click();
+    await page.getByRole('button', { name: 'Confirmar baja' }).click();
+    await expect(page).toHaveURL(/\/items$/);
+    await page.getByRole('combobox', { name: 'Estado' }).selectOption('inactive');
+    const patientCard = page.locator('.patient-card').filter({ hasText: 'Lucía Romero' });
+    await expect(patientCard).toBeVisible();
+
+    await patientCard.getByRole('button', { name: 'Restaurar paciente' }).click();
+    await page.getByRole('button', { name: 'Restaurar paciente' }).last().click();
+    await expect(patientCard).toHaveCount(0);
   });
 
   test('registro sin photoURL completa el alta', async ({ page }) => {

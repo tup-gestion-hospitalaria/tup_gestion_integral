@@ -57,7 +57,7 @@ export class Referrals implements OnInit {
   toDate = '';
 
   ngOnInit(): void {
-    this.patientService.getPatients({ page: 1, limit: 100, active: true }).subscribe({
+    this.patientService.getPatients({ page: 1, limit: 50, active: true }).subscribe({
       next: (page) => (this.patients = page.items),
       error: () => (this.patients = []),
     });

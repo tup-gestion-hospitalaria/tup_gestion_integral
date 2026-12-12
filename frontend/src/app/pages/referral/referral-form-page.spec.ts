@@ -35,7 +35,7 @@ describe('ReferralFormPage', () => {
         {
           provide: ProfessionalService,
           useValue: {
-            getProfessionals: () => of({ items: [], page: 1, limit: 100, total: 0, totalPages: 0 }),
+            getProfessionals: () => of({ items: [], page: 1, limit: 50, total: 0, totalPages: 0 }),
           },
         },
         { provide: ReferralService, useValue: { create } },
@@ -98,7 +98,7 @@ describe('ReferralFormPage', () => {
                   },
                 ],
                 page: 1,
-                limit: 100,
+                limit: 50,
                 total: 1,
                 totalPages: 1,
               }),

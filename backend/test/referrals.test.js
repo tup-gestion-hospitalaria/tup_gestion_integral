@@ -200,6 +200,7 @@ test('POST crea borrador con snapshot, prioridad y evento inicial', async () => 
   assert.equal(body.status, 'draft');
   assert.equal(body.priority, 'normal');
   assert.equal(body.responsibleId, 'user-1');
+  assert.equal(body.requestingProfessionalId, null);
   assert.deepEqual(body.destination, {
     healthsiteId: 'hs-1',
     name: 'Hospital Central',
@@ -218,6 +219,10 @@ test('POST crea borrador con snapshot, prioridad y evento inicial', async () => 
   const events = await referralStore.listEvents(body.id);
   assert.equal(events.length, 1);
   assert.equal(events[0].action, 'referral.created');
+  assert.equal(events[0].changes.requestingProfessionalId, null);
+
+  const storedReferral = await referralStore.findById(body.id);
+  assert.equal(storedReferral.requestingProfessionalId, null);
 });
 
 test('OPTIONS permite el encabezado Idempotency-Key', async () => {

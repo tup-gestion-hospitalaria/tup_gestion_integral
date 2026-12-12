@@ -239,7 +239,7 @@ export class ReferralService {
       notes: input.notes,
       priority: input.priority,
       responsibleId,
-      requestingProfessionalId,
+      requestingProfessionalId: requestingProfessionalId ?? null,
       status: 'draft',
       rejectionReason: null,
       createdAt: now,
