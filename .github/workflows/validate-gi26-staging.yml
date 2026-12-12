@@ -29,7 +29,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          # Restoration requests can follow evidence commits; the reviewed SHA
+          # must remain available for the ancestry check.
+          fetch-depth: 0
 
       - name: Validate request before entering the staging environment
         id: request
