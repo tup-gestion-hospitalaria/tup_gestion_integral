@@ -4,14 +4,14 @@
   "prNumber": 49,
   "branch": "26-historial-clinico",
   "reviewedCommitSha": "bd12192a5392361d3c4c8a46d04f2527b2857838",
-  "requestBaseSha": "4602a7b271191674bf9543bf142576e391189230",
+  "requestBaseSha": "18c8782cfd57f70ed6080411237421b5df09bf63",
   "expectedCommitSha": "d8cdaf698da1cfb84a4ad2884be9714e2083b00b",
   "habitualCommitSha": "d8cdaf698da1cfb84a4ad2884be9714e2083b00b",
-  "attempt": 2,
-  "requestedAt": "2026-12-12T02:20:43Z",
+  "attempt": 3,
+  "requestedAt": "2026-12-12T02:22:25Z",
   "manualChecks": {
     "autoDeployRestored": true,
     "productionUntouched": true
   },
-  "reason": "Validar el estado final restaurado: SHA habitual, rama develop, appEnv staging, Auto-Deploy On Commit y producción sin cambios"
+  "reason": "Reintentar la validación final restaurada después de ampliar el checkout para verificar el SHA revisado histórico"
 }
