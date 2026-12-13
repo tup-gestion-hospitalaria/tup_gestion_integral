@@ -175,6 +175,7 @@ async function runInsideEmulators() {
     FIREBASE_PROJECT_ID: projectId,
     INSTITUTION_ID: 'inst-hospital-italiano',
     CORS_ALLOWED_ORIGINS: 'http://127.0.0.1:4201,http://localhost:4201',
+    RATE_LIMIT_MAX_REQUESTS: '1000',
   };
 
   const seed = spawnNode(join(backendDirectory, 'scripts', 'seed-emulators.js'), [], {

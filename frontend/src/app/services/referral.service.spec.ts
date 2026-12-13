@@ -19,6 +19,7 @@ describe('ReferralService', () => {
     notes: null,
     priority: 'normal',
     responsibleId: 'u-1',
+    requestingProfessionalId: 'pro-1',
     status: 'draft',
     rejectionReason: null,
     createdAt: '2026-11-05T00:00:00.000Z',
@@ -60,6 +61,7 @@ describe('ReferralService', () => {
       reason: referral.reason,
       notes: null,
       priority: 'normal',
+      requestingProfessionalId: 'pro-1',
     };
     const resultPromise = firstValueFrom(service.create(payload, 'idem-1'));
     const request = httpMock.expectOne(`${environment.backendApiUrl}/v1/referrals`);
@@ -84,5 +86,21 @@ describe('ReferralService', () => {
     expect(transitionRequest.request.body).toEqual({ to: 'submitted' });
     transitionRequest.flush({ ...referral, status: 'submitted' });
     expect((await transitionPromise).status).toBe('submitted');
+  });
+
+  it('edita y elimina borradores', async () => {
+    const patchPromise = firstValueFrom(
+      service.patch('r-1', { reason: 'Motivo revisado', priority: 'urgent' }),
+    );
+    const patchRequest = httpMock.expectOne(`${environment.backendApiUrl}/v1/referrals/r-1`);
+    expect(patchRequest.request.method).toBe('PATCH');
+    patchRequest.flush({ ...referral, reason: 'Motivo revisado' });
+    expect((await patchPromise).reason).toBe('Motivo revisado');
+
+    const deletePromise = firstValueFrom(service.deleteDraft('r-1'));
+    const deleteRequest = httpMock.expectOne(`${environment.backendApiUrl}/v1/referrals/r-1`);
+    expect(deleteRequest.request.method).toBe('DELETE');
+    deleteRequest.flush(null);
+    await deletePromise;
   });
 });

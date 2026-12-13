@@ -1,4 +1,4 @@
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
@@ -8,6 +8,7 @@ import { PatientService } from '../../services/patient.service';
 import { ReferralService } from '../../services/referral.service';
 import { UserService } from '../../services/user.service';
 import { TranslateService } from '@ngx-translate/core';
+import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
 import { ReferralDetail } from './referral-detail';
 
 describe('ReferralDetail', () => {
@@ -17,6 +18,8 @@ describe('ReferralDetail', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
+        { provide: ConfirmDialogService, useValue: { open: () => of(false) } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -65,6 +68,8 @@ describe('ReferralDetail', () => {
   it('no ofrece transiciones a un responsable que no es propietario', () => {
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
+        { provide: ConfirmDialogService, useValue: { open: () => of(false) } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -107,6 +112,8 @@ describe('ReferralDetail', () => {
 
       TestBed.configureTestingModule({
         providers: [
+          provideRouter([]),
+          { provide: ConfirmDialogService, useValue: { open: () => of(false) } },
           {
             provide: ActivatedRoute,
             useValue: {
@@ -147,6 +154,8 @@ describe('ReferralDetail', () => {
   it('requires a rejection reason before confirming', () => {
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
+        { provide: ConfirmDialogService, useValue: { open: () => of(false) } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -198,6 +207,7 @@ function sampleSubmittedReferral(): Referral {
     notes: null,
     priority: 'normal',
     responsibleId: 'u-2',
+    requestingProfessionalId: 'pro-1',
     status: 'submitted',
     rejectionReason: null,
     createdAt: '2026-11-05T00:00:00.000Z',

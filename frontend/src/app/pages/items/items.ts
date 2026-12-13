@@ -13,7 +13,9 @@ import { patientDisplayName } from '../../core/validators/patient-validators';
 import { Patient } from '../../models/patient';
 import { PatientService } from '../../services/patient.service';
 import { UserService } from '../../services/user.service';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppToastService } from '../../shared/app-toast.service';
+import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
 
 import { UiState } from '../../shared/ui-state';
 import { PatientIdentityBlock } from '../../shared/patient-identity-block';
@@ -39,6 +41,9 @@ export class Items implements OnInit, OnDestroy {
   private readonly patientService = inject(PatientService);
   private readonly userService = inject(UserService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
+  private readonly toast = inject(AppToastService);
 
   patients: Patient[] = [];
   isAdmin = false;
@@ -56,6 +61,7 @@ export class Items implements OnInit, OnDestroy {
 
   isLoading = true;
   errorMessage = '';
+  restoringPatientId: string | null = null;
 
   private searchDebounceId: ReturnType<typeof setTimeout> | null = null;
 
@@ -127,6 +133,7 @@ export class Items implements OnInit, OnDestroy {
       ...(query ? { q: query } : {}),
       ...(this.activeFilter === 'active' ? { active: true } : {}),
       ...(this.activeFilter === 'inactive' ? { active: false } : {}),
+      ...(this.activeFilter === 'inactive' ? { includeDeleted: true } : {}),
     };
 
     this.patientService.getPatients(params).subscribe({
@@ -149,6 +156,10 @@ export class Items implements OnInit, OnDestroy {
     this.router.navigate(['/pacientes', patient.id]);
   }
 
+  referPatient(patient: Patient): void {
+    this.router.navigate(['/pacientes', patient.id, 'derivar']);
+  }
+
   bookTurnForPatient(patient: Patient): void {
     this.router.navigate(['/turnos/buscar'], { queryParams: { patientId: patient.id } });
   }
@@ -159,5 +170,45 @@ export class Items implements OnInit, OnDestroy {
 
   createPatient(): void {
     this.router.navigate(['/items/nuevo']);
+  }
+
+  restorePatient(patient: Patient): void {
+    if (!this.isAdmin || patient.active || this.restoringPatientId) {
+      return;
+    }
+
+    this.confirmDialog
+      .open({
+        titleKey: 'PATIENT.RESTORE_TITLE',
+        messageKey: 'PATIENT.RESTORE_MESSAGE',
+        messageParams: { name: this.displayName(patient) },
+        confirmKey: 'PATIENT.RESTORE',
+        cancelKey: 'PATIENT.CANCEL',
+      })
+      .subscribe((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.restoringPatientId = patient.id;
+        this.patientService.restorePatient(patient.id, patient.version ?? 1).subscribe({
+          next: (restored) => {
+            this.patients = this.patients.map((item) =>
+              item.id === restored.id ? restored : item,
+            );
+            this.restoringPatientId = null;
+            this.toast.show(this.translate.instant('PATIENT.RESTORE_SUCCESS'), 'ok');
+          },
+          error: (error: HttpErrorResponse) => {
+            this.restoringPatientId = null;
+            this.toast.show(
+              this.translate.instant(
+                error.status === 409 ? 'PATIENT.VERSION_CONFLICT' : 'PATIENT.RESTORE_ERROR',
+              ),
+              'err',
+            );
+          },
+        });
+      });
   }
 }

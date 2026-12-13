@@ -46,8 +46,12 @@ export class PatientService {
     return this.http.get<PatientPage>(this.apiUrl, { params: httpParams });
   }
 
-  getPatient(id: string): Observable<Patient> {
-    return this.http.get<Patient>(`${this.apiUrl}/${id}`);
+  getPatient(id: string, options: { includeDeleted?: boolean } = {}): Observable<Patient> {
+    let params = new HttpParams();
+    if (options.includeDeleted) {
+      params = params.set('includeDeleted', 'true');
+    }
+    return this.http.get<Patient>(`${this.apiUrl}/${id}`, { params });
   }
 
   createPatient(payload: PatientWritePayload): Observable<Patient> {
@@ -61,5 +65,9 @@ export class PatientService {
   deactivatePatient(id: string, version: number): Observable<void> {
     const params = new HttpParams().set('version', String(version));
     return this.http.delete<void>(`${this.apiUrl}/${id}`, { params });
+  }
+
+  restorePatient(id: string, version: number): Observable<Patient> {
+    return this.http.post<Patient>(`${this.apiUrl}/${id}/restore`, { version });
   }
 }

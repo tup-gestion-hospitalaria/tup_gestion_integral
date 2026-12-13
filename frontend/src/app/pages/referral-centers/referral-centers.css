@@ -25,6 +25,40 @@
   padding: 1rem;
 }
 
+.internal-card {
+  border-inline-start: 0.25rem solid var(--primary-color);
+}
+
+.center-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+}
+
+.center-form h3,
+.services-field,
+.form-actions {
+  grid-column: 1 / -1;
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.catalog-source {
+  font-size: 0.75rem;
+  color: var(--muted-color);
+}
+
+.danger {
+  color: var(--error-color);
+}
+
 .spinner-container {
   display: flex;
   justify-content: center;

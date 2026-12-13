@@ -17,7 +17,8 @@ export const REFERRAL_CREATE_FIELDS = [
   'reason',
   'notes',
   'priority',
-  'responsibleId'
+  'responsibleId',
+  'requestingProfessionalId'
 ];
 
 export const REFERRAL_PATCH_FIELDS = [
@@ -25,7 +26,8 @@ export const REFERRAL_PATCH_FIELDS = [
   'reason',
   'notes',
   'priority',
-  'responsibleId'
+  'responsibleId',
+  'requestingProfessionalId'
 ];
 
 export const FORBIDDEN_CLIENT_FIELDS = [
@@ -106,15 +108,33 @@ function validateDestination(destination) {
   }
 
   const keys = Object.keys(destination);
-  const allowed = ['healthsiteId', 'name', 'address'];
+  const allowed = ['healthsiteId', 'name', 'address', 'source', 'centerId'];
   const unknown = keys.find((key) => !allowed.includes(key));
   if (unknown) {
     return `La propiedad "destination.${unknown}" no está permitida.`;
   }
 
-  for (const field of allowed) {
+  for (const field of ['healthsiteId', 'name', 'address']) {
     if (destination[field] === undefined) {
       return `La propiedad "destination.${field}" es obligatoria.`;
+    }
+
+    if (destination.source !== undefined) {
+      if (!['internal', 'external'].includes(destination.source)) {
+        return 'La propiedad "destination.source" no es válida.';
+      }
+      if (destination.source === 'internal' && destination.centerId === undefined) {
+        return 'La propiedad "destination.centerId" es obligatoria para centros internos.';
+      }
+    }
+
+    if (destination.centerId !== undefined) {
+      if (typeof destination.centerId !== 'string' || destination.centerId.trim().length === 0) {
+        return 'La propiedad "destination.centerId" debe ser un texto no vacío.';
+      }
+      if (destination.centerId.trim().length > 128) {
+        return 'La propiedad "destination.centerId" es demasiado larga.';
+      }
     }
     if (typeof destination[field] !== 'string') {
       return `La propiedad "destination.${field}" debe ser un texto.`;
@@ -138,11 +158,18 @@ function validateDestination(destination) {
 }
 
 function normalizeDestination(destination) {
-  return {
+  const normalized = {
     healthsiteId: destination.healthsiteId.trim(),
     name: collapseSpaces(destination.name),
     address: collapseSpaces(destination.address)
   };
+
+  if (destination.source !== undefined) normalized.source = destination.source;
+  if (destination.centerId !== undefined) {
+    normalized.centerId = destination.centerId.trim();
+  }
+
+  return normalized;
 }
 
 function validateNotes(notes) {
@@ -188,6 +215,22 @@ function validateResponsibleId(responsibleId) {
   }
   if (responsibleId.trim().length > 128) {
     return 'La propiedad "responsibleId" es demasiado larga.';
+  }
+  return null;
+}
+
+function validateRequestingProfessionalId(requestingProfessionalId) {
+  if (requestingProfessionalId === undefined) {
+    return null;
+  }
+  if (
+    typeof requestingProfessionalId !== 'string' ||
+    requestingProfessionalId.trim().length === 0
+  ) {
+    return 'La propiedad "requestingProfessionalId" debe ser un texto no vacío.';
+  }
+  if (requestingProfessionalId.trim().length > 128) {
+    return 'La propiedad "requestingProfessionalId" es demasiado larga.';
   }
   return null;
 }
@@ -250,13 +293,17 @@ export function validateReferralCreateInput(data) {
   message = validateResponsibleId(data.responsibleId);
   if (message) return { ok: false, message };
 
+  message = validateRequestingProfessionalId(data.requestingProfessionalId);
+  if (message) return { ok: false, message };
+
   const value = {
     patientId: data.patientId.trim(),
     destination: normalizeDestination(data.destination),
     reason: data.reason.trim(),
     notes: data.notes === null ? null : data.notes.trim(),
     priority: data.priority ?? 'normal',
-    responsibleId: data.responsibleId?.trim()
+    responsibleId: data.responsibleId?.trim(),
+    requestingProfessionalId: data.requestingProfessionalId?.trim()
   };
 
   return { ok: true, value };
@@ -322,6 +369,16 @@ export function validateReferralPatchInput(data) {
       return { ok: false, message: responsibleError };
     }
     value.responsibleId = data.responsibleId.trim();
+  }
+
+  if (data.requestingProfessionalId !== undefined) {
+    const professionalError = validateRequestingProfessionalId(
+      data.requestingProfessionalId
+    );
+    if (professionalError) {
+      return { ok: false, message: professionalError };
+    }
+    value.requestingProfessionalId = data.requestingProfessionalId.trim();
   }
 
   return { ok: true, value };
@@ -391,7 +448,38 @@ export function parseReferralListQuery(query) {
     patientId = query.patientId.trim();
   }
 
-  return { ok: true, value: { status, patientId } };
+  let priority;
+  if (query.priority !== undefined) {
+    if (typeof query.priority !== 'string' || !REFERRAL_PRIORITIES.includes(query.priority)) {
+      return { ok: false, message: 'El parámetro "priority" no es válido.' };
+    }
+    priority = query.priority;
+  }
+
+  let fromDate;
+  if (query.fromDate !== undefined) {
+    if (typeof query.fromDate !== 'string' || !Number.isFinite(Date.parse(query.fromDate))) {
+      return { ok: false, message: 'El parámetro "fromDate" debe ser una fecha válida.' };
+    }
+    fromDate = new Date(query.fromDate).toISOString();
+  }
+
+  let toDate;
+  if (query.toDate !== undefined) {
+    if (typeof query.toDate !== 'string' || !Number.isFinite(Date.parse(query.toDate))) {
+      return { ok: false, message: 'El parámetro "toDate" debe ser una fecha válida.' };
+    }
+    toDate = new Date(query.toDate).toISOString();
+  }
+
+  if (fromDate && toDate && fromDate > toDate) {
+    return {
+      ok: false,
+      message: 'El parámetro "fromDate" no puede ser posterior a "toDate".'
+    };
+  }
+
+  return { ok: true, value: { status, patientId, priority, fromDate, toDate } };
 }
 
 export function normalizeStoredReferral(referral) {
@@ -404,6 +492,7 @@ export function normalizeStoredReferral(referral) {
     notes: referral.notes ?? null,
     rejectionReason: referral.rejectionReason ?? null,
     priority: referral.priority ?? 'normal',
+    requestingProfessionalId: referral.requestingProfessionalId ?? null,
     submittedAt: referral.submittedAt ?? null,
     decidedAt: referral.decidedAt ?? null,
     closedAt: referral.closedAt ?? null
@@ -429,6 +518,7 @@ export function buildCreateBodyFingerprint(value) {
     reason: value.reason,
     notes: value.notes,
     priority: value.priority,
-    responsibleId: value.responsibleId ?? null
+    responsibleId: value.responsibleId ?? null,
+    requestingProfessionalId: value.requestingProfessionalId ?? null
   });
 }

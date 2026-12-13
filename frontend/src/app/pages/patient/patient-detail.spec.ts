@@ -36,9 +36,13 @@ describe('PatientDetail', () => {
   function setup(
     profileRole: 'user' | 'admin' | 'administrative' | 'professional',
     render = false,
+    currentPatient: Patient = patient,
   ) {
     const deactivatePatient = vi.fn().mockReturnValue(of(null));
+    const restorePatient = vi.fn().mockReturnValue(of({ ...currentPatient, active: true }));
     const confirmPatientDeactivate = vi.fn().mockReturnValue(of(true));
+    const confirmOpen = vi.fn().mockReturnValue(of(true));
+    const getPatient = vi.fn().mockReturnValue(of(currentPatient));
 
     TestBed.configureTestingModule({
       imports: [PatientDetail],
@@ -52,8 +56,9 @@ describe('PatientDetail', () => {
         {
           provide: PatientService,
           useValue: {
-            getPatient: vi.fn().mockReturnValue(of(patient)),
+            getPatient,
             deactivatePatient,
+            restorePatient,
           },
         },
         { provide: ReferralService, useValue: { list: vi.fn().mockReturnValue(of([])) } },
@@ -72,7 +77,10 @@ describe('PatientDetail', () => {
               }),
           },
         },
-        { provide: ConfirmDialogService, useValue: { confirmPatientDeactivate } },
+        {
+          provide: ConfirmDialogService,
+          useValue: { confirmPatientDeactivate, open: confirmOpen },
+        },
         { provide: AppToastService, useValue: { show: vi.fn() } },
       ],
     });
@@ -84,7 +92,15 @@ describe('PatientDetail', () => {
     if (fixture) fixture.detectChanges();
     else component.ngOnInit();
 
-    return { component, fixture, deactivatePatient, confirmPatientDeactivate };
+    return {
+      component,
+      fixture,
+      deactivatePatient,
+      restorePatient,
+      confirmPatientDeactivate,
+      confirmOpen,
+      getPatient,
+    };
   }
 
   it('does not grant admin actions to regular users', () => {
@@ -123,4 +139,16 @@ describe('PatientDetail', () => {
       expect(actionTexts).toEqual(['ITEMS.REFER']);
     },
   );
+
+  it('restores an inactive patient and requests deleted records for admins', () => {
+    const inactive = { ...patient, active: false, version: 4 };
+    const { component, restorePatient, confirmOpen, getPatient } = setup('admin', false, inactive);
+
+    expect(getPatient).toHaveBeenCalledWith('p-1', { includeDeleted: true });
+    component.restorePatient();
+
+    expect(confirmOpen).toHaveBeenCalled();
+    expect(restorePatient).toHaveBeenCalledWith('p-1', 4);
+    expect(component.patient?.active).toBe(true);
+  });
 });

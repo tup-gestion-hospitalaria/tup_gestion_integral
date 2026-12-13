@@ -1,9 +1,20 @@
 <section class="referral-flow-page">
   <header class="flow-top">
-    <a [routerLink]="patient ? ['/pacientes', patient.id] : ['/items']" class="back-link">
+    <a
+      [routerLink]="
+        isEditMode && referralId
+          ? ['/derivaciones', referralId]
+          : patient
+            ? ['/pacientes', patient.id]
+            : ['/items']
+      "
+      class="back-link"
+    >
       ← {{ 'REFERRAL.BACK_PATIENT' | translate }}
     </a>
-    <span class="eyebrow">{{ 'REFERRAL.FORM_EYEBROW' | translate }}</span>
+    <span class="eyebrow">
+      {{ (isEditMode ? 'REFERRAL.EDIT_EYEBROW' : 'REFERRAL.FORM_EYEBROW') | translate }}
+    </span>
   </header>
 
   <app-ui-state
@@ -25,18 +36,52 @@
             <h2>{{ 'REFERRAL.BLOCK_DESTINATION' | translate }}</h2>
             <p>{{ 'REFERRAL.BLOCK_DESTINATION_DESC' | translate }}</p>
 
-            <label for="healthsiteId">{{ 'REFERRAL.HEALTHSITE_LABEL' | translate }}</label>
-            <select id="healthsiteId" class="control" formControlName="healthsiteId">
+            <label for="destinationKey">{{ 'REFERRAL.HEALTHSITE_LABEL' | translate }}</label>
+            <select id="destinationKey" class="control" formControlName="destinationKey">
               <option value="">{{ 'REFERRAL.HEALTHSITE_PLACEHOLDER' | translate }}</option>
-              <option *ngFor="let healthsite of healthsites" [value]="healthsite.id">
-                {{ healthsite.name }} · {{ healthsite.city }} · {{ healthsite.address }}
-              </option>
+              <optgroup [label]="'REFERRAL_CENTERS.INTERNAL' | translate">
+                <option *ngFor="let center of centers" [value]="'internal:' + center.id">
+                  {{ center.name }} · {{ center.city }} · {{ center.address }}
+                </option>
+              </optgroup>
+              <optgroup [label]="'REFERRAL_CENTERS.EXTERNAL' | translate">
+                <option
+                  *ngFor="let healthsite of healthsites"
+                  [value]="'external:' + healthsite.id"
+                >
+                  {{ healthsite.name }} · {{ healthsite.city }} · {{ healthsite.address }}
+                </option>
+              </optgroup>
             </select>
             <p
-              *ngIf="form.controls.healthsiteId.touched && form.controls.healthsiteId.invalid"
+              *ngIf="form.controls.destinationKey.touched && form.controls.destinationKey.invalid"
               class="field-error"
             >
               {{ 'REFERRAL.HEALTHSITE_INVALID' | translate }}
+            </p>
+
+            <label for="requestingProfessionalId">
+              {{ 'REFERRAL.PROFESSIONAL_LABEL' | translate }}
+            </label>
+            <select
+              id="requestingProfessionalId"
+              class="control"
+              formControlName="requestingProfessionalId"
+            >
+              <option value="">{{ 'REFERRAL.PROFESSIONAL_PLACEHOLDER' | translate }}</option>
+              <option *ngFor="let professional of professionals" [value]="professional.id">
+                {{ professional.lastName }}, {{ professional.firstName }} ·
+                {{ professional.licenseNumber }}
+              </option>
+            </select>
+            <p
+              *ngIf="
+                form.controls.requestingProfessionalId.touched &&
+                form.controls.requestingProfessionalId.invalid
+              "
+              class="field-error"
+            >
+              {{ 'REFERRAL.PROFESSIONAL_INVALID' | translate }}
             </p>
           </div>
         </section>
@@ -100,12 +145,17 @@
           {{ feedbackMessageKey | translate }}
         </p>
         <div>
-          <a class="button secondary" [routerLink]="['/pacientes', patient.id]">{{
-            'REFERRAL.CANCEL' | translate
-          }}</a>
+          <a
+            class="button secondary"
+            [routerLink]="isEditMode ? ['/derivaciones', referralId] : ['/pacientes', patient.id]"
+          >
+            {{ 'REFERRAL.CANCEL' | translate }}
+          </a>
           <button class="button primary" type="submit" [disabled]="isSubmitting">
             {{
-              isSubmitting ? ('REFERRAL.SUBMITTING' | translate) : ('REFERRAL.SUBMIT' | translate)
+              isSubmitting
+                ? ('REFERRAL.SUBMITTING' | translate)
+                : ((isEditMode ? 'REFERRAL.SAVE_CHANGES' : 'REFERRAL.SUBMIT') | translate)
             }}
           </button>
         </div>

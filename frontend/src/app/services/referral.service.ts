@@ -25,6 +25,15 @@ export class ReferralService {
     if (params.status) {
       httpParams = httpParams.set('status', params.status);
     }
+    if (params.priority) {
+      httpParams = httpParams.set('priority', params.priority);
+    }
+    if (params.fromDate) {
+      httpParams = httpParams.set('fromDate', params.fromDate);
+    }
+    if (params.toDate) {
+      httpParams = httpParams.set('toDate', params.toDate);
+    }
 
     return this.http.get<Referral[]>(this.apiUrl, { params: httpParams });
   }
@@ -36,6 +45,17 @@ export class ReferralService {
   create(payload: ReferralCreatePayload, idempotencyKey: string): Observable<Referral> {
     const headers = new HttpHeaders().set('Idempotency-Key', idempotencyKey);
     return this.http.post<Referral>(this.apiUrl, payload, { headers });
+  }
+
+  patch(
+    id: string,
+    payload: import('../models/referral').ReferralPatchPayload,
+  ): Observable<Referral> {
+    return this.http.patch<Referral>(`${this.apiUrl}/${id}`, payload);
+  }
+
+  deleteDraft(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 
   transition(id: string, payload: ReferralTransitionPayload): Observable<Referral> {

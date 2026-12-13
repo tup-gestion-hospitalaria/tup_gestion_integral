@@ -7,6 +7,8 @@ import { of, throwError } from 'rxjs';
 import { Patient } from '../../models/patient';
 import { PatientService } from '../../services/patient.service';
 import { UserService } from '../../services/user.service';
+import { AppToastService } from '../../shared/app-toast.service';
+import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
 import { Items } from './items';
 
 describe('Items', () => {
@@ -14,18 +16,27 @@ describe('Items', () => {
 
   let getPatients: ReturnType<typeof vi.fn>;
   let getMe: ReturnType<typeof vi.fn>;
+  let restorePatient: ReturnType<typeof vi.fn>;
+  let confirmOpen: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     getPatients = vi.fn().mockReturnValue(of(emptyPage));
     getMe = vi.fn();
+    restorePatient = vi.fn();
+    confirmOpen = vi.fn().mockReturnValue(of(true));
     TestBed.configureTestingModule({
       imports: [Items],
       providers: [
         provideTranslateService(),
-        { provide: PatientService, useValue: { getPatients } },
+        {
+          provide: PatientService,
+          useValue: { getPatients, restorePatient },
+        },
         { provide: UserService, useValue: { getMe } },
         { provide: Router, useValue: { navigate: vi.fn() } },
+        { provide: ConfirmDialogService, useValue: { open: confirmOpen } },
+        { provide: AppToastService, useValue: { show: vi.fn() } },
       ],
     });
   });
@@ -228,5 +239,38 @@ describe('Items', () => {
       expect.objectContaining({ q: 'zzz-nomatch', page: 1 }),
     );
     expect(component.total).toBe(0);
+  });
+
+  it('requests deleted patients when the inactive filter is selected', () => {
+    getMe.mockReturnValue(of({ role: 'admin', status: 'approved' }));
+    const component = TestBed.runInInjectionContext(() => new Items());
+    component.ngOnInit();
+    component.activeFilter = 'inactive';
+    component.onActiveFilterChange();
+
+    expect(getPatients).toHaveBeenLastCalledWith(
+      expect.objectContaining({ active: false, includeDeleted: true }),
+    );
+  });
+
+  it('restores an inactive patient with its version', () => {
+    getMe.mockReturnValue(of({ role: 'admin', status: 'approved' }));
+    restorePatient.mockReturnValue(of({ id: 'p-1', active: true, version: 4 }));
+    const inactive = {
+      id: 'p-1',
+      active: false,
+      version: 3,
+      fullName: 'Ana',
+      lastName: 'Pérez',
+    } as Patient;
+    const component = TestBed.runInInjectionContext(() => new Items());
+    component.ngOnInit();
+    component.patients = [inactive];
+
+    component.restorePatient(inactive);
+
+    expect(confirmOpen).toHaveBeenCalled();
+    expect(restorePatient).toHaveBeenCalledWith('p-1', 3);
+    expect(component.patients[0].active).toBe(true);
   });
 });

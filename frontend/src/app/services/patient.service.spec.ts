@@ -144,4 +144,15 @@ describe('PatientService', () => {
 
     expect(await resultPromise).toBeNull();
   });
+
+  it('restores a patient with its version', async () => {
+    const resultPromise = firstValueFrom(service.restorePatient('p-1', 2));
+
+    const req = httpMock.expectOne(`${environment.backendApiUrl}/patients/p-1/restore`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ version: 2 });
+    req.flush({ ...samplePatient, active: true, version: 3 });
+
+    expect((await resultPromise).version).toBe(3);
+  });
 });

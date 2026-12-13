@@ -235,11 +235,17 @@
         [routerLink]="['/pacientes', patient.id, 'historial']"
         >{{ 'CLINICAL.OPEN' | translate }}</a
       >
-      <button *ngIf="hasInstitution" type="button" class="btn" (click)="scheduleAppointment()">
+
+      <button
+        *ngIf="hasInstitution && patient.active"
+        type="button"
+        class="btn"
+        (click)="scheduleAppointment()"
+      >
         {{ 'APPOINTMENTS.SCHEDULE' | translate }}
       </button>
 
-      <button type="button" class="btn" (click)="referPatient()">
+      <button *ngIf="patient.active" type="button" class="btn" (click)="referPatient()">
         {{ 'ITEMS.REFER' | translate }}
       </button>
 
@@ -248,13 +254,23 @@
       </button>
 
       <button
-        *ngIf="isAdmin"
+        *ngIf="isAdmin && patient.active"
         type="button"
         class="btn danger"
         (click)="deactivatePatient()"
         [disabled]="isDeleting"
       >
         {{ 'PATIENT.DEACTIVATE' | translate }}
+      </button>
+
+      <button
+        *ngIf="isAdmin && !patient.active"
+        type="button"
+        class="btn"
+        [disabled]="isRestoring"
+        (click)="restorePatient()"
+      >
+        {{ 'PATIENT.RESTORE' | translate }}
       </button>
     </div>
   </div>

@@ -18,6 +18,15 @@
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="filter-field">
+      <mat-label>{{ 'REFERRAL_CENTERS.SOURCE' | translate }}</mat-label>
+      <mat-select [(ngModel)]="selectedSource" (selectionChange)="applyFilters()">
+        <mat-option value="all">{{ 'REFERRAL_CENTERS.ALL' | translate }}</mat-option>
+        <mat-option value="internal">{{ 'REFERRAL_CENTERS.INTERNAL' | translate }}</mat-option>
+        <mat-option value="external">{{ 'REFERRAL_CENTERS.EXTERNAL' | translate }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="filter-field">
       <mat-label>{{ 'REFERRAL_CENTERS.TYPE' | translate }}</mat-label>
 
       <mat-select [(ngModel)]="selectedType" (selectionChange)="applyFilters()">
@@ -46,6 +55,56 @@
     </mat-form-field>
   </div>
 
+  <form
+    *ngIf="isAdmin && !isLoading && !hasLoadError"
+    class="center-form"
+    (ngSubmit)="saveCenter()"
+  >
+    <h3>
+      {{
+        (editingCenterId ? 'REFERRAL_CENTERS.EDIT_INTERNAL' : 'REFERRAL_CENTERS.NEW_INTERNAL')
+          | translate
+      }}
+    </h3>
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'REFERRAL_CENTERS.NAME' | translate }}</mat-label>
+      <input matInput [(ngModel)]="centerDraft.name" name="name" required />
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'REFERRAL_CENTERS.ADDRESS' | translate }}</mat-label>
+      <input matInput [(ngModel)]="centerDraft.address" name="address" required />
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'REFERRAL_CENTERS.CITY' | translate }}</mat-label>
+      <input matInput [(ngModel)]="centerDraft.city" name="city" required />
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'REFERRAL_CENTERS.PHONE' | translate }}</mat-label>
+      <input matInput [(ngModel)]="centerDraft.phone" name="phone" />
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'REFERRAL_CENTERS.EMAIL' | translate }}</mat-label>
+      <input matInput type="email" [(ngModel)]="centerDraft.email" name="email" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="services-field">
+      <mat-label>{{ 'REFERRAL_CENTERS.SERVICES' | translate }}</mat-label>
+      <input
+        matInput
+        [(ngModel)]="servicesText"
+        name="services"
+        [placeholder]="'REFERRAL_CENTERS.SERVICES_PLACEHOLDER' | translate"
+      />
+    </mat-form-field>
+    <div class="form-actions">
+      <button mat-flat-button type="submit" [disabled]="isSavingCenter">
+        {{ 'REFERRAL_CENTERS.SAVE' | translate }}
+      </button>
+      <button *ngIf="editingCenterId" mat-button type="button" (click)="cancelCenterEdit()">
+        {{ 'COMMON.CANCEL' | translate }}
+      </button>
+    </div>
+  </form>
+
   <app-ui-state
     [loading]="isLoading"
     [errorKey]="hasLoadError ? 'REFERRAL_CENTERS.LOAD_ERROR' : ''"
@@ -56,6 +115,39 @@
     (retry)="retryLoad()"
   >
     <div class="healthsites-list">
+      <mat-card *ngFor="let center of filteredCenters" class="healthsite-card internal-card">
+        <mat-card-title>{{ center.name }}</mat-card-title>
+        <mat-card-content>
+          <p>
+            <strong>{{ 'REFERRAL_CENTERS.INTERNAL' | translate }}</strong>
+          </p>
+          <p>
+            <strong>{{ 'REFERRAL_CENTERS.CITY' | translate }}:</strong> {{ center.city }}
+          </p>
+          <p>
+            <strong>{{ 'REFERRAL_CENTERS.ADDRESS' | translate }}</strong> {{ center.address }}
+          </p>
+          <p *ngIf="center.phone">
+            <strong>{{ 'REFERRAL_CENTERS.PHONE' | translate }}:</strong> {{ center.phone }}
+          </p>
+          <p *ngIf="center.email">
+            <strong>{{ 'REFERRAL_CENTERS.EMAIL' | translate }}:</strong> {{ center.email }}
+          </p>
+          <p *ngIf="center.services.length">
+            <strong>{{ 'REFERRAL_CENTERS.SERVICES' | translate }}:</strong>
+            {{ center.services.join(', ') }}
+          </p>
+        </mat-card-content>
+        <mat-card-actions *ngIf="isAdmin">
+          <button mat-button type="button" (click)="editCenter(center)">
+            {{ 'REFERRAL_CENTERS.EDIT' | translate }}
+          </button>
+          <button mat-button type="button" class="danger" (click)="deactivateCenter(center)">
+            {{ 'REFERRAL_CENTERS.DELETE' | translate }}
+          </button>
+        </mat-card-actions>
+      </mat-card>
+
       <mat-card *ngFor="let healthsite of filteredHealthsites" class="healthsite-card">
         <mat-card-title>
           {{ healthsite.name }}
@@ -79,6 +171,7 @@
         </mat-card-content>
 
         <mat-card-actions>
+          <span class="catalog-source">{{ 'REFERRAL_CENTERS.EXTERNAL' | translate }}</span>
           <a
             *ngIf="healthsite.googleMapsUrl"
             [href]="healthsite.googleMapsUrl"

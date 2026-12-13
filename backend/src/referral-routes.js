@@ -167,8 +167,13 @@ export function createReferralService(options) {
   const {
     referralStore,
     patientService,
-    userStore
+    userStore,
+    professionalService,
+    centerService
   } = options;
 
-  return new ReferralService(referralStore, patientService, userStore);
+  return new ReferralService(referralStore, patientService, userStore, {
+    professionalService,
+    centerService
+  });
 }
