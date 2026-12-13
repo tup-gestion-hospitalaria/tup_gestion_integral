@@ -306,6 +306,16 @@ test('DELETE aplica baja lógica y restauración la revierte', async () => {
     false
   );
 
+  const inactiveResponse = await fetch(
+    `${baseUrl}/api/patients?active=false&includeDeleted=true`,
+    { headers: authHeaders() }
+  );
+  const inactiveBody = await inactiveResponse.json();
+  assert.equal(
+    inactiveBody.items.some((patient) => patient.id === created.id && patient.active === false),
+    true
+  );
+
   const restoreResponse = await fetch(
     `${baseUrl}/api/patients/${created.id}/restore`,
     {
@@ -316,6 +326,7 @@ test('DELETE aplica baja lógica y restauración la revierte', async () => {
   );
   assert.equal(restoreResponse.status, 200);
   const restored = await restoreResponse.json();
+  assert.equal(restored.active, true);
   assert.equal(restored.deletedAt, null);
   assert.equal(restored.version, created.version + 2);
 });

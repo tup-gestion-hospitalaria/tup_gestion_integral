@@ -187,7 +187,7 @@ test.describe('flujos críticos GI (navegador)', () => {
     const editedCard = page.locator('.internal-card').filter({ hasText: editedName });
     await expect(editedCard).toBeVisible();
     await editedCard.getByRole('button', { name: 'Desactivar' }).click();
-    await page.getByRole('button', { name: 'Desactivar' }).click();
+    await page.locator('.confirm-dialog').getByRole('button', { name: 'Desactivar' }).click();
     await expect(editedCard).toHaveCount(0);
   });
 
@@ -219,8 +219,19 @@ test.describe('flujos críticos GI (navegador)', () => {
     await page.getByRole('button', { name: 'Dar de baja' }).click();
     await page.getByRole('button', { name: 'Confirmar baja' }).click();
     await expect(page).toHaveURL(/\/items$/);
-    await page.getByRole('combobox', { name: 'Estado' }).selectOption('inactive');
-    const patientCard = page.locator('.patient-card').filter({ hasText: 'Lucía Romero' });
+    await page.getByRole('combobox', { name: 'Estado' }).click();
+    const inactiveResponsePromise = page.waitForResponse(
+      (response) => response.url().includes('/patients?') && response.url().includes('active=false'),
+    );
+    await page.getByRole('option', { name: 'Inactivos' }).click();
+    const inactiveResponse = await inactiveResponsePromise;
+    const inactivePage = await inactiveResponse.json();
+    expect(inactivePage.items, JSON.stringify(inactivePage)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: 'patient-5', active: false })]),
+    );
+    const patientCard = page.locator('.patient-card').filter({
+      has: page.getByRole('button', { name: 'Restaurar paciente' }),
+    });
     await expect(patientCard).toBeVisible();
 
     await patientCard.getByRole('button', { name: 'Restaurar paciente' }).click();

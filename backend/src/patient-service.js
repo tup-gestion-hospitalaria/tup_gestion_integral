@@ -232,6 +232,7 @@ export class PatientService {
       version: existing.version + 1,
       updatedAt: now,
       updatedBy: actorId,
+      active: false,
       deletedAt: now,
       deletedBy: actorId
     };
@@ -262,6 +263,7 @@ export class PatientService {
       version: existing.version + 1,
       updatedAt: now,
       updatedBy: actorId,
+      active: true,
       deletedAt: null,
       deletedBy: null
     };
