@@ -15,6 +15,7 @@ const state = { url: '/items/nuevo' } as RouterStateSnapshot;
 describe('adminAccountGuard', () => {
   let authService: {
     accountProfile: { status: string; role: string };
+    accountProfileError: null;
     waitForAuthState: ReturnType<typeof vi.fn>;
     isAuthenticated: ReturnType<typeof vi.fn>;
   };
@@ -23,6 +24,7 @@ describe('adminAccountGuard', () => {
   beforeEach(() => {
     authService = {
       accountProfile: { status: 'approved', role: 'admin' },
+      accountProfileError: null,
       waitForAuthState: vi.fn().mockResolvedValue(undefined),
       isAuthenticated: vi.fn().mockReturnValue(true),
     };

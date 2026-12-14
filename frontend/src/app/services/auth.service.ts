@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -12,6 +12,26 @@ import { UserProfile, UserRole, UserStatus } from '../models/user';
 export type UserAccountStatus = UserStatus;
 export type { UserRole };
 export type AccountProfile = UserProfile;
+
+export type AccountProfileErrorKind =
+  'unauthenticated' | 'forbidden' | 'rate-limited' | 'server' | 'network' | 'unknown';
+
+export class AccountProfileLoadError extends Error {
+  constructor(
+    readonly kind: AccountProfileErrorKind,
+    readonly status: number,
+    readonly retryAt: number | null,
+    override readonly cause: unknown,
+  ) {
+    super('No se pudo verificar el perfil de la cuenta.');
+    this.name = 'AccountProfileLoadError';
+  }
+
+  get retryAfterSeconds(): number | null {
+    if (this.retryAt === null) return null;
+    return Math.max(0, Math.ceil((this.retryAt - Date.now()) / 1000));
+  }
+}
 
 export class RegistrationRecoveryError extends Error {
   constructor(
@@ -28,13 +48,22 @@ export class RegistrationRecoveryError extends Error {
   providedIn: 'root',
 })
 export class AuthService {
+  private static readonly PROFILE_CACHE_MS = 5_000;
+
   user: User | null = null;
   accountProfile: AccountProfile | null = null;
+  accountProfileError: AccountProfileLoadError | null = null;
 
   private readonly http = inject(HttpClient);
   private authListenerStarted = false;
+  private authReadyPromise: Promise<void> | null = null;
   private registrationInProgress = false;
   private readonly suppressedAuthUserIds = new Set<string>();
+  private profileRequest: Promise<AccountProfile> | null = null;
+  private profileRequestUid: string | null = null;
+  private profileUid: string | null = null;
+  private profileLoadedAt = 0;
+  private profileGeneration = 0;
 
   constructor(private router: Router) {
     void this.ensureAuthListener();
@@ -57,12 +86,14 @@ export class AuthService {
         return;
       }
 
+      const userChanged = this.user?.uid !== user?.uid;
       this.user = user;
 
       if (user) {
-        void this.refreshAccountProfile();
+        if (userChanged) this.invalidateAccountProfile();
+        void this.getAccountProfile().catch(() => undefined);
       } else {
-        this.accountProfile = null;
+        this.invalidateAccountProfile();
         if (!this.router.url || !this.router.url.includes('/login')) {
           this.router.navigate(['/login']);
         }
@@ -75,17 +106,29 @@ export class AuthService {
   }
 
   async waitForAuthState(): Promise<void> {
+    if (!this.authReadyPromise) {
+      this.authReadyPromise = this.initializeAuthState();
+    }
+    await this.authReadyPromise;
+    if (this.user) {
+      await this.getAccountProfile().catch(() => undefined);
+    }
+  }
+
+  private async initializeAuthState(): Promise<void> {
     const auth = await getFirebaseAuth();
     await this.ensureAuthListener();
     await auth.authStateReady();
     const currentUser = auth.currentUser;
-    this.user =
+    const nextUser =
       currentUser && !this.suppressedAuthUserIds.has(currentUser.uid) ? currentUser : null;
+    if (this.user?.uid !== nextUser?.uid) this.invalidateAccountProfile();
+    this.user = nextUser;
 
     if (this.user) {
-      await this.refreshAccountProfile();
+      await this.getAccountProfile().catch(() => undefined);
     } else {
-      this.accountProfile = null;
+      this.invalidateAccountProfile();
     }
   }
 
@@ -165,35 +208,144 @@ export class AuthService {
     } finally {
       if (!completed) {
         this.user = null;
-        this.accountProfile = null;
+        this.invalidateAccountProfile();
       }
       this.registrationInProgress = false;
     }
   }
 
-  async refreshAccountProfile(): Promise<AccountProfile | null> {
+  async getAccountProfile(options: { force?: boolean } = {}): Promise<AccountProfile> {
     const requestedUser = this.user;
     if (!requestedUser) {
-      this.accountProfile = null;
-      return null;
+      this.invalidateAccountProfile();
+      throw new AccountProfileLoadError('unauthenticated', 401, null, null);
     }
 
+    const now = Date.now();
+    if (
+      this.accountProfileError?.kind === 'rate-limited' &&
+      this.accountProfileError.retryAt !== null &&
+      now < this.accountProfileError.retryAt
+    ) {
+      throw this.accountProfileError;
+    }
+
+    if (
+      !options.force &&
+      this.accountProfile &&
+      this.profileUid === requestedUser.uid &&
+      !this.accountProfileError &&
+      now - this.profileLoadedAt < AuthService.PROFILE_CACHE_MS
+    ) {
+      return this.accountProfile;
+    }
+
+    if (this.profileRequest && this.profileRequestUid === requestedUser.uid) {
+      return this.profileRequest;
+    }
+
+    const request = this.loadAccountProfile(requestedUser, this.profileGeneration);
+    this.profileRequest = request;
+    this.profileRequestUid = requestedUser.uid;
+
+    try {
+      return await request;
+    } finally {
+      if (this.profileRequest === request) {
+        this.profileRequest = null;
+        this.profileRequestUid = null;
+      }
+    }
+  }
+
+  async refreshAccountProfile(): Promise<AccountProfile | null> {
+    return this.getAccountProfile({ force: true });
+  }
+
+  private async loadAccountProfile(
+    requestedUser: User,
+    requestedGeneration: number,
+  ): Promise<AccountProfile> {
     try {
       const profile = await firstValueFrom(
         this.http.get<AccountProfile>(`${environment.backendApiUrl}/users/me`),
       );
 
-      if (this.user?.uid !== requestedUser.uid) {
-        return null;
+      if (this.user?.uid !== requestedUser.uid || this.profileGeneration !== requestedGeneration) {
+        throw new AccountProfileLoadError('unauthenticated', 401, null, null);
       }
       this.accountProfile = profile;
+      this.accountProfileError = null;
+      this.profileUid = requestedUser.uid;
+      this.profileLoadedAt = Date.now();
       return profile;
-    } catch {
-      if (this.user?.uid === requestedUser.uid) {
-        this.accountProfile = null;
+    } catch (cause) {
+      const error =
+        cause instanceof AccountProfileLoadError ? cause : this.mapProfileLoadError(cause);
+      if (this.user?.uid === requestedUser.uid && this.profileGeneration === requestedGeneration) {
+        this.accountProfileError = error;
+        if (error.kind === 'unauthenticated') {
+          this.accountProfile = null;
+          this.profileUid = null;
+          this.profileLoadedAt = 0;
+        }
       }
-      return null;
+      throw error;
     }
+  }
+
+  private mapProfileLoadError(cause: unknown): AccountProfileLoadError {
+    if (!(cause instanceof HttpErrorResponse)) {
+      return new AccountProfileLoadError('unknown', 0, null, cause);
+    }
+
+    const kind: AccountProfileErrorKind =
+      cause.status === 0
+        ? 'network'
+        : cause.status === 401
+          ? 'unauthenticated'
+          : cause.status === 403
+            ? 'forbidden'
+            : cause.status === 429
+              ? 'rate-limited'
+              : cause.status >= 500
+                ? 'server'
+                : 'unknown';
+    const retryAt =
+      cause.status === 429 ? this.parseRetryAfter(cause.headers.get('Retry-After')) : null;
+    return new AccountProfileLoadError(kind, cause.status, retryAt, cause);
+  }
+
+  private parseRetryAfter(value: string | null): number {
+    if (value) {
+      const seconds = Number(value);
+      if (Number.isFinite(seconds) && seconds >= 0) return Date.now() + seconds * 1_000;
+      const date = Date.parse(value);
+      if (Number.isFinite(date)) return Math.max(Date.now(), date);
+    }
+    return Date.now() + 1_000;
+  }
+
+  invalidateAccountProfile(): void {
+    this.profileGeneration += 1;
+    this.accountProfile = null;
+    this.accountProfileError = null;
+    this.profileUid = null;
+    this.profileLoadedAt = 0;
+    this.profileRequest = null;
+    this.profileRequestUid = null;
+  }
+
+  updateCachedAccountProfile(profile: AccountProfile): void {
+    if (!this.user || profile.uid !== this.user.uid) return;
+    this.accountProfile = profile;
+    this.accountProfileError = null;
+    this.profileUid = this.user.uid;
+    this.profileLoadedAt = Date.now();
+  }
+
+  handleAuthorizationFailure(status: number): void {
+    if (status === 401 || status === 403) this.invalidateAccountProfile();
   }
 
   async logout(): Promise<void> {
@@ -202,7 +354,7 @@ export class AuthService {
 
     await signOut(auth);
     this.user = null;
-    this.accountProfile = null;
+    this.invalidateAccountProfile();
   }
 
   isAuthenticated(): boolean {

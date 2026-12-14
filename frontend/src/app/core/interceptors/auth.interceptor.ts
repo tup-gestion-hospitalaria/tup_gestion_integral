@@ -1,6 +1,6 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { from, switchMap } from 'rxjs';
+import { catchError, from, switchMap, throwError } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
@@ -20,6 +20,13 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
           setHeaders: {
             Authorization: `Bearer ${token}`,
           },
+        }),
+      ).pipe(
+        catchError((error: { status?: number }) => {
+          if (error.status === 401 || error.status === 403) {
+            authService.handleAuthorizationFailure(error.status);
+          }
+          return throwError(() => error);
         }),
       ),
     ),

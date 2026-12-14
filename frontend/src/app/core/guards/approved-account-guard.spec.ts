@@ -14,6 +14,7 @@ const route = {} as ActivatedRouteSnapshot;
 describe('approvedAccountGuard', () => {
   let authService: {
     accountProfile: { status: string } | null;
+    accountProfileError: { kind: string; retryAfterSeconds: number | null } | null;
     waitForAuthState: ReturnType<typeof vi.fn>;
     isAuthenticated: ReturnType<typeof vi.fn>;
   };
@@ -22,6 +23,7 @@ describe('approvedAccountGuard', () => {
   beforeEach(() => {
     authService = {
       accountProfile: { status: 'approved' },
+      accountProfileError: null,
       waitForAuthState: vi.fn().mockResolvedValue(undefined),
       isAuthenticated: vi.fn().mockReturnValue(true),
     };
@@ -57,4 +59,21 @@ describe('approvedAccountGuard', () => {
       expect(result).toEqual(router.createUrlTree(['/cuenta-estado']));
     },
   );
+
+  it('fails closed without treating a temporary profile error as pending', async () => {
+    authService.accountProfileError = { kind: 'rate-limited', retryAfterSeconds: 45 };
+    const state = { url: '/items' } as RouterStateSnapshot;
+    const result = await TestBed.runInInjectionContext(() => approvedAccountGuard(route, state));
+
+    expect(result).toEqual(
+      router.createUrlTree(['/cuenta-estado'], {
+        queryParams: {
+          reason: 'profile-unavailable',
+          error: 'rate-limited',
+          retryAfter: 45,
+        },
+      }),
+    );
+    expect(authService.accountProfile?.status).toBe('approved');
+  });
 });

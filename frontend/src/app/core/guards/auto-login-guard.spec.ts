@@ -15,6 +15,7 @@ const state = {} as RouterStateSnapshot;
 describe('autoLoginGuard', () => {
   let authService: {
     accountProfile: { status: string } | null;
+    accountProfileError: null;
     waitForAuthState: ReturnType<typeof vi.fn>;
     isAuthenticated: ReturnType<typeof vi.fn>;
   };
@@ -24,6 +25,7 @@ describe('autoLoginGuard', () => {
     TestBed.resetTestingModule();
     authService = {
       accountProfile: { status: 'approved' },
+      accountProfileError: null,
       waitForAuthState: vi.fn().mockResolvedValue(undefined),
       isAuthenticated: vi.fn(),
     };

@@ -32,7 +32,8 @@ export class AccountStatus {
   checking = false;
   messageKey = '';
 
-  get status(): string {
+  get status(): UserStatusView {
+    if (this.authService.accountProfileError) return 'unavailable';
     return this.authService.accountProfile?.status ?? 'pending';
   }
 
@@ -44,6 +45,8 @@ export class AccountStatus {
         return 'ACCOUNT_STATUS.TITLE_DISABLED';
       case 'approved':
         return 'ACCOUNT_STATUS.TITLE_APPROVED';
+      case 'unavailable':
+        return 'ACCOUNT_STATUS.TITLE_UNAVAILABLE';
       case 'pending':
       default:
         return 'ACCOUNT_STATUS.TITLE_PENDING';
@@ -58,6 +61,8 @@ export class AccountStatus {
         return 'ACCOUNT_STATUS.DESC_DISABLED';
       case 'approved':
         return 'ACCOUNT_STATUS.DESC_APPROVED';
+      case 'unavailable':
+        return 'ACCOUNT_STATUS.DESC_UNAVAILABLE';
       case 'pending':
       default:
         return 'ACCOUNT_STATUS.DESC_PENDING';
@@ -83,7 +88,10 @@ export class AccountStatus {
         this.messageKey = 'ACCOUNT_STATUS.STILL_PENDING';
       }
     } catch {
-      this.messageKey = 'ACCOUNT_STATUS.CHECK_ERROR';
+      this.messageKey =
+        this.authService.accountProfileError?.kind === 'rate-limited'
+          ? 'ACCOUNT_STATUS.CHECK_RATE_LIMITED'
+          : 'ACCOUNT_STATUS.CHECK_ERROR';
     } finally {
       this.checking = false;
     }
@@ -98,3 +106,5 @@ export class AccountStatus {
     });
   }
 }
+
+type UserStatusView = 'pending' | 'approved' | 'rejected' | 'disabled' | 'unavailable';

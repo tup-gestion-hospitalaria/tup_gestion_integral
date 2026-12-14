@@ -1,13 +1,16 @@
-import { HttpRequest, HttpResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpRequest, HttpResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
 import { authInterceptor } from './auth.interceptor';
 
 describe('authInterceptor', () => {
-  let authService: { getCurrentUser: ReturnType<typeof vi.fn> };
+  let authService: {
+    getCurrentUser: ReturnType<typeof vi.fn>;
+    handleAuthorizationFailure: ReturnType<typeof vi.fn>;
+  };
   let lastRequest: HttpRequest<unknown> | undefined;
 
   const next = (request: HttpRequest<unknown>) => {
@@ -18,7 +21,7 @@ describe('authInterceptor', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
     lastRequest = undefined;
-    authService = { getCurrentUser: vi.fn() };
+    authService = { getCurrentUser: vi.fn(), handleAuthorizationFailure: vi.fn() };
 
     TestBed.configureTestingModule({
       providers: [{ provide: AuthService, useValue: authService }],
@@ -60,5 +63,19 @@ describe('authInterceptor', () => {
     await runInterceptor(`${environment.backendApiUrl}/healthsites`);
 
     expect(lastRequest?.headers.get('Authorization')).toBe('Bearer test-token');
+  });
+
+  it.each([401, 403])('invalidates the profile after backend HTTP %s', async (status) => {
+    authService.getCurrentUser.mockReturnValue({
+      getIdToken: vi.fn().mockResolvedValue('test-token'),
+    });
+    const request = new HttpRequest('GET', `${environment.backendApiUrl}/patients`);
+    const nextWithError = () =>
+      throwError(() => new HttpErrorResponse({ status, statusText: 'Denied' }));
+
+    await expect(
+      TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(request, nextWithError))),
+    ).rejects.toMatchObject({ status });
+    expect(authService.handleAuthorizationFailure).toHaveBeenCalledWith(status);
   });
 });

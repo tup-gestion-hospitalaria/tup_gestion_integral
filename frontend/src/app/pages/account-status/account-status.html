@@ -5,6 +5,7 @@
       <span *ngIf="status === 'rejected'" class="status-symbol">🚫</span>
       <span *ngIf="status === 'disabled'" class="status-symbol">🔒</span>
       <span *ngIf="status === 'approved'" class="status-symbol">✅</span>
+      <span *ngIf="status === 'unavailable'" class="status-symbol">!</span>
     </div>
 
     <h1>{{ statusTitleKey | translate }}</h1>
