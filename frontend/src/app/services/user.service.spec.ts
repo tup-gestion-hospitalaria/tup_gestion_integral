@@ -13,6 +13,7 @@ describe('UserService', () => {
   let httpMock: HttpTestingController;
   let authService: {
     getAccountProfile: ReturnType<typeof vi.fn>;
+    getAuthorizationRequestContext: ReturnType<typeof vi.fn>;
     updateCachedAccountProfile: ReturnType<typeof vi.fn>;
   };
 
@@ -28,6 +29,7 @@ describe('UserService', () => {
   beforeEach(() => {
     authService = {
       getAccountProfile: vi.fn(),
+      getAuthorizationRequestContext: vi.fn().mockReturnValue(null),
       updateCachedAccountProfile: vi.fn(),
     };
     TestBed.configureTestingModule({
@@ -54,7 +56,10 @@ describe('UserService', () => {
     expect(request.request.body).toEqual(payload);
     request.flush({ ...user, ...payload });
     expect((await result).displayName).toBe('Ana Pérez');
-    expect(authService.updateCachedAccountProfile).toHaveBeenCalledWith({ ...user, ...payload });
+    expect(authService.updateCachedAccountProfile).toHaveBeenCalledWith(
+      { ...user, ...payload },
+      null,
+    );
   });
 
   it('lista usuarios y codifica el uid al actualizar el rol', async () => {

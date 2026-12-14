@@ -19,9 +19,14 @@ export class UserService {
   }
 
   updateMe(profile: UpdateOwnProfile): Observable<UserProfile> {
+    const authorizationContext = this.authService.getAuthorizationRequestContext();
     return this.http
       .patch<UserProfile>(`${this.usersUrl}/me`, profile)
-      .pipe(tap((updated) => this.authService.updateCachedAccountProfile(updated)));
+      .pipe(
+        tap((updated) =>
+          this.authService.updateCachedAccountProfile(updated, authorizationContext),
+        ),
+      );
   }
 
   getUsers(): Observable<UserProfile[]> {

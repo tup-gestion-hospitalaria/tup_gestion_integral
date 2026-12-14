@@ -8,7 +8,7 @@ import { authInterceptor } from './auth.interceptor';
 
 describe('authInterceptor', () => {
   let authService: {
-    getCurrentUser: ReturnType<typeof vi.fn>;
+    getAuthorizationRequestContext: ReturnType<typeof vi.fn>;
     handleAuthorizationFailure: ReturnType<typeof vi.fn>;
   };
   let lastRequest: HttpRequest<unknown> | undefined;
@@ -21,7 +21,10 @@ describe('authInterceptor', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
     lastRequest = undefined;
-    authService = { getCurrentUser: vi.fn(), handleAuthorizationFailure: vi.fn() };
+    authService = {
+      getAuthorizationRequestContext: vi.fn(),
+      handleAuthorizationFailure: vi.fn(),
+    };
 
     TestBed.configureTestingModule({
       providers: [{ provide: AuthService, useValue: authService }],
@@ -38,8 +41,9 @@ describe('authInterceptor', () => {
   }
 
   it('does not add Authorization for non-API URLs', async () => {
-    authService.getCurrentUser.mockReturnValue({
-      getIdToken: vi.fn().mockResolvedValue('token'),
+    authService.getAuthorizationRequestContext.mockReturnValue({
+      user: { getIdToken: vi.fn().mockResolvedValue('token') },
+      profileGeneration: 0,
     });
 
     await runInterceptor('https://example.com/data');
@@ -48,7 +52,7 @@ describe('authInterceptor', () => {
   });
 
   it('does not add Authorization when there is no user', async () => {
-    authService.getCurrentUser.mockReturnValue(null);
+    authService.getAuthorizationRequestContext.mockReturnValue(null);
 
     await runInterceptor(`${environment.backendApiUrl}/healthsites`);
 
@@ -56,8 +60,9 @@ describe('authInterceptor', () => {
   });
 
   it('adds Bearer token for backend API requests when user is signed in', async () => {
-    authService.getCurrentUser.mockReturnValue({
-      getIdToken: vi.fn().mockResolvedValue('test-token'),
+    authService.getAuthorizationRequestContext.mockReturnValue({
+      user: { getIdToken: vi.fn().mockResolvedValue('test-token') },
+      profileGeneration: 0,
     });
 
     await runInterceptor(`${environment.backendApiUrl}/healthsites`);
@@ -66,9 +71,11 @@ describe('authInterceptor', () => {
   });
 
   it.each([401, 403])('invalidates the profile after backend HTTP %s', async (status) => {
-    authService.getCurrentUser.mockReturnValue({
-      getIdToken: vi.fn().mockResolvedValue('test-token'),
-    });
+    const context = {
+      user: { getIdToken: vi.fn().mockResolvedValue('test-token') },
+      profileGeneration: 0,
+    };
+    authService.getAuthorizationRequestContext.mockReturnValue(context);
     const request = new HttpRequest('GET', `${environment.backendApiUrl}/patients`);
     const nextWithError = () =>
       throwError(() => new HttpErrorResponse({ status, statusText: 'Denied' }));
@@ -76,6 +83,6 @@ describe('authInterceptor', () => {
     await expect(
       TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(request, nextWithError))),
     ).rejects.toMatchObject({ status });
-    expect(authService.handleAuthorizationFailure).toHaveBeenCalledWith(status);
+    expect(authService.handleAuthorizationFailure).toHaveBeenCalledWith(status, context);
   });
 });

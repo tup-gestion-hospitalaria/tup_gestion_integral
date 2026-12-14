@@ -33,8 +33,10 @@ export class AccountStatus {
   messageKey = '';
 
   get status(): UserStatusView {
-    if (this.authService.accountProfileError) return 'unavailable';
-    return this.authService.accountProfile?.status ?? 'pending';
+    if (this.authService.accountProfileError || !this.authService.accountProfile) {
+      return 'unavailable';
+    }
+    return this.authService.accountProfile.status;
   }
 
   get statusTitleKey(): string {

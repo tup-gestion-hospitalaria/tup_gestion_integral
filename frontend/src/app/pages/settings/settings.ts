@@ -120,7 +120,6 @@ export class Settings implements OnInit {
       })
       .subscribe({
         next: (profile) => {
-          this.authService.accountProfile = profile;
           this.profileForm.reset({
             displayName: profile.displayName ?? '',
             photoUrl: profile.photoUrl ?? '',

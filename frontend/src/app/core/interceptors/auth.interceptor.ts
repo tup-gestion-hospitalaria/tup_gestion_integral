@@ -7,7 +7,8 @@ import { AuthService } from '../../services/auth.service';
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const authService = inject(AuthService);
-  const user = authService.getCurrentUser();
+  const authorizationContext = authService.getAuthorizationRequestContext();
+  const user = authorizationContext?.user;
 
   if (!request.url.startsWith(environment.backendApiUrl) || !user) {
     return next(request);
@@ -24,7 +25,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       ).pipe(
         catchError((error: { status?: number }) => {
           if (error.status === 401 || error.status === 403) {
-            authService.handleAuthorizationFailure(error.status);
+            authService.handleAuthorizationFailure(error.status, authorizationContext);
           }
           return throwError(() => error);
         }),

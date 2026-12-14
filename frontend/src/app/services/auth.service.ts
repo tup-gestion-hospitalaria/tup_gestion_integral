@@ -13,6 +13,11 @@ export type UserAccountStatus = UserStatus;
 export type { UserRole };
 export type AccountProfile = UserProfile;
 
+export interface AuthorizationRequestContext {
+  readonly user: User;
+  readonly profileGeneration: number;
+}
+
 export type AccountProfileErrorKind =
   'unauthenticated' | 'forbidden' | 'rate-limited' | 'server' | 'network' | 'unknown';
 
@@ -223,6 +228,13 @@ export class AuthService {
 
     const now = Date.now();
     if (
+      !options.force &&
+      (this.accountProfileError?.kind === 'unauthenticated' ||
+        this.accountProfileError?.kind === 'forbidden')
+    ) {
+      throw this.accountProfileError;
+    }
+    if (
       this.accountProfileError?.kind === 'rate-limited' &&
       this.accountProfileError.retryAt !== null &&
       now < this.accountProfileError.retryAt
@@ -336,16 +348,49 @@ export class AuthService {
     this.profileRequestUid = null;
   }
 
-  updateCachedAccountProfile(profile: AccountProfile): void {
-    if (!this.user || profile.uid !== this.user.uid) return;
+  updateCachedAccountProfile(
+    profile: AccountProfile,
+    context: AuthorizationRequestContext | null = this.getAuthorizationRequestContext(),
+  ): void {
+    if (
+      !context ||
+      this.user !== context.user ||
+      this.profileGeneration !== context.profileGeneration
+    ) {
+      return;
+    }
+    if (profile.uid !== context.user.uid) return;
+
+    // A successful mutation is newer than every profile GET started before it.
+    // Invalidate their generation so a late response cannot overwrite this profile.
+    this.invalidateAccountProfile();
     this.accountProfile = profile;
     this.accountProfileError = null;
-    this.profileUid = this.user.uid;
+    this.profileUid = context.user.uid;
     this.profileLoadedAt = Date.now();
   }
 
-  handleAuthorizationFailure(status: number): void {
-    if (status === 401 || status === 403) this.invalidateAccountProfile();
+  getAuthorizationRequestContext(): AuthorizationRequestContext | null {
+    return this.user ? { user: this.user, profileGeneration: this.profileGeneration } : null;
+  }
+
+  handleAuthorizationFailure(status: number, context: AuthorizationRequestContext | null): void {
+    if (status !== 401 && status !== 403) return;
+    if (
+      !context ||
+      this.user !== context.user ||
+      this.profileGeneration !== context.profileGeneration
+    ) {
+      return;
+    }
+
+    this.invalidateAccountProfile();
+    this.accountProfileError = new AccountProfileLoadError(
+      status === 401 ? 'unauthenticated' : 'forbidden',
+      status,
+      null,
+      null,
+    );
   }
 
   async logout(): Promise<void> {
