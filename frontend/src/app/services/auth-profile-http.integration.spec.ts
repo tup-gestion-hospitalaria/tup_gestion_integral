@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import {
@@ -44,6 +44,7 @@ vi.mock('firebase/auth', () => ({
 describe('Auth profile HTTP integration', () => {
   let authService: AuthService;
   let userService: UserService;
+  let http: HttpClient;
   let httpTesting: HttpTestingController;
   let previousAuthImpl: typeof firebaseClient.firebaseAuthLoader.getAuth;
 
@@ -77,6 +78,7 @@ describe('Auth profile HTTP integration', () => {
 
     authService = TestBed.inject(AuthService);
     userService = TestBed.inject(UserService);
+    http = TestBed.inject(HttpClient);
     httpTesting = TestBed.inject(HttpTestingController);
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
@@ -208,6 +210,51 @@ describe('Auth profile HTTP integration', () => {
     await expect(refresh).resolves.toMatchObject({ status: 'pending' });
     expect(authService.accountProfile?.status).toBe('pending');
     expect(authService.accountProfileError).toBeNull();
+  });
+
+  it('keeps the global profile and allowed navigation after a resource-specific 403', async () => {
+    const user = createUser('clinical-resource-denial');
+    authHarness.currentUser = user;
+    authService.user = user;
+
+    const profileRefresh = authService.refreshAccountProfile();
+    await waitForInterceptor();
+    httpTesting.expectOne(`${environment.backendApiUrl}/users/me`).flush({
+      uid: user.uid,
+      status: 'approved',
+      role: 'professional',
+      active: true,
+      institutionId: 'institution-1',
+    });
+    await profileRefresh;
+
+    const clinicalRequest = firstValueFrom(
+      http.get(`${environment.backendApiUrl}/v1/patients/patient-1/clinical-records`),
+    );
+    await waitForInterceptor();
+    httpTesting
+      .expectOne(`${environment.backendApiUrl}/v1/patients/patient-1/clinical-records`)
+      .flush(
+        { code: 'CLINICAL_ACCESS_DENIED', message: 'Clinical access denied' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await expect(clinicalRequest).rejects.toMatchObject({ status: 403 });
+
+    expect(authService.accountProfile).toMatchObject({
+      uid: user.uid,
+      status: 'approved',
+      role: 'professional',
+    });
+    expect(authService.accountProfileError).toBeNull();
+
+    const guardResult = await TestBed.runInInjectionContext(() =>
+      approvedAccountGuard(
+        {} as ActivatedRouteSnapshot,
+        { url: '/appointments' } as RouterStateSnapshot,
+      ),
+    );
+    expect(guardResult).toBe(true);
+    httpTesting.expectNone(`${environment.backendApiUrl}/users/me`);
   });
 
   it('keeps the approved guard closed after a real interceptor-mediated revocation', async () => {

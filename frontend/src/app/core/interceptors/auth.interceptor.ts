@@ -1,9 +1,37 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
+
+const ACCOUNT_AUTHORIZATION_CODES = new Set([
+  'ACCOUNT_PENDING',
+  'ACCOUNT_REJECTED',
+  'ACCOUNT_DISABLED',
+  'NO_ROLE',
+  'ROLE_CLAIM_MISMATCH',
+]);
+
+function isAccountAuthorizationFailure(
+  request: HttpRequest<unknown>,
+  error: HttpErrorResponse,
+): boolean {
+  if (error.status === 401) return true;
+  if (error.status !== 403) return false;
+
+  const requestUrl = request.url.split('?', 1)[0];
+  const isProfileRead =
+    request.method === 'GET' &&
+    (requestUrl === `${environment.backendApiUrl}/users/me` ||
+      requestUrl === `${environment.backendApiUrl}/v1/users/me`);
+  const code =
+    typeof error.error === 'object' && error.error !== null && 'code' in error.error
+      ? String(error.error.code)
+      : null;
+
+  return isProfileRead || (code !== null && ACCOUNT_AUTHORIZATION_CODES.has(code));
+}
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const authService = inject(AuthService);
@@ -23,8 +51,8 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
           },
         }),
       ).pipe(
-        catchError((error: { status?: number }) => {
-          if (error.status === 401 || error.status === 403) {
+        catchError((error: HttpErrorResponse) => {
+          if (isAccountAuthorizationFailure(request, error)) {
             authService.handleAuthorizationFailure(error.status, authorizationContext);
           }
           return throwError(() => error);

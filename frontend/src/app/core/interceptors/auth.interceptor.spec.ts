@@ -70,19 +70,56 @@ describe('authInterceptor', () => {
     expect(lastRequest?.headers.get('Authorization')).toBe('Bearer test-token');
   });
 
-  it.each([401, 403])('invalidates the profile after backend HTTP %s', async (status) => {
+  it.each([
+    [401, `${environment.backendApiUrl}/patients`, undefined],
+    [403, `${environment.backendApiUrl}/users/me`, undefined],
+    [403, `${environment.backendApiUrl}/patients`, 'ACCOUNT_DISABLED'],
+  ] as const)('invalidates the profile after account-wide HTTP %s', async (status, url, code) => {
     const context = {
       user: { getIdToken: vi.fn().mockResolvedValue('test-token') },
       profileGeneration: 0,
     };
     authService.getAuthorizationRequestContext.mockReturnValue(context);
-    const request = new HttpRequest('GET', `${environment.backendApiUrl}/patients`);
+    const request = new HttpRequest('GET', url);
     const nextWithError = () =>
-      throwError(() => new HttpErrorResponse({ status, statusText: 'Denied' }));
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status,
+            statusText: 'Denied',
+            error: code ? { code } : undefined,
+          }),
+      );
 
     await expect(
       TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(request, nextWithError))),
     ).rejects.toMatchObject({ status });
     expect(authService.handleAuthorizationFailure).toHaveBeenCalledWith(status, context);
+  });
+
+  it('keeps the profile after a resource-specific HTTP 403', async () => {
+    const context = {
+      user: { getIdToken: vi.fn().mockResolvedValue('test-token') },
+      profileGeneration: 0,
+    };
+    authService.getAuthorizationRequestContext.mockReturnValue(context);
+    const request = new HttpRequest(
+      'GET',
+      `${environment.backendApiUrl}/v1/patients/patient-1/clinical-records`,
+    );
+    const nextWithError = () =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            statusText: 'Forbidden',
+            error: { code: 'CLINICAL_ACCESS_DENIED' },
+          }),
+      );
+
+    await expect(
+      TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(request, nextWithError))),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(authService.handleAuthorizationFailure).not.toHaveBeenCalled();
   });
 });
