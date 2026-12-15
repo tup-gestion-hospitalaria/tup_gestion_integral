@@ -154,6 +154,9 @@ export class AppointmentSearchPage implements OnInit, OnDestroy {
     this.specialtyService.listSpecialties(true).subscribe({
       next: (items) => {
         this.specialties = items;
+        if (!this.filtersForm.controls.specialtyId.value && items.length > 0) {
+          this.filtersForm.patchValue({ specialtyId: items[0].id });
+        }
       },
       error: () => {
         this.specialties = [];
@@ -404,17 +407,21 @@ export class AppointmentSearchPage implements OnInit, OnDestroy {
     const fromYmd = this.filtersForm.controls.fromDate.value;
     const showFullDays = this.filtersForm.controls.showFullDays.value;
 
-    if (reset && this.loadedThroughYmd) {
-      const spanDays = inclusiveDayCount(fromYmd, this.loadedThroughYmd);
-      const initial = collectEligibleDays({
-        fromYmd,
-        professionals: this.professionals,
-        appointmentsByProfessional: this.appointmentsByProfessional,
-        showFullDays,
-        maxCalendarDays: spanDays,
-        maxEligibleDays: Number.MAX_SAFE_INTEGER,
-      });
-      this.displayedDays = initial.days;
+    if (reset) {
+      if (!this.loadedThroughYmd || this.professionals.length === 0) {
+        this.displayedDays = [];
+      } else {
+        const spanDays = inclusiveDayCount(fromYmd, this.loadedThroughYmd);
+        const initial = collectEligibleDays({
+          fromYmd,
+          professionals: this.professionals,
+          appointmentsByProfessional: this.appointmentsByProfessional,
+          showFullDays,
+          maxCalendarDays: spanDays,
+          maxEligibleDays: Number.MAX_SAFE_INTEGER,
+        });
+        this.displayedDays = initial.days;
+      }
     }
 
     this.updateCanLoadMore(fromYmd);

@@ -162,11 +162,17 @@ function buildSeedAppointment({
     updatedBy: 'system'
   };
 
+  const specialtyId =
+    Array.isArray(professional.specialtyIds) && professional.specialtyIds.length > 0
+      ? professional.specialtyIds[0]
+      : null;
+
   return attachIntervalFields(
     {
       id,
       institutionId: INSTITUTION_ID,
       professionalId: professional.id,
+      specialtyId,
       patientId,
       status,
       reason: null,

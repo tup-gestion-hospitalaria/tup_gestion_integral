@@ -30,6 +30,9 @@ export class AppointmentService {
     if (params.professionalId) {
       httpParams = httpParams.set('professionalId', params.professionalId);
     }
+    if (params.specialtyId) {
+      httpParams = httpParams.set('specialtyId', params.specialtyId);
+    }
     if (params.patientId) {
       httpParams = httpParams.set('patientId', params.patientId);
     }
