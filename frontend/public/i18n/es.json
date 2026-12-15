@@ -156,6 +156,7 @@
     "STATUS_REJECTED": "Rechazada",
     "STATUS_DISABLED": "Deshabilitada",
     "STATUS_PENDING": "Pendiente",
+    "STATUS_UNAVAILABLE": "No verificada",
     "ROLE_ADMIN": "Administrador",
     "ROLE_ADMINISTRATIVE": "Personal administrativo",
     "ROLE_PROFESSIONAL": "Profesional de salud",
@@ -247,7 +248,7 @@
     "GO_SETTINGS": "Mi perfil / Configuración",
     "STILL_PENDING": "Tu cuenta aún no fue aprobada. Aguardá la validación del administrador.",
     "CHECK_ERROR": "No se pudo verificar el estado en este momento. Intentá nuevamente más tarde.",
-    "CHECK_RATE_LIMITED": "Se alcanzó temporalmente el límite de verificaciones. Esperá el tiempo indicado por el servidor antes de intentar nuevamente."
+    "CHECK_RATE_LIMITED": "Se alcanzó temporalmente el límite de verificaciones. Volvé a intentar en {{seconds}} segundos."
   },
   "ITEMS": {
     "TITLE": "Pacientes",

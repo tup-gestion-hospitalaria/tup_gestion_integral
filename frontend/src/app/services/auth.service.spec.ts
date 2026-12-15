@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import type { Auth, User } from 'firebase/auth';
 
 import * as firebaseClient from '../firebase';
-import { AuthService, RegistrationRecoveryError } from './auth.service';
+import { AccountProfileLoadError, AuthService, RegistrationRecoveryError } from './auth.service';
 
 interface AuthHarness {
   currentUser: User | null;
@@ -344,6 +344,65 @@ describe('AuthService', () => {
 
     await expect(refresh).rejects.toMatchObject({ kind: 'network', status: 0 });
     expect(service.accountProfileError?.kind).toBe('network');
+  });
+
+  it('maps ACCOUNT_DISABLED from a protected resource into the cached profile status', () => {
+    const authenticatedUser = { uid: 'disabled-mid-session' } as User;
+    service.user = authenticatedUser;
+    service.accountProfile = {
+      uid: authenticatedUser.uid,
+      status: 'approved',
+      active: true,
+    } as never;
+
+    const context = service.getAuthorizationRequestContext();
+    service.handleAuthorizationFailure(403, context, 'ACCOUNT_DISABLED');
+
+    expect(service.accountProfile).toMatchObject({
+      uid: authenticatedUser.uid,
+      status: 'disabled',
+      active: false,
+    });
+    expect(service.accountProfileError).toBeNull();
+    expect(service.isApproved()).toBe(false);
+  });
+
+  it('is not approved while a transient profile error is active', () => {
+    service.accountProfile = { uid: '1', status: 'approved', active: true } as never;
+    service.accountProfileError = new AccountProfileLoadError(
+      'rate-limited',
+      429,
+      Date.now() + 60_000,
+      null,
+    );
+
+    expect(service.isApproved()).toBe(false);
+  });
+
+  it('parses Retry-After as an HTTP date', async () => {
+    const authenticatedUser = { uid: 'retry-after-date' } as User;
+    service.user = authenticatedUser;
+    service.accountProfile = {
+      uid: authenticatedUser.uid,
+      status: 'approved',
+      active: true,
+    } as never;
+    const retryAfterDate = new Date(Date.now() + 120_000).toUTCString();
+
+    const refresh = service.refreshAccountProfile();
+    httpTesting
+      .expectOne((candidate) => candidate.url.endsWith('/users/me'))
+      .flush(
+        { message: 'Too many requests' },
+        {
+          status: 429,
+          statusText: 'Too Many Requests',
+          headers: { 'Retry-After': retryAfterDate },
+        },
+      );
+
+    await expect(refresh).rejects.toMatchObject({ kind: 'rate-limited', status: 429 });
+    expect(service.accountProfileError?.retryAfterSeconds).toBeGreaterThan(60);
   });
 
   it('clears the cached profile when the backend returns 401', async () => {

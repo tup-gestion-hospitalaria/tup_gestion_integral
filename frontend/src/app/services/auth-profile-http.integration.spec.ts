@@ -257,6 +257,54 @@ describe('Auth profile HTTP integration', () => {
     httpTesting.expectNone(`${environment.backendApiUrl}/users/me`);
   });
 
+  it('maps ACCOUNT_DISABLED from a protected resource without treating it as unavailable', async () => {
+    const user = createUser('disabled-on-resource');
+    authHarness.currentUser = user;
+    authService.user = user;
+
+    const profileRefresh = authService.refreshAccountProfile();
+    await waitForInterceptor();
+    httpTesting.expectOne(`${environment.backendApiUrl}/users/me`).flush({
+      uid: user.uid,
+      status: 'approved',
+      role: 'admin',
+      active: true,
+    });
+    await profileRefresh;
+
+    const patientsRequest = firstValueFrom(http.get(`${environment.backendApiUrl}/patients`));
+    await waitForInterceptor();
+    httpTesting
+      .expectOne(`${environment.backendApiUrl}/patients`)
+      .flush(
+        { code: 'ACCOUNT_DISABLED', message: 'Tu cuenta está deshabilitada.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await expect(patientsRequest).rejects.toMatchObject({ status: 403 });
+
+    expect(authService.accountProfile).toMatchObject({
+      uid: user.uid,
+      status: 'disabled',
+      active: false,
+    });
+    expect(authService.accountProfileError).toBeNull();
+
+    const guardResult = TestBed.runInInjectionContext(() =>
+      approvedAccountGuard({} as ActivatedRouteSnapshot, { url: '/items' } as RouterStateSnapshot),
+    );
+    await waitForInterceptor();
+    httpTesting.expectOne(`${environment.backendApiUrl}/users/me`).flush({
+      uid: user.uid,
+      status: 'disabled',
+      role: 'admin',
+      active: false,
+    });
+    const result = await guardResult;
+    expect(TestBed.inject(Router).serializeUrl(result as never)).toBe('/cuenta-estado');
+    expect(authService.isApproved()).toBe(false);
+    expect(authService.accountProfileError).toBeNull();
+  });
+
   it('keeps the approved guard closed after a real interceptor-mediated revocation', async () => {
     const user = createUser('revoked-user');
     authHarness.currentUser = user;

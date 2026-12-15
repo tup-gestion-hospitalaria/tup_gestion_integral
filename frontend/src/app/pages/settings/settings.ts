@@ -81,8 +81,12 @@ export class Settings implements OnInit {
   }
 
   get accountStatusLabel(): string {
-    const status = this.authService.accountProfile?.status ?? 'pending';
-    return this.translate.instant(`SETTINGS.STATUS_${status.toUpperCase()}`);
+    if (this.authService.accountProfileError || !this.authService.accountProfile) {
+      return this.translate.instant('SETTINGS.STATUS_UNAVAILABLE');
+    }
+    return this.translate.instant(
+      `SETTINGS.STATUS_${this.authService.accountProfile.status.toUpperCase()}`,
+    );
   }
 
   get accountRoleLabel(): string {

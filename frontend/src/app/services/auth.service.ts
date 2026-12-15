@@ -21,6 +21,12 @@ export interface AuthorizationRequestContext {
 export type AccountProfileErrorKind =
   'unauthenticated' | 'forbidden' | 'rate-limited' | 'server' | 'network' | 'unknown';
 
+const ACCOUNT_STATUS_FROM_ERROR_CODE: Record<string, UserStatus> = {
+  ACCOUNT_PENDING: 'pending',
+  ACCOUNT_REJECTED: 'rejected',
+  ACCOUNT_DISABLED: 'disabled',
+};
+
 export class AccountProfileLoadError extends Error {
   constructor(
     readonly kind: AccountProfileErrorKind,
@@ -374,13 +380,34 @@ export class AuthService {
     return this.user ? { user: this.user, profileGeneration: this.profileGeneration } : null;
   }
 
-  handleAuthorizationFailure(status: number, context: AuthorizationRequestContext | null): void {
+  handleAuthorizationFailure(
+    status: number,
+    context: AuthorizationRequestContext | null,
+    errorCode: string | null = null,
+  ): void {
     if (status !== 401 && status !== 403) return;
     if (
       !context ||
       this.user !== context.user ||
       this.profileGeneration !== context.profileGeneration
     ) {
+      return;
+    }
+
+    if (
+      status === 403 &&
+      errorCode &&
+      ACCOUNT_STATUS_FROM_ERROR_CODE[errorCode] &&
+      this.accountProfile
+    ) {
+      const nextStatus = ACCOUNT_STATUS_FROM_ERROR_CODE[errorCode];
+      this.accountProfile = {
+        ...this.accountProfile,
+        status: nextStatus,
+        active: nextStatus === 'approved' ? this.accountProfile.active : false,
+      };
+      this.accountProfileError = null;
+      this.profileLoadedAt = 0;
       return;
     }
 
@@ -407,7 +434,7 @@ export class AuthService {
   }
 
   isApproved(): boolean {
-    return this.accountProfile?.status === 'approved';
+    return this.accountProfile?.status === 'approved' && !this.accountProfileError;
   }
 
   isAdmin(): boolean {

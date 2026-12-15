@@ -53,7 +53,11 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       ).pipe(
         catchError((error: HttpErrorResponse) => {
           if (isAccountAuthorizationFailure(request, error)) {
-            authService.handleAuthorizationFailure(error.status, authorizationContext);
+            const code =
+              typeof error.error === 'object' && error.error !== null && 'code' in error.error
+                ? String(error.error.code)
+                : null;
+            authService.handleAuthorizationFailure(error.status, authorizationContext, code);
           }
           return throwError(() => error);
         }),

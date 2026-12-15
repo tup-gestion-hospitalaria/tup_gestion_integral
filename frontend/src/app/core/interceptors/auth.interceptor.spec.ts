@@ -71,10 +71,10 @@ describe('authInterceptor', () => {
   });
 
   it.each([
-    [401, `${environment.backendApiUrl}/patients`, undefined],
-    [403, `${environment.backendApiUrl}/users/me`, undefined],
+    [401, `${environment.backendApiUrl}/patients`, null],
+    [403, `${environment.backendApiUrl}/users/me`, null],
     [403, `${environment.backendApiUrl}/patients`, 'ACCOUNT_DISABLED'],
-  ] as const)('invalidates the profile after account-wide HTTP %s', async (status, url, code) => {
+  ] as const)('routes account-wide HTTP %s to the auth service', async (status, url, code) => {
     const context = {
       user: { getIdToken: vi.fn().mockResolvedValue('test-token') },
       profileGeneration: 0,
@@ -94,7 +94,7 @@ describe('authInterceptor', () => {
     await expect(
       TestBed.runInInjectionContext(() => firstValueFrom(authInterceptor(request, nextWithError))),
     ).rejects.toMatchObject({ status });
-    expect(authService.handleAuthorizationFailure).toHaveBeenCalledWith(status, context);
+    expect(authService.handleAuthorizationFailure).toHaveBeenCalledWith(status, context, code);
   });
 
   it('keeps the profile after a resource-specific HTTP 403', async () => {

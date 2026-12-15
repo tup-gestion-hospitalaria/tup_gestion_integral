@@ -31,6 +31,7 @@ export class AccountStatus {
 
   checking = false;
   messageKey = '';
+  messageParams: Record<string, number> = {};
 
   get status(): UserStatusView {
     if (this.authService.accountProfileError || !this.authService.accountProfile) {
@@ -81,19 +82,27 @@ export class AccountStatus {
   async checkStatus(): Promise<void> {
     this.checking = true;
     this.messageKey = '';
+    this.messageParams = {};
 
     try {
       const profile = await this.authService.refreshAccountProfile();
       if (profile?.status === 'approved') {
         await this.router.navigate(['/items']);
-      } else {
+      } else if (profile?.status === 'pending') {
         this.messageKey = 'ACCOUNT_STATUS.STILL_PENDING';
       }
     } catch {
-      this.messageKey =
-        this.authService.accountProfileError?.kind === 'rate-limited'
-          ? 'ACCOUNT_STATUS.CHECK_RATE_LIMITED'
-          : 'ACCOUNT_STATUS.CHECK_ERROR';
+      const retryAfterSeconds = this.authService.accountProfileError?.retryAfterSeconds;
+      if (
+        this.authService.accountProfileError?.kind === 'rate-limited' &&
+        retryAfterSeconds !== null &&
+        retryAfterSeconds !== undefined
+      ) {
+        this.messageKey = 'ACCOUNT_STATUS.CHECK_RATE_LIMITED';
+        this.messageParams = { seconds: retryAfterSeconds };
+      } else {
+        this.messageKey = 'ACCOUNT_STATUS.CHECK_ERROR';
+      }
     } finally {
       this.checking = false;
     }
