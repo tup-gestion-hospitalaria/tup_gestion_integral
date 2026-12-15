@@ -14,6 +14,7 @@ const route = {} as ActivatedRouteSnapshot;
 describe('approvedAccountGuard', () => {
   let authService: {
     accountProfile: { status: string } | null;
+    accountProfileError: { kind: string; retryAfterSeconds: number | null } | null;
     waitForAuthState: ReturnType<typeof vi.fn>;
     isAuthenticated: ReturnType<typeof vi.fn>;
   };
@@ -22,6 +23,7 @@ describe('approvedAccountGuard', () => {
   beforeEach(() => {
     authService = {
       accountProfile: { status: 'approved' },
+      accountProfileError: null,
       waitForAuthState: vi.fn().mockResolvedValue(undefined),
       isAuthenticated: vi.fn().mockReturnValue(true),
     };
@@ -57,4 +59,30 @@ describe('approvedAccountGuard', () => {
       expect(result).toEqual(router.createUrlTree(['/cuenta-estado']));
     },
   );
+
+  it('keeps an already approved session through a temporary profile error', async () => {
+    authService.accountProfileError = { kind: 'rate-limited', retryAfterSeconds: 45 };
+    const state = { url: '/items' } as RouterStateSnapshot;
+    const result = await TestBed.runInInjectionContext(() => approvedAccountGuard(route, state));
+
+    expect(result).toBe(true);
+    expect(authService.accountProfile?.status).toBe('approved');
+  });
+
+  it('fails closed on a temporary profile error when the profile was never verified', async () => {
+    authService.accountProfile = null;
+    authService.accountProfileError = { kind: 'rate-limited', retryAfterSeconds: 45 };
+    const state = { url: '/items' } as RouterStateSnapshot;
+    const result = await TestBed.runInInjectionContext(() => approvedAccountGuard(route, state));
+
+    expect(result).toEqual(
+      router.createUrlTree(['/cuenta-estado'], {
+        queryParams: {
+          reason: 'profile-unavailable',
+          error: 'rate-limited',
+          retryAfter: 45,
+        },
+      }),
+    );
+  });
 });

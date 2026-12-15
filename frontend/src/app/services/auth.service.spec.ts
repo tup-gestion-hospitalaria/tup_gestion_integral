@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import type { Auth, User } from 'firebase/auth';
 
 import * as firebaseClient from '../firebase';
-import { AuthService, RegistrationRecoveryError } from './auth.service';
+import { AccountProfileLoadError, AuthService, RegistrationRecoveryError } from './auth.service';
 
 interface AuthHarness {
   currentUser: User | null;
@@ -92,7 +92,7 @@ describe('AuthService', () => {
   it('waitForAuthState waits for Firebase and syncs user', async () => {
     const user = { uid: '1' } as User;
     authHarness.currentUser = user;
-    vi.spyOn(service, 'refreshAccountProfile').mockResolvedValue(null);
+    vi.spyOn(service, 'getAccountProfile').mockResolvedValue({ uid: '1' } as never);
 
     await service.waitForAuthState();
 
@@ -103,7 +103,7 @@ describe('AuthService', () => {
   it('isAuthenticated reflects current user', async () => {
     const user = { uid: '1' } as User;
     authHarness.currentUser = user;
-    vi.spyOn(service, 'refreshAccountProfile').mockResolvedValue(null);
+    vi.spyOn(service, 'getAccountProfile').mockResolvedValue({ uid: '1' } as never);
     await service.waitForAuthState();
     expect(service.isAuthenticated()).toBe(true);
 
@@ -115,7 +115,7 @@ describe('AuthService', () => {
   it('getCurrentUser returns synced user', async () => {
     const user = { uid: '1' } as User;
     authHarness.currentUser = user;
-    vi.spyOn(service, 'refreshAccountProfile').mockResolvedValue(null);
+    vi.spyOn(service, 'getAccountProfile').mockResolvedValue({ uid: '1' } as never);
     await service.waitForAuthState();
 
     expect(service.getCurrentUser()).toBe(user);
@@ -246,14 +246,184 @@ describe('AuthService', () => {
     authHarness.authStateCallback?.(null);
     request.flush({ uid: authenticatedUser.uid, status: 'approved' });
 
-    await expect(refresh).resolves.toBeNull();
+    await expect(refresh).rejects.toMatchObject({ kind: 'unauthenticated', status: 401 });
     expect(service.user).toBeNull();
+    expect(service.accountProfile).toBeNull();
+  });
+
+  it('ignores an old response after the same UID starts a new session generation', async () => {
+    const authenticatedUser = { uid: 'same-user-new-session' } as User;
+    service.user = authenticatedUser;
+    const refresh = service.refreshAccountProfile();
+    const request = httpTesting.expectOne((candidate) => candidate.url.endsWith('/users/me'));
+
+    service.invalidateAccountProfile();
+    service.user = authenticatedUser;
+    request.flush({ uid: authenticatedUser.uid, status: 'approved' });
+
+    await expect(refresh).rejects.toMatchObject({ kind: 'unauthenticated', status: 401 });
+    expect(service.accountProfile).toBeNull();
+  });
+
+  it('deduplicates concurrent profile requests and reuses the short-lived result', async () => {
+    const authenticatedUser = { uid: 'concurrent-user' } as User;
+    service.user = authenticatedUser;
+
+    const first = service.getAccountProfile();
+    const second = service.getAccountProfile();
+    const request = httpTesting.expectOne((candidate) => candidate.url.endsWith('/users/me'));
+    request.flush({
+      uid: authenticatedUser.uid,
+      status: 'approved',
+      role: 'admin',
+      active: true,
+    });
+
+    const [firstProfile, secondProfile] = await Promise.all([first, second]);
+    expect(firstProfile).toBe(secondProfile);
+    await expect(service.getAccountProfile()).resolves.toBe(firstProfile);
+    httpTesting.expectNone((candidate) => candidate.url.endsWith('/users/me'));
+  });
+
+  it('keeps a verified profile but fails closed and respects Retry-After after a 429', async () => {
+    const authenticatedUser = { uid: 'rate-limited-user' } as User;
+    service.user = authenticatedUser;
+
+    const initial = service.getAccountProfile();
+    httpTesting
+      .expectOne((candidate) => candidate.url.endsWith('/users/me'))
+      .flush({
+        uid: authenticatedUser.uid,
+        status: 'approved',
+        role: 'admin',
+        active: true,
+      });
+    await initial;
+
+    const refresh = service.refreshAccountProfile();
+    httpTesting
+      .expectOne((candidate) => candidate.url.endsWith('/users/me'))
+      .flush(
+        { message: 'Too many requests' },
+        { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '60' } },
+      );
+
+    await expect(refresh).rejects.toMatchObject({ kind: 'rate-limited', status: 429 });
+    expect(service.accountProfile?.uid).toBe(authenticatedUser.uid);
+    expect(service.accountProfileError?.retryAfterSeconds).toBeGreaterThan(0);
+    await expect(service.getAccountProfile()).rejects.toBe(service.accountProfileError);
+    httpTesting.expectNone((candidate) => candidate.url.endsWith('/users/me'));
+  });
+
+  it.each([
+    [403, 'forbidden'],
+    [500, 'server'],
+  ] as const)(
+    'classifies HTTP %s without converting it to an account status',
+    async (status, kind) => {
+      const authenticatedUser = { uid: `error-${status}` } as User;
+      service.user = authenticatedUser;
+      const refresh = service.refreshAccountProfile();
+      httpTesting
+        .expectOne((candidate) => candidate.url.endsWith('/users/me'))
+        .flush({ message: 'temporary failure' }, { status, statusText: 'Failure' });
+
+      await expect(refresh).rejects.toMatchObject({ kind, status });
+      expect(service.accountProfile).toBeNull();
+      expect(service.accountProfileError?.kind).toBe(kind);
+    },
+  );
+
+  it('classifies network errors independently from account state', async () => {
+    const authenticatedUser = { uid: 'network-error' } as User;
+    service.user = authenticatedUser;
+    const refresh = service.refreshAccountProfile();
+    httpTesting
+      .expectOne((candidate) => candidate.url.endsWith('/users/me'))
+      .error(new ProgressEvent('network error'));
+
+    await expect(refresh).rejects.toMatchObject({ kind: 'network', status: 0 });
+    expect(service.accountProfileError?.kind).toBe('network');
+  });
+
+  it('maps ACCOUNT_DISABLED from a protected resource into the cached profile status', () => {
+    const authenticatedUser = { uid: 'disabled-mid-session' } as User;
+    service.user = authenticatedUser;
+    service.accountProfile = {
+      uid: authenticatedUser.uid,
+      status: 'approved',
+      active: true,
+    } as never;
+
+    const context = service.getAuthorizationRequestContext();
+    service.handleAuthorizationFailure(403, context, 'ACCOUNT_DISABLED');
+
+    expect(service.accountProfile).toMatchObject({
+      uid: authenticatedUser.uid,
+      status: 'disabled',
+      active: false,
+    });
+    expect(service.accountProfileError).toBeNull();
+    expect(service.isApproved()).toBe(false);
+  });
+
+  it('stays approved through a transient profile error after the session was verified', () => {
+    service.accountProfile = { uid: '1', status: 'approved', active: true } as never;
+    service.accountProfileError = new AccountProfileLoadError(
+      'rate-limited',
+      429,
+      Date.now() + 60_000,
+      null,
+    );
+
+    expect(service.isApproved()).toBe(true);
+  });
+
+  it('parses Retry-After as an HTTP date', async () => {
+    const authenticatedUser = { uid: 'retry-after-date' } as User;
+    service.user = authenticatedUser;
+    service.accountProfile = {
+      uid: authenticatedUser.uid,
+      status: 'approved',
+      active: true,
+    } as never;
+    const retryAfterDate = new Date(Date.now() + 120_000).toUTCString();
+
+    const refresh = service.refreshAccountProfile();
+    httpTesting
+      .expectOne((candidate) => candidate.url.endsWith('/users/me'))
+      .flush(
+        { message: 'Too many requests' },
+        {
+          status: 429,
+          statusText: 'Too Many Requests',
+          headers: { 'Retry-After': retryAfterDate },
+        },
+      );
+
+    await expect(refresh).rejects.toMatchObject({ kind: 'rate-limited', status: 429 });
+    expect(service.accountProfileError?.retryAfterSeconds).toBeGreaterThan(60);
+  });
+
+  it('clears the cached profile when the backend returns 401', async () => {
+    const authenticatedUser = { uid: 'expired-session' } as User;
+    service.user = authenticatedUser;
+    service.accountProfile = { uid: authenticatedUser.uid, status: 'approved' } as never;
+
+    const refresh = service.refreshAccountProfile();
+    httpTesting
+      .expectOne((candidate) => candidate.url.endsWith('/users/me'))
+      .flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    await expect(refresh).rejects.toMatchObject({ kind: 'unauthenticated', status: 401 });
     expect(service.accountProfile).toBeNull();
   });
 
   it('syncs user and triggers profile refresh without breaking deep links on auth state change', () => {
     router.navigate.mockClear();
-    const refreshSpy = vi.spyOn(service, 'refreshAccountProfile').mockResolvedValue(null);
+    const refreshSpy = vi
+      .spyOn(service, 'getAccountProfile')
+      .mockResolvedValue({ uid: '1' } as never);
     const user = { uid: '1' } as User;
     authHarness.currentUser = user;
     authHarness.authStateCallback?.(user);

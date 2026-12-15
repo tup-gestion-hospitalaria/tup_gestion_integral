@@ -31,9 +31,13 @@ export class AccountStatus {
 
   checking = false;
   messageKey = '';
+  messageParams: Record<string, number> = {};
 
-  get status(): string {
-    return this.authService.accountProfile?.status ?? 'pending';
+  get status(): UserStatusView {
+    if (this.authService.accountProfileError || !this.authService.accountProfile) {
+      return 'unavailable';
+    }
+    return this.authService.accountProfile.status;
   }
 
   get statusTitleKey(): string {
@@ -44,6 +48,8 @@ export class AccountStatus {
         return 'ACCOUNT_STATUS.TITLE_DISABLED';
       case 'approved':
         return 'ACCOUNT_STATUS.TITLE_APPROVED';
+      case 'unavailable':
+        return 'ACCOUNT_STATUS.TITLE_UNAVAILABLE';
       case 'pending':
       default:
         return 'ACCOUNT_STATUS.TITLE_PENDING';
@@ -58,6 +64,8 @@ export class AccountStatus {
         return 'ACCOUNT_STATUS.DESC_DISABLED';
       case 'approved':
         return 'ACCOUNT_STATUS.DESC_APPROVED';
+      case 'unavailable':
+        return 'ACCOUNT_STATUS.DESC_UNAVAILABLE';
       case 'pending':
       default:
         return 'ACCOUNT_STATUS.DESC_PENDING';
@@ -74,16 +82,27 @@ export class AccountStatus {
   async checkStatus(): Promise<void> {
     this.checking = true;
     this.messageKey = '';
+    this.messageParams = {};
 
     try {
       const profile = await this.authService.refreshAccountProfile();
       if (profile?.status === 'approved') {
         await this.router.navigate(['/items']);
-      } else {
+      } else if (profile?.status === 'pending') {
         this.messageKey = 'ACCOUNT_STATUS.STILL_PENDING';
       }
     } catch {
-      this.messageKey = 'ACCOUNT_STATUS.CHECK_ERROR';
+      const retryAfterSeconds = this.authService.accountProfileError?.retryAfterSeconds;
+      if (
+        this.authService.accountProfileError?.kind === 'rate-limited' &&
+        retryAfterSeconds !== null &&
+        retryAfterSeconds !== undefined
+      ) {
+        this.messageKey = 'ACCOUNT_STATUS.CHECK_RATE_LIMITED';
+        this.messageParams = { seconds: retryAfterSeconds };
+      } else {
+        this.messageKey = 'ACCOUNT_STATUS.CHECK_ERROR';
+      }
     } finally {
       this.checking = false;
     }
@@ -98,3 +117,5 @@ export class AccountStatus {
     });
   }
 }
+
+type UserStatusView = 'pending' | 'approved' | 'rejected' | 'disabled' | 'unavailable';

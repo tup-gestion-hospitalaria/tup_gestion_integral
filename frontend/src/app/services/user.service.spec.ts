@@ -5,11 +5,17 @@ import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { UserProfile } from '../models/user';
+import { AuthService } from './auth.service';
 import { UserService } from './user.service';
 
 describe('UserService', () => {
   let service: UserService;
   let httpMock: HttpTestingController;
+  let authService: {
+    getAccountProfile: ReturnType<typeof vi.fn>;
+    getAuthorizationRequestContext: ReturnType<typeof vi.fn>;
+    updateCachedAccountProfile: ReturnType<typeof vi.fn>;
+  };
 
   const user: UserProfile = {
     uid: 'user/1',
@@ -21,8 +27,17 @@ describe('UserService', () => {
     active: true,
   };
   beforeEach(() => {
+    authService = {
+      getAccountProfile: vi.fn(),
+      getAuthorizationRequestContext: vi.fn().mockReturnValue(null),
+      updateCachedAccountProfile: vi.fn(),
+    };
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: authService },
+      ],
     });
     service = TestBed.inject(UserService);
     httpMock = TestBed.inject(HttpTestingController);
@@ -41,6 +56,10 @@ describe('UserService', () => {
     expect(request.request.body).toEqual(payload);
     request.flush({ ...user, ...payload });
     expect((await result).displayName).toBe('Ana Pérez');
+    expect(authService.updateCachedAccountProfile).toHaveBeenCalledWith(
+      { ...user, ...payload },
+      null,
+    );
   });
 
   it('lista usuarios y codifica el uid al actualizar el rol', async () => {
@@ -68,19 +87,17 @@ describe('UserService', () => {
     expect((await result).status).toBe('approved');
   });
 
-  it('obtiene el perfil actual desde /users/me', async () => {
+  it('obtiene el perfil actual desde la carga centralizada de autenticación', async () => {
+    authService.getAccountProfile.mockResolvedValue(user);
     const result = firstValueFrom(service.getMe());
-    const request = httpMock.expectOne(`${environment.backendApiUrl}/users/me`);
-    expect(request.request.method).toBe('GET');
-    request.flush(user);
 
     await expect(result).resolves.toEqual(user);
+    expect(authService.getAccountProfile).toHaveBeenCalledTimes(1);
   });
 
-  it('propaga los errores HTTP de /users/me', async () => {
+  it('propaga los errores de la carga centralizada del perfil', async () => {
+    authService.getAccountProfile.mockRejectedValue({ status: 401 });
     const result = firstValueFrom(service.getMe());
-    const request = httpMock.expectOne(`${environment.backendApiUrl}/users/me`);
-    request.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 
     await expect(result).rejects.toMatchObject({ status: 401 });
   });

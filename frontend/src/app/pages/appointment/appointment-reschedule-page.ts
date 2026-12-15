@@ -7,12 +7,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Subject, combineLatest, from, of } from 'rxjs';
+import { Subject, combineLatest, of } from 'rxjs';
 import {
   catchError,
   debounceTime,
   map,
-  mergeMap,
   startWith,
   switchMap,
   takeUntil,
@@ -193,27 +192,17 @@ export class AppointmentReschedulePage implements OnInit, OnDestroy {
       return;
     }
 
-    from(missing)
-      .pipe(
-        mergeMap(
-          (id) =>
-            this.patientService.getPatient(id).pipe(
-              catchError(() => of(null)),
-              map((patient) => ({ id, patient })),
-            ),
-          3,
-        ),
-        takeUntil(this.destroy$),
-      )
-      .subscribe((entry) => {
-        if (!entry.patient) {
-          return;
-        }
+    this.patientService
+      .getPatientsByIds(missing)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((patients) => {
         const updated = new Map(this.patientSummaries);
-        updated.set(entry.id, {
-          displayName: patientDisplayName(entry.patient.fullName, entry.patient.lastName),
-          documentNumber: entry.patient.documentNumber,
-        });
+        for (const [id, patient] of patients) {
+          updated.set(id, {
+            displayName: patientDisplayName(patient.fullName, patient.lastName),
+            documentNumber: patient.documentNumber,
+          });
+        }
         this.patientSummaries = updated;
       });
   }

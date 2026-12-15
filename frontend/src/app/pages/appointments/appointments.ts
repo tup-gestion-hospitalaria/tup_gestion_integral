@@ -8,7 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { forkJoin, map, of } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
 import { APPOINTMENT_TIMEZONE, formatYmd, weekRangeYmd } from '../../core/appointment-date';
@@ -162,18 +162,12 @@ export class AppointmentsPage implements OnInit {
       this.professionals.map((item) => [item.id, titledFullName(item)] as const),
     );
 
-    forkJoin(
-      patientIds.map((id) =>
-        this.patientService.getPatient(id).pipe(
-          catchError(() => of(null)),
-          map((patient) => ({
-            id,
-            name: patient ? patientDisplayName(patient.fullName, patient.lastName) : id,
-          })),
+    this.patientService.getPatientsByIds(patientIds).subscribe((patients) => {
+      const patientMap = new Map(
+        [...patients.entries()].map(
+          ([id, patient]) => [id, patientDisplayName(patient.fullName, patient.lastName)] as const,
         ),
-      ),
-    ).subscribe((patients) => {
-      const patientMap = new Map(patients.map((item) => [item.id, item.name] as const));
+      );
 
       this.rows = sorted.map((appointment) => {
         const notes = appointment.notes?.trim() || appointment.reason?.trim() || '';

@@ -8,6 +8,74 @@ test.describe('flujos críticos GI (navegador)', () => {
     await expect(page.getByText('Ana Perez', { exact: true })).toBeVisible();
   });
 
+  test('navegación prolongada y recarga mantienen acotadas las consultas de perfil', async ({
+    page,
+  }) => {
+    let profileRequests = 0;
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.endsWith('/users/me')) profileRequests += 1;
+    });
+
+    await loginWithEmail(page, CREDENTIALS.admin.email, CREDENTIALS.admin.password);
+    const profileRequestsAfterLogin = profileRequests;
+    const destinations = [
+      ['Bandeja de derivaciones', /\/derivaciones$/],
+      ['Derivaciones', /\/centros-derivacion$/],
+      ['Turnos', /\/turnos$/],
+      ['Profesionales', /\/profesionales$/],
+      ['Pacientes', /\/items$/],
+    ] as const;
+
+    for (let iteration = 0; iteration < 2; iteration += 1) {
+      for (const [linkName, expectedUrl] of destinations) {
+        await page.getByRole('link', { name: linkName, exact: true }).click();
+        await expect(page).toHaveURL(expectedUrl);
+      }
+    }
+
+    expect(profileRequests - profileRequestsAfterLogin).toBeLessThanOrEqual(2);
+    expect(page.url()).not.toContain('/cuenta-estado');
+
+    const beforeReload = profileRequests;
+    await page.reload();
+    await expect(page).toHaveURL(/\/items$/);
+    await expect(page.getByRole('button', { name: 'Nuevo paciente' })).toBeVisible();
+    expect(profileRequests - beforeReload).toBe(1);
+  });
+
+  test('HTTP 429 muestra indisponibilidad temporal y respeta Retry-After', async ({ page }) => {
+    await loginWithEmail(page, CREDENTIALS.admin.email, CREDENTIALS.admin.password);
+    let blockedProfileRequests = 0;
+    await page.route('**/api/users/me', async (route) => {
+      blockedProfileRequests += 1;
+      await route.fulfill({
+        status: 429,
+        headers: { 'Retry-After': '60' },
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Too many requests' }),
+      });
+    });
+
+    await page.waitForTimeout(5_100);
+    await page.getByRole('link', { name: 'Turnos', exact: true }).click();
+    await expect(page).toHaveURL(/\/turnos/);
+    await expect(page.getByRole('heading', { name: 'No se pudo verificar la cuenta' })).toHaveCount(
+      0,
+    );
+    await expect(page.getByText('Cuenta pendiente de aprobación')).toHaveCount(0);
+    expect(blockedProfileRequests).toBe(1);
+  });
+
+  test('cierre e inicio de sesión invalidan el perfil anterior', async ({ page }) => {
+    await loginWithEmail(page, CREDENTIALS.admin.email, CREDENTIALS.admin.password);
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await page.locator('.confirm-dialog').getByRole('button', { name: 'Cerrar sesión' }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    await loginWithEmail(page, CREDENTIALS.professional.email, CREDENTIALS.professional.password);
+    await expect(page.getByRole('link', { name: 'Usuarios' })).toHaveCount(0);
+  });
+
   test('visitante anónimo no accede al listado', async ({ page }) => {
     await page.goto('/items');
     await expect(page).toHaveURL(/\/login/);
@@ -85,9 +153,7 @@ test.describe('flujos críticos GI (navegador)', () => {
     await page.getByRole('button', { name: 'Derivar' }).click();
     await expect(page).toHaveURL(/\/pacientes\/patient-2\/derivar/);
 
-    await page
-      .getByLabel('Centro de derivación')
-      .selectOption(`external:${healthsite.id}`);
+    await page.getByLabel('Centro de derivación').selectOption(`external:${healthsite.id}`);
     await page.getByLabel('Profesional solicitante').selectOption({ index: 1 });
     await page.locator('#reason').fill('ab');
     await page.getByRole('button', { name: 'Crear derivación' }).click();
@@ -204,11 +270,13 @@ test.describe('flujos críticos GI (navegador)', () => {
     await expect(page).toHaveURL(/\/editar$/);
     await page.locator('#reason').fill('Motivo actualizado de derivación E2E');
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
-    await expect(page.getByText('Motivo actualizado de derivación E2E', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('Motivo actualizado de derivación E2E', { exact: true }),
+    ).toBeVisible();
     await expect(page.locator('.timeline li')).toHaveCount(2);
 
     await page.getByRole('button', { name: 'Eliminar' }).click();
-    await page.getByRole('button', { name: 'Eliminar' }).last().click();
+    await page.locator('.confirm-dialog').getByRole('button', { name: 'Eliminar' }).click();
     await expect(page).toHaveURL(/\/derivaciones$/);
   });
 
@@ -221,7 +289,8 @@ test.describe('flujos críticos GI (navegador)', () => {
     await expect(page).toHaveURL(/\/items$/);
     await page.getByRole('combobox', { name: 'Estado' }).click();
     const inactiveResponsePromise = page.waitForResponse(
-      (response) => response.url().includes('/patients?') && response.url().includes('active=false'),
+      (response) =>
+        response.url().includes('/patients?') && response.url().includes('active=false'),
     );
     await page.getByRole('option', { name: 'Inactivos' }).click();
     const inactiveResponse = await inactiveResponsePromise;

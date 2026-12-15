@@ -1,23 +1,32 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, from, tap } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { UpdateOwnProfile, UserProfile, UserRole, UserStatus } from '../models/user';
+import { AuthService } from './auth.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class UserService {
   private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
   private readonly usersUrl = `${environment.backendApiUrl}/users`;
 
   getMe(): Observable<UserProfile> {
-    return this.http.get<UserProfile>(`${this.usersUrl}/me`);
+    return from(this.authService.getAccountProfile());
   }
 
   updateMe(profile: UpdateOwnProfile): Observable<UserProfile> {
-    return this.http.patch<UserProfile>(`${this.usersUrl}/me`, profile);
+    const authorizationContext = this.authService.getAuthorizationRequestContext();
+    return this.http
+      .patch<UserProfile>(`${this.usersUrl}/me`, profile)
+      .pipe(
+        tap((updated) =>
+          this.authService.updateCachedAccountProfile(updated, authorizationContext),
+        ),
+      );
   }
 
   getUsers(): Observable<UserProfile[]> {

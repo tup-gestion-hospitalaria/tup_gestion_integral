@@ -2,13 +2,11 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 
 import { AuthService } from '../../services/auth.service';
-import { UserService } from '../../services/user.service';
-import { firstValueFrom } from 'rxjs';
+import { accountProfileErrorRedirect } from './account-profile-error';
 
 export const institutionAccountGuard: CanActivateFn = async (_route, state) => {
   const router = inject(Router);
   const authService = inject(AuthService);
-  const userService = inject(UserService);
 
   await authService.waitForAuthState();
 
@@ -18,14 +16,14 @@ export const institutionAccountGuard: CanActivateFn = async (_route, state) => {
     });
   }
 
+  const profileError = accountProfileErrorRedirect(authService, router);
+  if (profileError) return profileError;
+
   if (authService.accountProfile?.status !== 'approved') {
     return router.createUrlTree(['/cuenta-estado']);
   }
 
-  const profile =
-    authService.accountProfile ?? (await firstValueFrom(userService.getMe()).catch(() => null));
-
-  if (!profile?.institutionId) {
+  if (!authService.accountProfile?.institutionId) {
     return router.createUrlTree(['/cuenta-estado']);
   }
 

@@ -5,6 +5,7 @@
       <span *ngIf="status === 'rejected'" class="status-symbol">🚫</span>
       <span *ngIf="status === 'disabled'" class="status-symbol">🔒</span>
       <span *ngIf="status === 'approved'" class="status-symbol">✅</span>
+      <span *ngIf="status === 'unavailable'" class="status-symbol">!</span>
     </div>
 
     <h1>{{ statusTitleKey | translate }}</h1>
@@ -25,7 +26,9 @@
       <span class="user-email">{{ user.email }}</span>
     </div>
 
-    <p class="feedback-msg" *ngIf="messageKey" role="status">{{ messageKey | translate }}</p>
+    <p class="feedback-msg" *ngIf="messageKey" role="status">
+      {{ messageKey | translate: messageParams }}
+    </p>
 
     <div class="actions">
       <button

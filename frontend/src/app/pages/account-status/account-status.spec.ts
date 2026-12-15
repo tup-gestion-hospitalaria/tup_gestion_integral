@@ -13,7 +13,8 @@ describe('AccountStatus', () => {
     accountProfile: {
       status: 'pending' | 'approved' | 'rejected' | 'disabled';
       role: 'admin' | 'administrative' | 'professional' | 'user';
-    };
+    } | null;
+    accountProfileError: unknown;
     refreshAccountProfile: ReturnType<typeof vi.fn>;
     logout: ReturnType<typeof vi.fn>;
   };
@@ -22,6 +23,7 @@ describe('AccountStatus', () => {
     authService = {
       user: { displayName: 'Profesional', email: 'professional@example.test' },
       accountProfile: { status: 'approved', role: 'professional' },
+      accountProfileError: null,
       refreshAccountProfile: vi.fn(),
       logout: vi.fn().mockResolvedValue(undefined),
     };
@@ -45,6 +47,17 @@ describe('AccountStatus', () => {
     expect(element.querySelector('.role-badge')?.textContent).toContain(
       'ACCOUNT_STATUS.ROLE_PROFESSIONAL',
     );
+  });
+
+  it('sólo muestra pending cuando el backend devolvió explícitamente ese estado', () => {
+    const fixture = TestBed.createComponent(AccountStatus);
+    const component = fixture.componentInstance;
+
+    authService.accountProfile = null;
+    expect(component.status).toBe('unavailable');
+
+    authService.accountProfile = { status: 'pending', role: 'user' };
+    expect(component.status).toBe('pending');
   });
 
   it('cierra sesión y navega a login después de confirmar', async () => {

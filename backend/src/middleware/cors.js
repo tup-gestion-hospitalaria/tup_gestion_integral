@@ -28,6 +28,9 @@ export function createCorsMiddleware(options = {}) {
     'Content-Type, Authorization, Idempotency-Key, X-Request-Id';
   const allowedMethods =
     options.allowedMethods ?? 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
+  const exposedHeaders =
+    options.exposedHeaders ??
+    'Retry-After, RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset';
 
   return function corsMiddleware(request, response, next) {
     const origin = request.headers.origin;
@@ -45,6 +48,7 @@ export function createCorsMiddleware(options = {}) {
       response.setHeader('Access-Control-Allow-Credentials', 'true');
       response.setHeader('Access-Control-Allow-Headers', allowedHeaders);
       response.setHeader('Access-Control-Allow-Methods', allowedMethods);
+      response.setHeader('Access-Control-Expose-Headers', exposedHeaders);
       response.setHeader('Access-Control-Max-Age', '86400');
 
       if (request.method === 'OPTIONS') {

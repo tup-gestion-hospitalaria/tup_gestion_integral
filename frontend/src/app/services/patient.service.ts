@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, forkJoin, of } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
 
 import { environment } from '../../environments/environment';
 import {
@@ -44,6 +45,47 @@ export class PatientService {
     }
 
     return this.http.get<PatientPage>(this.apiUrl, { params: httpParams });
+  }
+
+  getPatientsByIds(ids: string[]): Observable<Map<string, Patient>> {
+    const unique = [...new Set(ids.filter(Boolean))];
+    if (unique.length === 0) {
+      return of(new Map());
+    }
+
+    return this.getPatients({ page: 1, limit: 50, active: true }).pipe(
+      catchError(() => of({ items: [], page: 1, limit: 50, total: 0, totalPages: 0 })),
+      switchMap((page) => {
+        const found = new Map<string, Patient>();
+        const wanted = new Set(unique);
+        for (const patient of page.items) {
+          if (wanted.has(patient.id)) {
+            found.set(patient.id, patient);
+          }
+        }
+        const missing = unique.filter((id) => !found.has(id));
+        if (missing.length === 0) {
+          return of(found);
+        }
+        return forkJoin(
+          missing.map((id) =>
+            this.getPatient(id).pipe(
+              map((patient) => ({ id, patient })),
+              catchError(() => of({ id, patient: null as Patient | null })),
+            ),
+          ),
+        ).pipe(
+          map((entries) => {
+            for (const entry of entries) {
+              if (entry.patient) {
+                found.set(entry.id, entry.patient);
+              }
+            }
+            return found;
+          }),
+        );
+      }),
+    );
   }
 
   getPatient(id: string, options: { includeDeleted?: boolean } = {}): Observable<Patient> {

@@ -90,7 +90,11 @@ describe('Settings', () => {
       displayName: 'Ana Pérez',
       photoUrl: 'https://img.test/ana.jpg',
     });
-    expect(authService.accountProfile).toEqual(updated);
+    expect(component.profileForm.getRawValue()).toEqual({
+      displayName: updated.displayName,
+      photoUrl: updated.photoUrl,
+    });
+    expect(authService.accountProfile).toBe(profile);
     expect(show).toHaveBeenCalledWith('SETTINGS.PROFILE_SAVE_SUCCESS');
   });
 

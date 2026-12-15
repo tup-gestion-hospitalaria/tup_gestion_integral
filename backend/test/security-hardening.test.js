@@ -120,6 +120,10 @@ test('GI-14: CORS permite origen autorizado y responde preflight OPTIONS', async
     'http://localhost:4201'
   );
   assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
+  assert.match(
+    response.headers.get('access-control-expose-headers'),
+    /Retry-After/
+  );
 
   // Preflight OPTIONS con Origin permitido
   const preflightResponse = await fetch(`${baseUrl}/api/v1/patients`, {
