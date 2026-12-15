@@ -367,7 +367,7 @@ describe('AuthService', () => {
     expect(service.isApproved()).toBe(false);
   });
 
-  it('is not approved while a transient profile error is active', () => {
+  it('stays approved through a transient profile error after the session was verified', () => {
     service.accountProfile = { uid: '1', status: 'approved', active: true } as never;
     service.accountProfileError = new AccountProfileLoadError(
       'rate-limited',
@@ -376,7 +376,7 @@ describe('AuthService', () => {
       null,
     );
 
-    expect(service.isApproved()).toBe(false);
+    expect(service.isApproved()).toBe(true);
   });
 
   it('parses Retry-After as an HTTP date', async () => {

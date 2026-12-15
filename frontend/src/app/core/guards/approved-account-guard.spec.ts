@@ -60,7 +60,17 @@ describe('approvedAccountGuard', () => {
     },
   );
 
-  it('fails closed without treating a temporary profile error as pending', async () => {
+  it('keeps an already approved session through a temporary profile error', async () => {
+    authService.accountProfileError = { kind: 'rate-limited', retryAfterSeconds: 45 };
+    const state = { url: '/items' } as RouterStateSnapshot;
+    const result = await TestBed.runInInjectionContext(() => approvedAccountGuard(route, state));
+
+    expect(result).toBe(true);
+    expect(authService.accountProfile?.status).toBe('approved');
+  });
+
+  it('fails closed on a temporary profile error when the profile was never verified', async () => {
+    authService.accountProfile = null;
     authService.accountProfileError = { kind: 'rate-limited', retryAfterSeconds: 45 };
     const state = { url: '/items' } as RouterStateSnapshot;
     const result = await TestBed.runInInjectionContext(() => approvedAccountGuard(route, state));
@@ -74,6 +84,5 @@ describe('approvedAccountGuard', () => {
         },
       }),
     );
-    expect(authService.accountProfile?.status).toBe('approved');
   });
 });

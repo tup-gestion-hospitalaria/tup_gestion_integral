@@ -92,6 +92,28 @@ describe('PatientService', () => {
     expect(await resultPromise).toEqual(page);
   });
 
+  it('resolves several patient ids with one list request when they are on the first page', async () => {
+    const resultPromise = firstValueFrom(service.getPatientsByIds(['p-1', 'p-2']));
+
+    const req = httpMock.expectOne(
+      (request) =>
+        request.url === `${environment.backendApiUrl}/patients` &&
+        request.params.get('page') === '1' &&
+        request.params.get('limit') === '50',
+    );
+    req.flush({
+      items: [samplePatient, { ...samplePatient, id: 'p-2', fullName: 'John' }],
+      page: 1,
+      limit: 50,
+      total: 2,
+      totalPages: 1,
+    });
+
+    const result = await resultPromise;
+    expect([...result.keys()].sort()).toEqual(['p-1', 'p-2']);
+    httpMock.expectNone((request) => request.url.includes('/patients/p-'));
+  });
+
   it('fetches a patient by id', async () => {
     const resultPromise = firstValueFrom(service.getPatient('p-1'));
 

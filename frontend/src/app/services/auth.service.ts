@@ -21,6 +21,16 @@ export interface AuthorizationRequestContext {
 export type AccountProfileErrorKind =
   'unauthenticated' | 'forbidden' | 'rate-limited' | 'server' | 'network' | 'unknown';
 
+const TRANSIENT_PROFILE_ERROR_KINDS = new Set<AccountProfileErrorKind>([
+  'rate-limited',
+  'network',
+  'server',
+]);
+
+export function isTransientAccountProfileError(kind: AccountProfileErrorKind | undefined): boolean {
+  return kind !== undefined && TRANSIENT_PROFILE_ERROR_KINDS.has(kind);
+}
+
 const ACCOUNT_STATUS_FROM_ERROR_CODE: Record<string, UserStatus> = {
   ACCOUNT_PENDING: 'pending',
   ACCOUNT_REJECTED: 'rejected',
@@ -434,7 +444,9 @@ export class AuthService {
   }
 
   isApproved(): boolean {
-    return this.accountProfile?.status === 'approved' && !this.accountProfileError;
+    if (this.accountProfile?.status !== 'approved') return false;
+    if (!this.accountProfileError) return true;
+    return isTransientAccountProfileError(this.accountProfileError.kind);
   }
 
   isAdmin(): boolean {

@@ -58,15 +58,11 @@ test.describe('flujos críticos GI (navegador)', () => {
 
     await page.waitForTimeout(5_100);
     await page.getByRole('link', { name: 'Turnos', exact: true }).click();
-    await expect(page).toHaveURL(/\/cuenta-estado/);
-    await expect(
-      page.getByRole('heading', { name: 'No se pudo verificar la cuenta' }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/turnos/);
+    await expect(page.getByRole('heading', { name: 'No se pudo verificar la cuenta' })).toHaveCount(
+      0,
+    );
     await expect(page.getByText('Cuenta pendiente de aprobación')).toHaveCount(0);
-    expect(blockedProfileRequests).toBe(1);
-
-    await page.getByRole('button', { name: 'Verificar estado actual' }).click();
-    await expect(page.getByText(/límite de verificaciones/i)).toBeVisible();
     expect(blockedProfileRequests).toBe(1);
   });
 
