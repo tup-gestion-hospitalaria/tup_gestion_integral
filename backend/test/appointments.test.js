@@ -296,6 +296,42 @@ test('consulta detalle y listado filtrado del turno creado', async () => {
   assert.ok(page.items.some((item) => item.id === created.id));
 });
 
+test('el filtro por especialidad incluye turnos legados sin specialtyId del profesional', async () => {
+  appointmentStore.appointments.set('legacy-without-specialty', {
+    id: 'legacy-without-specialty',
+    institutionId: 'inst-a',
+    professionalId: 'pro-1',
+    patientId: 'patient-1',
+    startsAt: '2024-01-08T14:00:00.000Z',
+    endsAt: '2024-01-08T14:30:00.000Z',
+    date: '2024-01-08',
+    dayOfWeek: 1,
+    startMinutes: 660,
+    endMinutes: 690,
+    status: 'confirmed',
+    reason: null,
+    notes: null,
+    version: 1,
+    ...auditFields
+  });
+
+  const matching = await fetch(
+    `${baseUrl}/api/v1/appointments?from=2024-01-08&to=2024-01-08&specialtyId=specialty-1`,
+    { headers: authHeaders('admin-a-token') }
+  );
+  assert.equal(matching.status, 200);
+  const matchingPage = await matching.json();
+  assert.deepEqual(matchingPage.items.map((item) => item.id), ['legacy-without-specialty']);
+  assert.equal(matchingPage.items[0].specialtyId, null);
+
+  const unrelated = await fetch(
+    `${baseUrl}/api/v1/appointments?from=2024-01-08&to=2024-01-08&specialtyId=specialty-2`,
+    { headers: authHeaders('admin-a-token') }
+  );
+  assert.equal(unrelated.status, 200);
+  assert.equal((await unrelated.json()).total, 0);
+});
+
 test('rechaza el campo de sobreturno fuera del MVP', async () => {
   const first = await fetch(`${baseUrl}/api/v1/appointments`, {
     method: 'POST',

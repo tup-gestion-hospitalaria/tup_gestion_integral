@@ -64,7 +64,17 @@ export function listAllAppointments(
       for (let page = 2; page <= firstPage.totalPages; page += 1) {
         rest.push(service.list({ ...params, page, limit }).pipe(map((response) => response.items)));
       }
-      return forkJoin(rest).pipe(map((pages) => [...firstPage.items, ...pages.flat()]));
+      return forkJoin(rest).pipe(
+        map((pages) => {
+          const unique = new Map<string, Appointment>();
+          for (const item of [...firstPage.items, ...pages.flat()]) {
+            if (!unique.has(item.id)) {
+              unique.set(item.id, item);
+            }
+          }
+          return [...unique.values()];
+        }),
+      );
     }),
   );
 }

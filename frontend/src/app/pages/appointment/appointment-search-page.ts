@@ -154,9 +154,6 @@ export class AppointmentSearchPage implements OnInit, OnDestroy {
     this.specialtyService.listSpecialties(true).subscribe({
       next: (items) => {
         this.specialties = items;
-        if (!this.filtersForm.controls.specialtyId.value && items.length > 0) {
-          this.filtersForm.patchValue({ specialtyId: items[0].id });
-        }
       },
       error: () => {
         this.specialties = [];
@@ -359,6 +356,23 @@ export class AppointmentSearchPage implements OnInit, OnDestroy {
           return this.professionalService.getProfessionals(params).pipe(
             switchMap((page) => {
               let items = page.items;
+              let specialtyId = filters.specialtyId ?? '';
+              if (!specialtyId && items.length > 0) {
+                const preselected = items.find(
+                  (item) => item.id === this.preselectedProfessionalId,
+                );
+                const representedIds = new Set(items.flatMap((item) => item.specialtyIds));
+                specialtyId =
+                  preselected?.specialtyIds[0] ??
+                  this.specialties.find((item) => representedIds.has(item.id))?.id ??
+                  items.find((item) => item.specialtyIds.length > 0)?.specialtyIds[0] ??
+                  '';
+
+                if (specialtyId) {
+                  this.filtersForm.patchValue({ specialtyId }, { emitEvent: false });
+                  items = items.filter((item) => item.specialtyIds.includes(specialtyId));
+                }
+              }
               if (this.preselectedProfessionalId) {
                 const match = items.find((item) => item.id === this.preselectedProfessionalId);
                 if (match) {

@@ -8,6 +8,133 @@ test.describe('flujos críticos GI (navegador)', () => {
     await expect(page.getByText('Ana Perez', { exact: true })).toBeVisible();
   });
 
+  test('agenda pagina la semana completa y aplica el filtro de estado sin duplicados', async ({
+    page,
+  }, testInfo) => {
+    await loginWithEmail(page, CREDENTIALS.admin.email, CREDENTIALS.admin.password);
+
+    const dayResponsePromise = page.waitForResponse(isFirstAppointmentsPage);
+    await page.goto('/turnos');
+    const dayPage = await dayResponsePromise.then((response) => response.json());
+    await expect(page.locator('.appointment-card')).toHaveCount(dayPage.total);
+
+    const confirmedResponsePromise = page.waitForResponse(
+      (response) =>
+        isFirstAppointmentsPage(response) &&
+        new URL(response.url()).searchParams.get('status') === 'confirmed',
+    );
+    await page.getByRole('combobox', { name: 'Estado' }).click();
+    await page.getByRole('option', { name: 'Confirmado' }).click();
+    const confirmedPage = await confirmedResponsePromise.then((response) => response.json());
+    await expect(page.locator('.appointment-card')).toHaveCount(confirmedPage.total);
+    expect(await page.locator('.appointment-card:not([data-status="confirmed"])').count()).toBe(0);
+
+    const absentResponsePromise = page.waitForResponse(
+      (response) =>
+        isFirstAppointmentsPage(response) &&
+        new URL(response.url()).searchParams.get('status') === 'absent',
+    );
+    await page.getByRole('combobox', { name: 'Estado' }).click();
+    await page.getByRole('option', { name: 'Ausente' }).click();
+    const absentPage = await absentResponsePromise.then((response) => response.json());
+    expect(absentPage.total).toBe(0);
+    await expect(page.locator('.appointment-card')).toHaveCount(0);
+    await expect(page.getByText('No hay turnos en este período.')).toBeVisible();
+
+    const confirmedAgainResponsePromise = page.waitForResponse(
+      (response) =>
+        isFirstAppointmentsPage(response) &&
+        new URL(response.url()).searchParams.get('status') === 'confirmed',
+    );
+    await page.getByRole('combobox', { name: 'Estado' }).click();
+    await page.getByRole('option', { name: 'Confirmado' }).click();
+    await confirmedAgainResponsePromise;
+
+    const weekResponsePromise = page.waitForResponse(
+      (response) =>
+        isFirstAppointmentsPage(response) &&
+        new URL(response.url()).searchParams.get('status') === 'confirmed',
+    );
+    await page.getByRole('button', { name: 'Semana' }).click();
+    const weekPage = await weekResponsePromise.then((response) => response.json());
+    expect(weekPage.total).toBeGreaterThan(50);
+    await expect(page.locator('.appointment-card')).toHaveCount(weekPage.total);
+
+    const hrefs = await page
+      .locator('.appointment-card')
+      .evaluateAll((cards) => cards.map((card) => card.getAttribute('href')));
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    await page.screenshot({ path: testInfo.outputPath('agenda-week.png'), fullPage: true });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(mobileOverflow).toBe(false);
+    await page.screenshot({ path: testInfo.outputPath('agenda-week-mobile.png'), fullPage: true });
+  });
+
+  test('agenda informa el error de API y no conserva resultados obsoletos', async ({ page }) => {
+    await loginWithEmail(page, CREDENTIALS.admin.email, CREDENTIALS.admin.password);
+    await page.goto('/turnos');
+    await expect(page.locator('.appointment-card').first()).toBeVisible();
+
+    await page.route(
+      '**/api/v1/appointments?**',
+      (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+      { times: 1 },
+    );
+    await page.locator('input[type="date"]').fill('2026-12-16');
+
+    await expect(page.getByText('No se pudieron cargar los turnos.')).toBeVisible();
+    await expect(page.locator('.appointment-card')).toHaveCount(0);
+  });
+
+  test('reserva un horario libre y envía la hora mostrada en la columna', async ({
+    page,
+  }, testInfo) => {
+    await loginWithEmail(
+      page,
+      CREDENTIALS.administrative.email,
+      CREDENTIALS.administrative.password,
+    );
+    await page.goto('/turnos/buscar?patientId=patient-1');
+    await expect(page.getByRole('heading', { name: 'Buscar turno' })).toBeVisible();
+
+    const freeButton = page.getByRole('button', { name: 'Libre' }).first();
+    await expect(freeButton).toBeVisible({ timeout: 30_000 });
+    const cellIndex = await freeButton.evaluate((button) => button.parentElement?.cellIndex ?? -1);
+    expect(cellIndex).toBeGreaterThan(0);
+    const displayedTime = (
+      await page.locator('.matrix-table thead th').nth(cellIndex).innerText()
+    ).trim();
+
+    await freeButton.click();
+    await expect(page.locator('.confirm-summary')).toContainText(displayedTime);
+    await page.screenshot({ path: testInfo.outputPath('slot-selected.png'), fullPage: true });
+
+    const createResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        /^\/api\/(v1\/)?appointments$/.test(new URL(response.url()).pathname),
+    );
+    await page.getByRole('button', { name: 'Confirmar turno' }).click();
+    const createResponse = await createResponsePromise;
+    expect(createResponse.status(), await createResponse.text()).toBe(201);
+
+    const payload = createResponse.request().postDataJSON();
+    const localTime = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date(payload.startsAt));
+    expect(localTime).toBe(displayedTime);
+    await expect(page).toHaveURL(/\/turnos\/[^/]+$/);
+    await expect(page.getByRole('heading', { name: 'Detalle del turno' })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('appointment-created.png'), fullPage: true });
+  });
+
   test('navegación prolongada y recarga mantienen acotadas las consultas de perfil', async ({
     page,
   }) => {
@@ -337,4 +464,13 @@ async function stubHealthsitesOn(
       body: JSON.stringify([healthsite]),
     });
   });
+}
+
+function isFirstAppointmentsPage(response: import('@playwright/test').Response): boolean {
+  const url = new URL(response.url());
+  return (
+    response.request().method() === 'GET' &&
+    /^\/api\/(v1\/)?appointments$/.test(url.pathname) &&
+    (url.searchParams.get('page') ?? '1') === '1'
+  );
 }

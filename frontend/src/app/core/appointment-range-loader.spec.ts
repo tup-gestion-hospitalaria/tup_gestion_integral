@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import { Appointment, AppointmentListPage, AppointmentListParams } from '../models/appointment';
 import { AppointmentService } from '../services/appointment.service';
-import { dateRangeChunks, loadAppointmentsByProfessional } from './appointment-range-loader';
+import {
+  dateRangeChunks,
+  listAllAppointments,
+  loadAppointmentsByProfessional,
+} from './appointment-range-loader';
 
 function page(items: Appointment[], totalPages = 1): AppointmentListPage {
   return { items, page: 1, limit: 50, total: items.length, totalPages };
@@ -88,5 +92,38 @@ describe('appointment-range-loader', () => {
         professionalId: 'pro-seed-1',
       },
     ]);
+  });
+
+  it('loads every page once and removes records repeated by offset pagination', () => {
+    const calls: AppointmentListParams[] = [];
+    const service = {
+      list: (params: AppointmentListParams) => {
+        calls.push(params);
+        const pages: Record<number, Appointment[]> = {
+          1: [appointment({ id: 'a1' }), appointment({ id: 'a2' })],
+          2: [appointment({ id: 'a2' }), appointment({ id: 'a3' })],
+          3: [appointment({ id: 'a4' })],
+        };
+        return of({
+          items: pages[params.page ?? 1],
+          page: params.page ?? 1,
+          limit: 2,
+          total: 5,
+          totalPages: 3,
+        });
+      },
+    } as Pick<AppointmentService, 'list'> as AppointmentService;
+
+    let result: Appointment[] | undefined;
+    listAllAppointments(service, {
+      from: '2026-12-09',
+      to: '2026-12-09',
+      status: 'confirmed',
+      limit: 2,
+    }).subscribe((items) => (result = items));
+
+    expect(calls.map((params) => params.page)).toEqual([1, 2, 3]);
+    expect(calls.every((params) => params.status === 'confirmed')).toBe(true);
+    expect(result?.map((item) => item.id)).toEqual(['a1', 'a2', 'a3', 'a4']);
   });
 });

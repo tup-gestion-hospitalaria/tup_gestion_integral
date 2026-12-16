@@ -45,6 +45,39 @@ interface MatrixRow {
   cells: MatrixCell[];
 }
 
+export function appointmentMatrixColumnTimes(
+  professionals: Professional[],
+  appointmentsByProfessional: Map<string, Appointment[]>,
+  dateYmd: string,
+  excludeAppointmentId?: string,
+): string[] {
+  const timesSet = new Set<string>();
+
+  for (const professional of professionals) {
+    const appointments = appointmentsByProfessional.get(professional.id) ?? [];
+    const schedule = dayScheduleFromContext({
+      availability: professional.availability,
+      appointments,
+      dateYmd,
+      durationMinutes: professionalAppointmentDurationMinutes(professional),
+      excludeAppointmentId,
+    });
+
+    for (const time of schedule.bookableTimes) {
+      timesSet.add(time);
+    }
+
+    for (const item of appointments) {
+      if (item.status !== 'pending' && item.status !== 'confirmed') continue;
+      if (excludeAppointmentId && item.id === excludeAppointmentId) continue;
+      if (item.date !== dateYmd) continue;
+      timesSet.add(minutesToTime(isoToMinutesInAppointmentTz(item.startsAt)));
+    }
+  }
+
+  return [...timesSet].sort((left, right) => timeToMinutes(left) - timeToMinutes(right));
+}
+
 @Component({
   selector: 'app-appointment-day-matrix',
   standalone: true,
@@ -71,39 +104,12 @@ export class AppointmentDayMatrix {
   }
 
   columnTimes(): string[] {
-    const timesSet = new Set<string>();
-    const excludeId = this.excludeAppointmentId();
-
-    for (const professional of this.professionals()) {
-      const appointments = this.appointmentsByProfessional().get(professional.id) ?? [];
-      const duration = professionalAppointmentDurationMinutes(professional);
-      const schedule = dayScheduleFromContext({
-        availability: professional.availability,
-        appointments,
-        dateYmd: this.dateYmd(),
-        durationMinutes: duration,
-        excludeAppointmentId: excludeId ?? undefined,
-      });
-
-      for (const time of schedule.bookableTimes) {
-        timesSet.add(time);
-      }
-
-      for (const item of appointments) {
-        if (item.status !== 'pending' && item.status !== 'confirmed') {
-          continue;
-        }
-        if (excludeId && item.id === excludeId) {
-          continue;
-        }
-        if (item.date !== this.dateYmd()) {
-          continue;
-        }
-        timesSet.add(minutesToTime(isoToMinutesInAppointmentTz(item.startsAt)));
-      }
-    }
-
-    return [...timesSet].sort((left, right) => timeToMinutes(left) - timeToMinutes(right));
+    return appointmentMatrixColumnTimes(
+      this.professionals(),
+      this.appointmentsByProfessional(),
+      this.dateYmd(),
+      this.excludeAppointmentId() ?? undefined,
+    );
   }
 
   rows(): MatrixRow[] {
