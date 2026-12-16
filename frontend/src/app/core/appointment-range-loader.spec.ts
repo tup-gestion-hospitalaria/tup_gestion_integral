@@ -94,19 +94,29 @@ describe('appointment-range-loader', () => {
     ]);
   });
 
-  it('confirms a stable snapshot and removes records repeated by offset pagination', () => {
+  it('retries an incomplete deduplicated snapshot until unique records match total', () => {
     const calls: AppointmentListParams[] = [];
+    let attempt = -1;
     const service = {
       list: (params: AppointmentListParams) => {
         calls.push(params);
-        const pages: Record<number, Appointment[]> = {
-          1: [appointment({ id: 'a1' }), appointment({ id: 'a2' })],
-          2: [appointment({ id: 'a2' }), appointment({ id: 'a3' })],
-          3: [appointment({ id: 'a4' })],
-        };
+        const pageNumber = params.page ?? 1;
+        if (pageNumber === 1) attempt += 1;
+        const pages: Record<number, Appointment[]> =
+          attempt === 0
+            ? {
+                1: [appointment({ id: 'a1' }), appointment({ id: 'a2' })],
+                2: [appointment({ id: 'a2' }), appointment({ id: 'a3' })],
+                3: [appointment({ id: 'a4' })],
+              }
+            : {
+                1: [appointment({ id: 'a1' }), appointment({ id: 'a2' })],
+                2: [appointment({ id: 'a3' }), appointment({ id: 'a4' })],
+                3: [appointment({ id: 'a5' })],
+              };
         return of({
-          items: pages[params.page ?? 1],
-          page: params.page ?? 1,
+          items: pages[pageNumber],
+          page: pageNumber,
           limit: 2,
           total: 5,
           totalPages: 3,
@@ -122,9 +132,46 @@ describe('appointment-range-loader', () => {
       limit: 2,
     }).subscribe((items) => (result = items));
 
-    expect(calls.map((params) => params.page)).toEqual([1, 2, 3, 1, 2, 3]);
+    expect(calls.map((params) => params.page)).toEqual([1, 2, 3, 1, 2, 3, 1, 2, 3]);
     expect(calls.every((params) => params.status === 'confirmed')).toBe(true);
-    expect(result?.map((item) => item.id)).toEqual(['a1', 'a2', 'a3', 'a4']);
+    expect(result?.map((item) => item.id)).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
+  });
+
+  it('fails without partial results when unique records never match total', () => {
+    const calls: AppointmentListParams[] = [];
+    const service = {
+      list: (params: AppointmentListParams) => {
+        calls.push(params);
+        const pageNumber = params.page ?? 1;
+        const pages: Record<number, Appointment[]> = {
+          1: [appointment({ id: 'a1' }), appointment({ id: 'a2' })],
+          2: [appointment({ id: 'a2' }), appointment({ id: 'a3' })],
+          3: [appointment({ id: 'a4' })],
+        };
+        return of({
+          items: pages[pageNumber],
+          page: pageNumber,
+          limit: 2,
+          total: 5,
+          totalPages: 3,
+        });
+      },
+    } as Pick<AppointmentService, 'list'> as AppointmentService;
+
+    let received: Appointment[] | undefined;
+    let receivedError: unknown;
+    listAllAppointments(service, {
+      from: '2026-12-09',
+      to: '2026-12-09',
+      limit: 2,
+    }).subscribe({
+      next: (items) => (received = items),
+      error: (error) => (receivedError = error),
+    });
+
+    expect(calls.map((params) => params.page)).toEqual([1, 2, 3, 1, 2, 3, 1, 2, 3]);
+    expect(received).toBeUndefined();
+    expect(receivedError).toBeInstanceOf(Error);
   });
 
   it('retries the complete range when a deletion shifts an item into an already loaded page', () => {
