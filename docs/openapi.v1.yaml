@@ -765,6 +765,19 @@ paths:
           schema:
             type: string
             enum: [pending, confirmed, attended, cancelled, absent]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
       responses:
         '200':
           description: Lista paginada de turnos
@@ -1336,7 +1349,7 @@ components:
           type: integer
     Appointment:
       type: object
-      required: [id, institutionId, professionalId, patientId, startsAt, endsAt, date, status, version]
+      required: [id, institutionId, professionalId, specialtyId, patientId, startsAt, endsAt, date, status, version]
       properties:
         id: { type: string }
         institutionId: { type: string }

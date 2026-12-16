@@ -27,6 +27,7 @@ describe('AppointmentService', () => {
         from: '2025-01-06',
         to: '2025-01-12',
         professionalId: 'pro-1',
+        specialtyId: 'spec-1',
       })
       .subscribe();
 
@@ -34,7 +35,8 @@ describe('AppointmentService', () => {
       (req) =>
         req.url === `${environment.backendApiUrl}/v1/appointments` &&
         req.params.get('from') === '2025-01-06' &&
-        req.params.get('professionalId') === 'pro-1',
+        req.params.get('professionalId') === 'pro-1' &&
+        req.params.get('specialtyId') === 'spec-1',
     );
     expect(request.request.method).toBe('GET');
     request.flush({ items: [], page: 1, limit: 20, total: 0, totalPages: 1 });

@@ -156,8 +156,9 @@ export function parseAppointmentListQuery(query) {
   };
 }
 
-export function filterAndPaginateAppointments(appointments, query) {
+export function filterAndPaginateAppointments(appointments, query, options = {}) {
   let filtered = [...appointments];
+  const professionalIdsForSpecialty = options.professionalIdsForSpecialty;
 
   if (query.from && query.to) {
     filtered = filtered.filter(
@@ -174,7 +175,19 @@ export function filterAndPaginateAppointments(appointments, query) {
   }
 
   if (query.specialtyId) {
-    filtered = filtered.filter((item) => item.specialtyId === query.specialtyId);
+    filtered = filtered.filter((item) => {
+      if (item.specialtyId === query.specialtyId) {
+        return true;
+      }
+      if (
+        item.specialtyId == null &&
+        professionalIdsForSpecialty instanceof Set &&
+        professionalIdsForSpecialty.has(item.professionalId)
+      ) {
+        return true;
+      }
+      return false;
+    });
   }
 
   if (query.status) {

@@ -10,7 +10,6 @@ import {
   minutesToTime,
   timeToMinutes,
 } from '../core/appointment-availability';
-import { APPOINTMENT_GRID_STEP_MINUTES } from '../core/appointment-lookahead';
 import { APPOINTMENT_TIMEZONE, formatAppointmentDayLabel } from '../core/appointment-date';
 import { professionalAppointmentDurationMinutes } from '../core/professional-appointment-duration';
 import { titledFullName, primarySpecialtyName } from '../core/professional-display';
@@ -46,6 +45,39 @@ interface MatrixRow {
   cells: MatrixCell[];
 }
 
+export function appointmentMatrixColumnTimes(
+  professionals: Professional[],
+  appointmentsByProfessional: Map<string, Appointment[]>,
+  dateYmd: string,
+  excludeAppointmentId?: string,
+): string[] {
+  const timesSet = new Set<string>();
+
+  for (const professional of professionals) {
+    const appointments = appointmentsByProfessional.get(professional.id) ?? [];
+    const schedule = dayScheduleFromContext({
+      availability: professional.availability,
+      appointments,
+      dateYmd,
+      durationMinutes: professionalAppointmentDurationMinutes(professional),
+      excludeAppointmentId,
+    });
+
+    for (const time of schedule.bookableTimes) {
+      timesSet.add(time);
+    }
+
+    for (const item of appointments) {
+      if (item.status !== 'pending' && item.status !== 'confirmed') continue;
+      if (excludeAppointmentId && item.id === excludeAppointmentId) continue;
+      if (item.date !== dateYmd) continue;
+      timesSet.add(minutesToTime(isoToMinutesInAppointmentTz(item.startsAt)));
+    }
+  }
+
+  return [...timesSet].sort((left, right) => timeToMinutes(left) - timeToMinutes(right));
+}
+
 @Component({
   selector: 'app-appointment-day-matrix',
   standalone: true,
@@ -72,32 +104,12 @@ export class AppointmentDayMatrix {
   }
 
   columnTimes(): string[] {
-    let minStart = Number.POSITIVE_INFINITY;
-    let maxEnd = Number.NEGATIVE_INFINITY;
-
-    for (const professional of this.professionals()) {
-      const schedule = dayScheduleFromContext({
-        availability: professional.availability,
-        appointments: this.appointmentsByProfessional().get(professional.id) ?? [],
-        dateYmd: this.dateYmd(),
-        durationMinutes: professionalAppointmentDurationMinutes(professional),
-      });
-      if (!schedule.range) {
-        continue;
-      }
-      minStart = Math.min(minStart, schedule.range.startMinutes);
-      maxEnd = Math.max(maxEnd, schedule.range.endMinutes);
-    }
-
-    if (!Number.isFinite(minStart) || !Number.isFinite(maxEnd)) {
-      return [];
-    }
-
-    const times: string[] = [];
-    for (let minutes = minStart; minutes < maxEnd; minutes += APPOINTMENT_GRID_STEP_MINUTES) {
-      times.push(minutesToTime(minutes));
-    }
-    return times;
+    return appointmentMatrixColumnTimes(
+      this.professionals(),
+      this.appointmentsByProfessional(),
+      this.dateYmd(),
+      this.excludeAppointmentId() ?? undefined,
+    );
   }
 
   rows(): MatrixRow[] {

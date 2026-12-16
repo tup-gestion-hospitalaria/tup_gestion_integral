@@ -256,7 +256,19 @@ export class AppointmentService {
       .filter((item) => !linkedProfessional || item.professionalId === linkedProfessional.id)
       .map((item) => appointmentToResponse(item));
 
-    return filterAndPaginateAppointments(appointments, parsed.value);
+    let professionalIdsForSpecialty;
+    if (parsed.value.specialtyId) {
+      const professionals = await this.professionalService.listRawByInstitution(institutionId);
+      professionalIdsForSpecialty = new Set(
+        professionals
+          .filter((item) => (item.specialtyIds ?? []).includes(parsed.value.specialtyId))
+          .map((item) => item.id)
+      );
+    }
+
+    return filterAndPaginateAppointments(appointments, parsed.value, {
+      professionalIdsForSpecialty
+    });
   }
 
   async getById(id, institutionId, actor, { includeHistory = false } = {}) {

@@ -295,7 +295,8 @@ function buildExtraProfessionals(fromIndex, toIndex) {
       landline: '',
       specialtyIds: [SEED_SPECIALTY_IDS[index % SEED_SPECIALTY_IDS.length]],
       userId: null,
-      availability: weekdayAvailability(startTime, endTime),
+      availability:
+        index > 20 && index < 60 ? [] : weekdayAvailability(startTime, endTime),
       appointmentDurationMinutes: 30,
       active: true,
       ...emulatorAudit
@@ -307,7 +308,7 @@ function buildExtraProfessionals(fromIndex, toIndex) {
 
 export const emulatorProfessionals = [
   ...baseEmulatorProfessionals,
-  ...buildExtraProfessionals(5, 20)
+  ...buildExtraProfessionals(5, 60)
 ];
 
 const baseEmulatorPatients = [

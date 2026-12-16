@@ -26,6 +26,7 @@ import {
   APPOINTMENT_CALENDAR_FETCH_DAYS,
   APPOINTMENT_LOOKAHEAD_DAYS,
 } from '../../core/appointment-lookahead';
+import { listAllProfessionals } from '../../core/professional-page-loader';
 import {
   loadAppointmentsByProfessional,
   mergeAppointmentsByProfessional,
@@ -347,15 +348,30 @@ export class AppointmentSearchPage implements OnInit, OnDestroy {
         switchMap(([filters]) => {
           const params = {
             active: true,
-            limit: 50,
-            page: 1,
             ...(filters.specialtyId ? { specialtyId: filters.specialtyId } : {}),
             ...(filters.searchText?.trim() ? { q: filters.searchText.trim() } : {}),
           };
 
-          return this.professionalService.getProfessionals(params).pipe(
-            switchMap((page) => {
-              let items = page.items;
+          return listAllProfessionals(this.professionalService, params).pipe(
+            switchMap((professionals) => {
+              let items = professionals;
+              let specialtyId = filters.specialtyId ?? '';
+              if (!specialtyId && items.length > 0) {
+                const preselected = items.find(
+                  (item) => item.id === this.preselectedProfessionalId,
+                );
+                const representedIds = new Set(items.flatMap((item) => item.specialtyIds));
+                specialtyId =
+                  preselected?.specialtyIds[0] ??
+                  this.specialties.find((item) => representedIds.has(item.id))?.id ??
+                  items.find((item) => item.specialtyIds.length > 0)?.specialtyIds[0] ??
+                  '';
+
+                if (specialtyId) {
+                  this.filtersForm.patchValue({ specialtyId }, { emitEvent: false });
+                  items = items.filter((item) => item.specialtyIds.includes(specialtyId));
+                }
+              }
               if (this.preselectedProfessionalId) {
                 const match = items.find((item) => item.id === this.preselectedProfessionalId);
                 if (match) {
@@ -404,17 +420,21 @@ export class AppointmentSearchPage implements OnInit, OnDestroy {
     const fromYmd = this.filtersForm.controls.fromDate.value;
     const showFullDays = this.filtersForm.controls.showFullDays.value;
 
-    if (reset && this.loadedThroughYmd) {
-      const spanDays = inclusiveDayCount(fromYmd, this.loadedThroughYmd);
-      const initial = collectEligibleDays({
-        fromYmd,
-        professionals: this.professionals,
-        appointmentsByProfessional: this.appointmentsByProfessional,
-        showFullDays,
-        maxCalendarDays: spanDays,
-        maxEligibleDays: Number.MAX_SAFE_INTEGER,
-      });
-      this.displayedDays = initial.days;
+    if (reset) {
+      if (!this.loadedThroughYmd || this.professionals.length === 0) {
+        this.displayedDays = [];
+      } else {
+        const spanDays = inclusiveDayCount(fromYmd, this.loadedThroughYmd);
+        const initial = collectEligibleDays({
+          fromYmd,
+          professionals: this.professionals,
+          appointmentsByProfessional: this.appointmentsByProfessional,
+          showFullDays,
+          maxCalendarDays: spanDays,
+          maxEligibleDays: Number.MAX_SAFE_INTEGER,
+        });
+        this.displayedDays = initial.days;
+      }
     }
 
     this.updateCanLoadMore(fromYmd);

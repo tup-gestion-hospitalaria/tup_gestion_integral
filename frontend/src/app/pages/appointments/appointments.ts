@@ -9,9 +9,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, finalize } from 'rxjs/operators';
 
+import { listAllAppointments } from '../../core/appointment-range-loader';
 import { APPOINTMENT_TIMEZONE, formatYmd, weekRangeYmd } from '../../core/appointment-date';
+import { listAllProfessionals } from '../../core/professional-page-loader';
 import { titledFullName } from '../../core/professional-display';
 import { httpErrorMessageKey } from '../../core/http-error-message';
 import { patientDisplayName } from '../../core/validators/patient-validators';
@@ -74,11 +76,11 @@ export class AppointmentsPage implements OnInit {
 
   ngOnInit(): void {
     forkJoin({
-      pros: this.professionalService.getProfessionals({ active: true, limit: 50, page: 1 }),
+      pros: listAllProfessionals(this.professionalService, { active: true }),
       specs: this.specialtyService.listSpecialties(true).pipe(catchError(() => of([]))),
     }).subscribe({
       next: ({ pros, specs }) => {
-        this.professionals = pros.items;
+        this.professionals = pros;
         this.specialties = specs;
         this.loadAppointments();
       },
@@ -102,6 +104,12 @@ export class AppointmentsPage implements OnInit {
   }
 
   onFiltersChange(): void {
+    if (
+      this.professionalFilter &&
+      !this.filteredProfessionals.some((item) => item.id === this.professionalFilter)
+    ) {
+      this.professionalFilter = '';
+    }
     this.loadAppointments();
   }
 
@@ -112,6 +120,7 @@ export class AppointmentsPage implements OnInit {
   loadAppointments(): void {
     this.isLoading = true;
     this.errorMessageKey = '';
+    this.rows = [];
 
     const range =
       this.viewMode === 'week'
@@ -128,10 +137,9 @@ export class AppointmentsPage implements OnInit {
       ...(this.statusFilter ? { status: this.statusFilter } : {}),
     };
 
-    this.appointmentService.list(params).subscribe({
-      next: (page) => {
-        this.buildRows(page.items);
-        this.isLoading = false;
+    listAllAppointments(this.appointmentService, params).subscribe({
+      next: (items) => {
+        this.buildRows(items);
       },
       error: (error: HttpErrorResponse) => {
         this.errorMessageKey = httpErrorMessageKey(error, 'appointments');
@@ -162,14 +170,8 @@ export class AppointmentsPage implements OnInit {
       this.professionals.map((item) => [item.id, titledFullName(item)] as const),
     );
 
-    this.patientService.getPatientsByIds(patientIds).subscribe((patients) => {
-      const patientMap = new Map(
-        [...patients.entries()].map(
-          ([id, patient]) => [id, patientDisplayName(patient.fullName, patient.lastName)] as const,
-        ),
-      );
-
-      this.rows = sorted.map((appointment) => {
+    const rowsFor = (patientMap: Map<string, string>): AgendaRow[] =>
+      sorted.map((appointment) => {
         const notes = appointment.notes?.trim() || appointment.reason?.trim() || '';
         return {
           appointment,
@@ -178,6 +180,29 @@ export class AppointmentsPage implements OnInit {
           notesPreview: notes.length > 60 ? `${notes.slice(0, 60)}…` : notes,
         };
       });
-    });
+
+    this.rows = rowsFor(new Map());
+
+    if (patientIds.length === 0) {
+      this.isLoading = false;
+      return;
+    }
+
+    this.patientService
+      .getPatientsByIds(patientIds)
+      .pipe(
+        finalize(() => {
+          this.isLoading = false;
+        }),
+      )
+      .subscribe((patients) => {
+        const patientMap = new Map(
+          [...patients.entries()].map(
+            ([id, patient]) =>
+              [id, patientDisplayName(patient.fullName, patient.lastName)] as const,
+          ),
+        );
+        this.rows = rowsFor(patientMap);
+      });
   }
 }

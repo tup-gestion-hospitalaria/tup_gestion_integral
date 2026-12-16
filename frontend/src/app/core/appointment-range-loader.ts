@@ -1,12 +1,20 @@
-import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
 
 import { addDaysYmd } from './appointment-date';
 import { APPOINTMENT_LOOKAHEAD_DAYS } from './appointment-lookahead';
-import { Appointment } from '../models/appointment';
+import { Appointment, AppointmentListPage, AppointmentListParams } from '../models/appointment';
 import { AppointmentService } from '../services/appointment.service';
 
 const MAX_RANGE_DAYS = 31;
 const PAGE_LIMIT = 50;
+const MAX_SNAPSHOT_ATTEMPTS = 3;
+
+interface AppointmentSnapshot {
+  items: Appointment[];
+  signature: string;
+  paginated: boolean;
+  complete: boolean;
+}
 
 export function dateRangeChunks(fromYmd: string, toYmd: string): { from: string; to: string }[] {
   const chunks: { from: string; to: string }[] = [];
@@ -49,42 +57,101 @@ function groupByProfessional(
   return mapByPro;
 }
 
+export function listAllAppointments(
+  service: AppointmentService,
+  params: AppointmentListParams,
+): Observable<Appointment[]> {
+  const limit = params.limit ?? PAGE_LIMIT;
+
+  const loadSnapshot = (): Observable<AppointmentSnapshot> =>
+    service.list({ ...params, page: 1, limit }).pipe(
+      switchMap((firstPage) => {
+        if (firstPage.totalPages <= 1) {
+          return of(snapshot(firstPage.items, false, firstPage.total, true));
+        }
+
+        const rest: Observable<AppointmentListPage>[] = [];
+        for (let page = 2; page <= firstPage.totalPages; page += 1) {
+          rest.push(service.list({ ...params, page, limit }));
+        }
+
+        return forkJoin(rest).pipe(
+          map((pages) =>
+            snapshot(
+              [...firstPage.items, ...pages.flatMap((page) => page.items)],
+              true,
+              firstPage.total,
+              pages.every((page) => page.total === firstPage.total),
+            ),
+          ),
+        );
+      }),
+    );
+
+  const confirmStable = (
+    previous: AppointmentSnapshot,
+    attempts: number,
+  ): Observable<Appointment[]> =>
+    loadSnapshot().pipe(
+      switchMap((current) => {
+        if (!current.paginated && current.complete) {
+          return of(current.items);
+        }
+        if (previous.complete && current.complete && current.signature === previous.signature) {
+          return of(current.items);
+        }
+        if (attempts >= MAX_SNAPSHOT_ATTEMPTS) {
+          return throwError(
+            () => new Error('La agenda cambió durante la paginación. Volvé a intentar.'),
+          );
+        }
+        return confirmStable(current, attempts + 1);
+      }),
+    );
+
+  return loadSnapshot().pipe(
+    switchMap((first) => {
+      if (!first.paginated && first.complete) {
+        return of(first.items);
+      }
+      return confirmStable(first, 2);
+    }),
+  );
+}
+
+function snapshot(
+  items: Appointment[],
+  paginated: boolean,
+  expectedTotal: number,
+  totalsConsistent: boolean,
+): AppointmentSnapshot {
+  const unique = new Map<string, Appointment>();
+  for (const item of items) {
+    if (!unique.has(item.id)) {
+      unique.set(item.id, item);
+    }
+  }
+  const result = [...unique.values()];
+  return {
+    items: result,
+    signature: `${expectedTotal}|${result.map((item) => `${item.id}:${item.version}`).join('|')}`,
+    paginated,
+    complete: totalsConsistent && result.length === expectedTotal,
+  };
+}
+
 function listAllPages(
   service: AppointmentService,
   from: string,
   to: string,
   professionalId?: string,
 ): Observable<Appointment[]> {
-  return service
-    .list({
-      from,
-      to,
-      page: 1,
-      limit: PAGE_LIMIT,
-      ...(professionalId ? { professionalId } : {}),
-    })
-    .pipe(
-      switchMap((firstPage) => {
-        if (firstPage.totalPages <= 1) {
-          return of(firstPage.items);
-        }
-        const rest: Observable<Appointment[]>[] = [];
-        for (let page = 2; page <= firstPage.totalPages; page += 1) {
-          rest.push(
-            service
-              .list({
-                from,
-                to,
-                page,
-                limit: PAGE_LIMIT,
-                ...(professionalId ? { professionalId } : {}),
-              })
-              .pipe(map((response) => response.items)),
-          );
-        }
-        return forkJoin(rest).pipe(map((pages) => [...firstPage.items, ...pages.flat()]));
-      }),
-    );
+  return listAllAppointments(service, {
+    from,
+    to,
+    limit: PAGE_LIMIT,
+    ...(professionalId ? { professionalId } : {}),
+  });
 }
 
 function loadChunks(
