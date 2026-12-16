@@ -76,6 +76,12 @@ Medianas posteriores: FCP 5.399,7 ms (−19,32 %); LCP 6.166,8 ms (−12,75 %); 
 
 En [`frontend/angular.json`](../frontend/angular.json), presupuesto `initial`: `maximumWarning` y `maximumError` en **500 kB**. El job **Frontend** de [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) falla si el bundle inicial excede ese límite.
 
+### Deuda técnica vigente
+
+La validación focalizada del PR #53 midió **496,86 kB** para producción y **496,88 kB** para staging. El margen frente al límite de 500 kB es de aproximadamente **3,1 kB (0,6 %)**. El presupuesto no se modificó: cualquier nuevo import sin lazy loading puede hacer fallar el build.
+
+Esta cercanía al límite queda registrada como deuda técnica. Antes de incorporar nuevas dependencias al arranque se debe ejecutar `npm run report:bundle`, revisar los chunks iniciales y priorizar carga diferida o eliminación de código compartido innecesario; no se debe aumentar el budget para ocultar el crecimiento.
+
 ## Cómo reproducir
 
 ```bash

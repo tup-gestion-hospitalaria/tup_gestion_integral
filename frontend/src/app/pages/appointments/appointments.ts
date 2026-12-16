@@ -13,6 +13,7 @@ import { catchError, finalize } from 'rxjs/operators';
 
 import { listAllAppointments } from '../../core/appointment-range-loader';
 import { APPOINTMENT_TIMEZONE, formatYmd, weekRangeYmd } from '../../core/appointment-date';
+import { listAllProfessionals } from '../../core/professional-page-loader';
 import { titledFullName } from '../../core/professional-display';
 import { httpErrorMessageKey } from '../../core/http-error-message';
 import { patientDisplayName } from '../../core/validators/patient-validators';
@@ -75,11 +76,11 @@ export class AppointmentsPage implements OnInit {
 
   ngOnInit(): void {
     forkJoin({
-      pros: this.professionalService.getProfessionals({ active: true, limit: 50, page: 1 }),
+      pros: listAllProfessionals(this.professionalService, { active: true }),
       specs: this.specialtyService.listSpecialties(true).pipe(catchError(() => of([]))),
     }).subscribe({
       next: ({ pros, specs }) => {
-        this.professionals = pros.items;
+        this.professionals = pros;
         this.specialties = specs;
         this.loadAppointments();
       },

@@ -26,6 +26,7 @@ import {
   APPOINTMENT_CALENDAR_FETCH_DAYS,
   APPOINTMENT_LOOKAHEAD_DAYS,
 } from '../../core/appointment-lookahead';
+import { listAllProfessionals } from '../../core/professional-page-loader';
 import {
   loadAppointmentsByProfessional,
   mergeAppointmentsByProfessional,
@@ -347,15 +348,13 @@ export class AppointmentSearchPage implements OnInit, OnDestroy {
         switchMap(([filters]) => {
           const params = {
             active: true,
-            limit: 50,
-            page: 1,
             ...(filters.specialtyId ? { specialtyId: filters.specialtyId } : {}),
             ...(filters.searchText?.trim() ? { q: filters.searchText.trim() } : {}),
           };
 
-          return this.professionalService.getProfessionals(params).pipe(
-            switchMap((page) => {
-              let items = page.items;
+          return listAllProfessionals(this.professionalService, params).pipe(
+            switchMap((professionals) => {
+              let items = professionals;
               let specialtyId = filters.specialtyId ?? '';
               if (!specialtyId && items.length > 0) {
                 const preselected = items.find(

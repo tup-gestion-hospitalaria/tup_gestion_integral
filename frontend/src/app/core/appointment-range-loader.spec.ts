@@ -94,7 +94,7 @@ describe('appointment-range-loader', () => {
     ]);
   });
 
-  it('loads every page once and removes records repeated by offset pagination', () => {
+  it('confirms a stable snapshot and removes records repeated by offset pagination', () => {
     const calls: AppointmentListParams[] = [];
     const service = {
       list: (params: AppointmentListParams) => {
@@ -122,8 +122,124 @@ describe('appointment-range-loader', () => {
       limit: 2,
     }).subscribe((items) => (result = items));
 
-    expect(calls.map((params) => params.page)).toEqual([1, 2, 3]);
+    expect(calls.map((params) => params.page)).toEqual([1, 2, 3, 1, 2, 3]);
     expect(calls.every((params) => params.status === 'confirmed')).toBe(true);
     expect(result?.map((item) => item.id)).toEqual(['a1', 'a2', 'a3', 'a4']);
+  });
+
+  it('retries the complete range when a deletion shifts an item into an already loaded page', () => {
+    const calls: AppointmentListParams[] = [];
+    let attempt = -1;
+    const service = {
+      list: (params: AppointmentListParams) => {
+        calls.push(params);
+        const pageNumber = params.page ?? 1;
+        if (pageNumber === 1) attempt += 1;
+        const unstable = attempt === 0;
+        const items =
+          pageNumber === 1
+            ? unstable
+              ? [appointment({ id: 'a1' }), appointment({ id: 'a2' })]
+              : [appointment({ id: 'a1' }), appointment({ id: 'a3' })]
+            : [appointment({ id: 'a4' })];
+        return of({ items, page: pageNumber, limit: 2, total: 3, totalPages: 2 });
+      },
+    } as Pick<AppointmentService, 'list'> as AppointmentService;
+
+    let result: Appointment[] | undefined;
+    listAllAppointments(service, { from: '2026-12-09', to: '2026-12-09', limit: 2 }).subscribe(
+      (items) => (result = items),
+    );
+
+    expect(calls.map((params) => params.page)).toEqual([1, 2, 1, 2, 1, 2]);
+    expect(result?.map((item) => item.id)).toEqual(['a1', 'a3', 'a4']);
+  });
+
+  it('retries when an insertion creates a new page after the first response', () => {
+    const calls: AppointmentListParams[] = [];
+    let attempt = -1;
+    const service = {
+      list: (params: AppointmentListParams) => {
+        calls.push(params);
+        const pageNumber = params.page ?? 1;
+        if (pageNumber === 1) attempt += 1;
+        const unstable = attempt === 0;
+        const pages = unstable
+          ? {
+              1: [appointment({ id: 'a1' }), appointment({ id: 'a2' })],
+              2: [appointment({ id: 'a2' }), appointment({ id: 'a3' })],
+            }
+          : {
+              1: [appointment({ id: 'new' }), appointment({ id: 'a1' })],
+              2: [appointment({ id: 'a2' }), appointment({ id: 'a3' })],
+              3: [appointment({ id: 'a4' })],
+            };
+        return of({
+          items: pages[pageNumber as keyof typeof pages] ?? [],
+          page: pageNumber,
+          limit: 2,
+          total: unstable ? 4 : 5,
+          totalPages: unstable ? 2 : 3,
+        });
+      },
+    } as Pick<AppointmentService, 'list'> as AppointmentService;
+
+    let result: Appointment[] | undefined;
+    listAllAppointments(service, { from: '2026-12-09', to: '2026-12-09', limit: 2 }).subscribe(
+      (items) => (result = items),
+    );
+
+    expect(calls.map((params) => params.page)).toEqual([1, 2, 1, 2, 3, 1, 2, 3]);
+    expect(result?.map((item) => item.id)).toEqual(['new', 'a1', 'a2', 'a3', 'a4']);
+  });
+
+  it('retries when a concurrent modification changes an appointment version', () => {
+    let attempt = -1;
+    const service = {
+      list: (params: AppointmentListParams) => {
+        const pageNumber = params.page ?? 1;
+        if (pageNumber === 1) attempt += 1;
+        const version = attempt === 0 ? 1 : 2;
+        const items =
+          pageNumber === 1
+            ? [appointment({ id: 'a1', version }), appointment({ id: 'a2' })]
+            : [appointment({ id: 'a3' })];
+        return of({ items, page: pageNumber, limit: 2, total: 3, totalPages: 2 });
+      },
+    } as Pick<AppointmentService, 'list'> as AppointmentService;
+
+    let result: Appointment[] | undefined;
+    listAllAppointments(service, { from: '2026-12-09', to: '2026-12-09', limit: 2 }).subscribe(
+      (items) => (result = items),
+    );
+
+    expect(attempt).toBe(2);
+    expect(result?.find((item) => item.id === 'a1')?.version).toBe(2);
+  });
+
+  it('fails instead of returning a partial list when every snapshot keeps changing', () => {
+    let attempt = -1;
+    const service = {
+      list: (params: AppointmentListParams) => {
+        const pageNumber = params.page ?? 1;
+        if (pageNumber === 1) attempt += 1;
+        const items =
+          pageNumber === 1
+            ? [appointment({ id: 'a1', version: attempt + 1 }), appointment({ id: 'a2' })]
+            : [appointment({ id: 'a3' })];
+        return of({ items, page: pageNumber, limit: 2, total: 3, totalPages: 2 });
+      },
+    } as Pick<AppointmentService, 'list'> as AppointmentService;
+
+    let received: Appointment[] | undefined;
+    let receivedError: unknown;
+    listAllAppointments(service, { from: '2026-12-09', to: '2026-12-09', limit: 2 }).subscribe({
+      next: (items) => (received = items),
+      error: (error) => (receivedError = error),
+    });
+
+    expect(attempt).toBe(2);
+    expect(received).toBeUndefined();
+    expect(receivedError).toBeInstanceOf(Error);
   });
 });

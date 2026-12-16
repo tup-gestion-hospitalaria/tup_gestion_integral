@@ -90,6 +90,107 @@ test.describe('flujos críticos GI (navegador)', () => {
     await expect(page.locator('.appointment-card')).toHaveCount(0);
   });
 
+  test('agenda combina especialidad y profesional, muestra vacío y luego recupera resultados', async ({
+    page,
+  }) => {
+    await loginWithEmail(page, CREDENTIALS.admin.email, CREDENTIALS.admin.password);
+    await page.goto('/turnos');
+    await expect(page.locator('.appointment-card').first()).toBeVisible();
+
+    const specialtyResponse = page.waitForResponse((response) =>
+      isAppointmentsResponseWith(response, 'specialtyId', 'spec-seed-pediatria'),
+    );
+    await page.getByRole('combobox', { name: 'Especialidad' }).click();
+    await page.getByRole('option', { name: 'Pediatría' }).click();
+    const specialtyPage = await specialtyResponse.then((response) => response.json());
+    expect(specialtyPage.total).toBeGreaterThan(0);
+    await expect(page.locator('.appointment-card')).toHaveCount(specialtyPage.total);
+
+    const professionalResponse = page.waitForResponse((response) =>
+      isAppointmentsResponseWith(response, 'professionalId', 'pro-seed-4'),
+    );
+    await page.getByRole('combobox', { name: 'Profesional' }).click();
+    await page.getByRole('option', { name: 'Núñez, Pablo' }).click();
+    const professionalPage = await professionalResponse.then((response) => response.json());
+    expect(
+      professionalPage.items.every(
+        (item: { professionalId: string }) => item.professionalId === 'pro-seed-4',
+      ),
+    ).toBe(true);
+    await expect(page.locator('.appointment-card')).toHaveCount(professionalPage.total);
+
+    const emptyResponse = page.waitForResponse(
+      (response) =>
+        isAppointmentsResponseWith(response, 'professionalId', 'pro-seed-4') &&
+        new URL(response.url()).searchParams.get('status') === 'absent',
+    );
+    await page.getByRole('combobox', { name: 'Estado' }).click();
+    await page.getByRole('option', { name: 'Ausente' }).click();
+    expect((await emptyResponse.then((response) => response.json())).total).toBe(0);
+    await expect(page.getByText('No hay turnos en este período.')).toBeVisible();
+
+    const recoveredResponse = page.waitForResponse((response) =>
+      isAppointmentsResponseWith(response, 'professionalId', 'pro-seed-4'),
+    );
+    await page.getByRole('combobox', { name: 'Estado' }).click();
+    await page.getByRole('option', { name: 'Todos', exact: true }).click();
+    const recoveredPage = await recoveredResponse.then((response) => response.json());
+    expect(recoveredPage.total).toBeGreaterThan(0);
+    await expect(page.locator('.appointment-card')).toHaveCount(recoveredPage.total);
+  });
+
+  test('búsqueda pagina más de 50 profesionales y recupera filtros manuales sin resultados', async ({
+    page,
+  }) => {
+    await loginWithEmail(
+      page,
+      CREDENTIALS.administrative.email,
+      CREDENTIALS.administrative.password,
+    );
+
+    let requestedSecondProfessionalPage = false;
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (
+        /\/api\/(v1\/)?professionals$/.test(url.pathname) &&
+        url.searchParams.get('page') === '2'
+      ) {
+        requestedSecondProfessionalPage = true;
+      }
+    });
+
+    await page.goto('/turnos/buscar?patientId=patient-1&professionalId=pro-seed-60');
+    await expect(page.getByText(/Medico60 Seed/).first()).toBeVisible({ timeout: 30_000 });
+    expect(requestedSecondProfessionalPage).toBe(true);
+    const preselectedNames = await page.locator('.matrix-table .pro-name').allTextContents();
+    expect(preselectedNames.length).toBeGreaterThan(0);
+    expect(preselectedNames.every((name) => name.includes('Medico60 Seed'))).toBe(true);
+
+    const noMatchResponse = page.waitForResponse((response) =>
+      isProfessionalsResponseWith(response, 'q', 'NoExiste'),
+    );
+    await page.getByRole('textbox', { name: 'Buscar' }).fill('NoExiste');
+    expect((await noMatchResponse.then((response) => response.json())).total).toBe(0);
+    await expect(page.getByText(/No hay días con turnos libres en el período/)).toBeVisible();
+
+    const recoveredResponse = page.waitForResponse((response) =>
+      isProfessionalsResponseWith(response, 'q', 'Medico60'),
+    );
+    await page.getByRole('textbox', { name: 'Buscar' }).fill('Medico60');
+    expect((await recoveredResponse.then((response) => response.json())).total).toBe(1);
+    await expect(page.getByText(/Medico60 Seed/).first()).toBeVisible();
+
+    const specialtyResponse = page.waitForResponse((response) =>
+      isProfessionalsResponseWith(response, 'specialtyId', 'spec-seed-pediatria'),
+    );
+    await page.getByRole('textbox', { name: 'Buscar' }).fill('');
+    await page.getByRole('combobox', { name: 'Especialidad' }).click();
+    await page.getByRole('option', { name: 'Pediatría' }).click();
+    const specialtyPage = await specialtyResponse.then((response) => response.json());
+    expect(specialtyPage.total).toBeGreaterThan(0);
+    await expect(page.locator('.matrix-table tbody tr').first()).toBeVisible();
+  });
+
   test('reserva un horario libre y envía la hora mostrada en la columna', async ({
     page,
   }, testInfo) => {
@@ -472,5 +573,29 @@ function isFirstAppointmentsPage(response: import('@playwright/test').Response):
     response.request().method() === 'GET' &&
     /^\/api\/(v1\/)?appointments$/.test(url.pathname) &&
     (url.searchParams.get('page') ?? '1') === '1'
+  );
+}
+
+function isAppointmentsResponseWith(
+  response: import('@playwright/test').Response,
+  parameter: string,
+  value: string,
+): boolean {
+  return (
+    isFirstAppointmentsPage(response) &&
+    new URL(response.url()).searchParams.get(parameter) === value
+  );
+}
+
+function isProfessionalsResponseWith(
+  response: import('@playwright/test').Response,
+  parameter: string,
+  value: string,
+): boolean {
+  const url = new URL(response.url());
+  return (
+    response.request().method() === 'GET' &&
+    /^\/api\/(v1\/)?professionals$/.test(url.pathname) &&
+    url.searchParams.get(parameter) === value
   );
 }
